@@ -25,7 +25,7 @@ function Sign-File([string]$Path){
         throw "Signing failed for $Path"
     }
 }
-foreach($required in 'WSNexus.exe','coreclr.dll','Microsoft.UI.Xaml.dll','WsLogin/login.mjs','Assets/WSNexus.ico'){
+foreach($required in 'WSNexus.exe','WSNexus.pri','AppShell.xbf','Themes/Workspace.xbf','coreclr.dll','Microsoft.UI.Xaml.dll','WsLogin/login.mjs','Assets/WSNexus.ico'){
     if(!(Test-Path -LiteralPath (Join-Path $payload $required) -PathType Leaf)){throw "Missing published file $required"}
 }
 if((Get-AuthenticodeSignature -LiteralPath $NodeExecutable).Status -ne 'Valid'){throw 'Node.js publisher verification failed.'}

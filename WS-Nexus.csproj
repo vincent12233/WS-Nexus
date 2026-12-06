@@ -28,4 +28,14 @@
     <PackageReference Include="ExcelDataReader" Version="3.8.0" />
   </ItemGroup>
   <Import Project="tools/WsLogin/WsLogin.targets" />
+  <Target Name="PublishNativePages" BeforeTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_NativePageOutput Include="$(TargetDir)$(AssemblyName).pri;$(TargetDir)*.xbf" />
+      <_NativeThemeOutput Include="$(TargetDir)Themes\**\*.xbf" />
+      <ResolvedFileToPublish Include="@(_NativePageOutput)"
+                             RelativePath="%(_NativePageOutput.Filename)%(_NativePageOutput.Extension)" CopyToPublishDirectory="PreserveNewest" />
+      <ResolvedFileToPublish Include="@(_NativeThemeOutput)"
+                             RelativePath="Themes\%(_NativeThemeOutput.RecursiveDir)%(_NativeThemeOutput.Filename)%(_NativeThemeOutput.Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>
