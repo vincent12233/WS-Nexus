@@ -20,7 +20,7 @@ internal sealed record DesktopRelease(Version Version,long Size,string Digest,lo
 internal static class DesktopReleaseFeed
 {
     internal const string Installer="WS Nexus.exe";
-    internal const string Mirror=@"D:\WS-Nexus-Releases";
+    internal const string Mirror=@"C:\WS-Nexus-Releases";
     internal static readonly Version Current=Version.Parse(typeof(App).Assembly.GetName().Version!.ToString(3));
     private const string Api="https://api.github.com/repos/vincent12233/WS-Nexus/releases/";
     private static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false}){Timeout=TimeSpan.FromMinutes(15)};
