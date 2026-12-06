@@ -33,6 +33,21 @@ internal sealed partial class CrmStore
         Write(db=>changed=Run(db,"DELETE FROM inbox_unread WHERE account=$p0 AND peer=$p1 AND seq<=$p2",account,peer,through));
         if(changed>0)UnreadChanged?.Invoke(account,peer,false);
     }
+    // Clears local unread and returns the WhatsApp message ids so the phone shows the same chat as read.
+    internal string[] ReadPrivateThrough(string account,string peer,long through){
+        if(through<=0)return [];
+        string[] keys=[];
+        Write(db=>{
+            keys=ReadRows(Command(db,"""
+                SELECT DISTINCT substr(m.source_id,instr(m.source_id,'/')+1) FROM inbox_unread u JOIN message m ON m.id=u.private_id
+                WHERE u.account=$p0 AND u.peer=$p1 AND u.seq<=$p2 AND
+                      (m.source_id LIKE 'WS-CHAT/%' OR m.source_id LIKE 'WS-MEDIA/%')
+                """,account,peer,through)).Select(r=>r[0]).Where(k=>k.Length>0).Distinct().Take(100).ToArray();
+            if(Run(db,"DELETE FROM inbox_unread WHERE account=$p0 AND peer=$p1 AND seq<=$p2",account,peer,through)>0)
+                UnreadChanged?.Invoke(account,peer,false);
+        });
+        return keys;
+    }
     internal string InboxPeerLabel(string account,string peer){
         if(IsGroupInbox(account))return Query("SELECT title FROM group_title WHERE account=$p0 AND group_id=$p1",account,peer).FirstOrDefault()?[0]??"群聊";
         var label=Query("""

@@ -10,6 +10,9 @@ internal sealed class InboxReadViewport
     private readonly ListView list;
     private readonly Func<string,string,bool> ownsView;
     private readonly Action<string> report;
+    // Private conversations clear locally and return the WhatsApp keys so the phone shows the same read state.
+    private readonly Func<string,string,long,string[]>? readPrivate;
+    private readonly Action<string,string,string[]>? receipt;
     private ScrollViewer? scroll;
     private (string Account,string Peer,long Through)? snapshot;
     private bool queued;
@@ -17,11 +20,14 @@ internal sealed class InboxReadViewport
     // Only keep this check alive while an already rendered unread snapshot is outstanding.
     private readonly Microsoft.UI.Xaml.DispatcherTimer pendingRead=new(){Interval=TimeSpan.FromMilliseconds(650)};
 
-    internal InboxReadViewport(ListView list,Func<string,string,bool> ownsView,Action<string> report)
+    internal InboxReadViewport(ListView list,Func<string,string,bool> ownsView,Action<string> report,
+        Func<string,string,long,string[]>? readPrivate=null,Action<string,string,string[]>? receipt=null)
     {
         this.list=list;
         this.ownsView=ownsView;
         this.report=report;
+        this.readPrivate=readPrivate;
+        this.receipt=receipt;
         pendingRead.Tick+=(_,_)=>{
             if(!list.IsLoaded || snapshot==null){pendingRead.Stop();return;}
             if(App.ChatWindowActive)ReadVisible();
@@ -84,7 +90,11 @@ internal sealed class InboxReadViewport
     {
         if(snapshot is not {} seen || !AtEnd || !ownsView(seen.Account,seen.Peer))return;
         Forget();
-        try{CrmStore.Current.ReadThrough(seen.Account,seen.Peer,seen.Through);}
+        try{
+            if(readPrivate==null){CrmStore.Current.ReadThrough(seen.Account,seen.Peer,seen.Through);return;}
+            var keys=readPrivate(seen.Account,seen.Peer,seen.Through);
+            if(keys.Length>0)receipt?.Invoke(seen.Account,seen.Peer,keys);
+        }
         catch(Microsoft.Data.Sqlite.SqliteException e){report("未读数量暂时无法更新 · "+e.Message);}
     }
 }

@@ -16,11 +16,16 @@ export function privateChannel(phone,seed,emit,active,autoBackfill=()=>true,perm
     if(!/^\+[1-9]\d{6,14}$/.test(phone))throw Error('invalid conversation');
     const peer=phone.slice(1)+'@s.whatsapp.net';
     let lid='',socket,oldest=seed??null,requested='',loading=false,historyTimer,online=false;
+    // WhatsApp keys captured for recent messages, so a read receipt uses the same JID the message arrived on.
+    const keys=new Map();
     const same=value=>!!value && (base(value)===peer || (lid && base(value)===lid));
     const status=value=>{if(active())emit('private-history',{phone,result:value});};
     function record(item,notify=false){
         const row=privateText(item,peer,lid);
         if(!row || !active() || !permits(peer,lid,row.at))return;
+        const key=item.key;
+        if(keys.size>=512)keys.delete(keys.keys().next().value);
+        keys.set(row.key,{remoteJid:base(key.remoteJid)||peer,id:key.id,...(key.participant?{participant:key.participant}:{})});
         emit('private-text',{...row,notify});
         if(!oldest || oldest.at>row.at)oldest={key:row.key,at:row.at,outgoing:row.outgoing};
         return row;
@@ -66,6 +71,12 @@ export function privateChannel(phone,seed,emit,active,autoBackfill=()=>true,perm
         async command(cmd){
             if(!online || !active() || cmd.phone!==phone)throw Error('conversation unavailable');
             if(cmd.action==='history'){if(cmd.anchor && (!oldest || cmd.anchor.at<oldest.at))oldest=cmd.anchor;if(oldest)await history();else status('anchor');return;}
+            if(cmd.action==='read'){
+                if(!Array.isArray(cmd.ids) || cmd.ids.length<1 || cmd.ids.length>100 ||
+                    !cmd.ids.every(id=>typeof id==='string' && id.length>0 && id.length<=160))throw Error('invalid read');
+                await socket.readMessages(cmd.ids.map(id=>keys.get(id) ?? {remoteJid:peer,id}));
+                return;
+            }
             if(cmd.action!=='send' || !/^[A-F0-9]{32}$/.test(cmd.id) || typeof cmd.text!=='string' ||
                 !cmd.text.trim() || cmd.text.length>16000)throw Error('invalid send');
             // From here on the request may have reached WhatsApp, so a failure is reported as unconfirmed rather than unsent.

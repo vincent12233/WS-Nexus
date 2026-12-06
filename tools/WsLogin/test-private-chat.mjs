@@ -29,6 +29,20 @@ test('only matching on-demand history; send returns through the same capture pat
     assert.equal(calls,1);assert.equal(emitted.at(-1).state,'private-sent');c.close();
 });
 
+test('opening a conversation sends WhatsApp read receipts with the captured keys',async()=>{
+    const read=[];const c=privateChannel(phone,null,()=>{},()=>true);
+    const sock={signalRepository:{lidMapping:{getLIDForPN:async()=>''}},readMessages:async list=>read.push(...list)};
+    c.attach(sock);await c.open();
+    c.messages([item('read-me','incoming')]);
+    await c.command({phone,action:'read',ids:['read-me','unknown']});
+    assert.deepEqual(read,[{remoteJid:peer,id:'read-me'},{remoteJid:peer,id:'unknown'}]);
+    read.length=0;
+    await assert.rejects(c.command({phone,action:'read',ids:['x'.repeat(161)]}));
+    await assert.rejects(c.command({phone,action:'read',ids:[]}));
+    await assert.rejects(c.command({phone:'+12025550199',action:'read',ids:['read-me']}));
+    c.close();
+});
+
 test('concurrent devices keep independent send sockets, incoming events and captured echoes',async()=>{
     const records=[],sockets=[];
     const accounts=['A','B'];

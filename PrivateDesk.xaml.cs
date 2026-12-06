@@ -252,7 +252,9 @@ public sealed partial class PrivateDesk : UserControl
     private readonly InboxReadViewport readViewport;
     public PrivateDesk(){
         InitializeComponent();
-        readViewport=new(Timeline,PrivateViewOwns,Error);
+        readViewport=new(Timeline,PrivateViewOwns,Error,
+            (account,peer,through)=>CrmStore.Current.ReadPrivateThrough(account,peer,through),
+            (account,peer,keys)=>{ _ = WsDeviceSession.ForPrivate(account).MarkRead(peer,keys); });
         foreach(var page in CenterPage.All.Where(p=>p.Route=="普通 WS")){
             var item=new MenuFlyoutItem{Text=page.Tab};
             item.Click+=(_,_)=>{if(active && !IsGroupLane && Account.Length>0)RecordsRequested?.Invoke(page,Account);};
@@ -501,6 +503,7 @@ public sealed partial class PrivateDesk : UserControl
         if(!same && current!=null)RememberDraft();
         updating=true;current=item;
         if(!same){
+            dialogueCancel?.Cancel();dialogueKey="";
             StopChatTranslation();draftTranslation=null;PinsView.IsChecked=false;PinsView.Visibility=Visibility.Collapsed;
             limit=80;findQuery="";FindTerm.Text="";FindToggle.IsChecked=false;FindBar.Visibility=Visibility.Collapsed;
             Draft.Text=item==null?"":drafts.TryGetValue((item.Account,item.Phone),out var draft)?draft:
@@ -569,6 +572,7 @@ public sealed partial class PrivateDesk : UserControl
         bool followLatest=Timeline.ItemsSource==null;
         if(Timeline.ItemsSource is System.Collections.ObjectModel.ObservableCollection<Bubble> previous){
             if(previous.SequenceEqual(bubbles)){
+                if(!searching && !pinsOnly)QueueDialogueAnalysis(thread);
                 readViewport.Rendered(thread.Account,thread.Phone,!searching && !pinsOnly && bubbles.Length>0?thread.Through:0);
                 return;
             }
@@ -582,6 +586,7 @@ public sealed partial class PrivateDesk : UserControl
             while(previous.Count>bubbles.Length)previous.RemoveAt(previous.Count-1);
             for(int i=overlap;i<bubbles.Length;i++)previous.Add(bubbles[i]);
         }else Timeline.ItemsSource=new System.Collections.ObjectModel.ObservableCollection<Bubble>(bubbles);
+        if(!searching && !pinsOnly)QueueDialogueAnalysis(thread);
         readViewport.Rendered(thread.Account,thread.Phone,!searching && !pinsOnly && bubbles.Length>0?thread.Through:0);
         if(followLatest && limit==80 && bubbles.Length>0)Timeline.ScrollIntoView(bubbles[^1]);
     }

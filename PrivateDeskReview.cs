@@ -20,6 +20,47 @@ public sealed partial class PrivateDesk
     private bool Reviewing(CrmStore.DeskThread thread)=>active && !IsGroupLane && Account==thread.Account &&
         current?.Account==thread.Account && current.Phone==thread.Phone && assistantNames.ContainsKey(thread.Account);
 
+    private System.Threading.CancellationTokenSource? dialogueCancel;
+    private string dialogueKey="";
+
+    // Opening a conversation or receiving a new reply schedules one analysis of the new tail; no click required.
+    private void QueueDialogueAnalysis(CrmStore.DeskThread thread)
+    {
+        if(!active || IsGroupLane || !Showing(thread))return;
+        var store=CrmStore.Current;
+        if(store.Preference("model","").Length==0){DialogueState.Text="在系统管理配置本机模型后，会自动分析此会话。";return;}
+        long through=store.DialoguePendingThrough(thread.Account,thread.Phone);
+        if(through<=store.DialogueAnalyzedThrough(thread.Account,thread.Phone))return;
+        string key=thread.Account+"|"+thread.Phone+"|"+through;
+        if(key==dialogueKey)return;
+        dialogueKey=key;
+        dialogueCancel?.Cancel();
+        var cancel=new System.Threading.CancellationTokenSource();
+        dialogueCancel=cancel;
+        _=AnalyzeDialogueAutomatically(thread,through,cancel);
+    }
+    private async Task AnalyzeDialogueAutomatically(CrmStore.DeskThread thread,long through,System.Threading.CancellationTokenSource cancel)
+    {
+        try{
+            await Task.Delay(1500,cancel.Token);
+            var store=CrmStore.Current;
+            string model=store.Preference("model","");
+            if(model.Length==0 || cancel.IsCancellationRequested || !Showing(thread))return;
+            DialogueState.Text="正在自动分析此会话…";
+            string prompt=await Task.Run(()=>store.DialoguePrompt(thread.Account,thread.Phone),cancel.Token);
+            if(cancel.IsCancellationRequested || !Showing(thread))return;
+            string result=await new WorkspaceLanguageService(model).Assist("对话补档",prompt,cancel.Token);
+            if(cancel.IsCancellationRequested || !Showing(thread))return;
+            int n=await Task.Run(()=>store.AddDialogueSuggestions(thread.Account,thread.Phone,result),cancel.Token);
+            // Only the tail that entered the prompt is marked; a reply arriving meanwhile triggers its own pass.
+            await Task.Run(()=>store.MarkDialogueAnalyzed(thread.Account,thread.Phone,through),cancel.Token);
+            if(!Showing(thread))return;
+            DialogueState.Text=n>0?$"已自动生成 {n} 条待审核补档建议。":"";
+        }
+        catch(OperationCanceledException){}
+        catch(Exception){if(Showing(thread))DialogueState.Text="本次自动补档未完成，下一条消息到达时会再试。";}
+    }
+
     // The whole conversation goes to the configured model; only the customer's own answers become suggestions.
     private async void AnalyzeChatDialogue(object sender,RoutedEventArgs args)
     {
@@ -31,6 +72,8 @@ public sealed partial class PrivateDesk
         if(!button.IsEnabled)return;
         button.IsEnabled=false;
         try{
+            dialogueCancel?.Cancel();
+            long through=store.DialoguePendingThrough(thread.Account,thread.Phone);
             string prompt=await Task.Run(()=>store.DialoguePrompt(thread.Account,thread.Phone));
             if(!Reviewing(thread))return;
             if(prompt.Length==0)throw new InvalidOperationException("此会话还没有可分析的本地文字。");
@@ -39,6 +82,7 @@ public sealed partial class PrivateDesk
             string result=await ((IAssistantService)new WorkspaceLanguageService(model)).Assist("对话补档",prompt,cancel.Token);
             if(!Reviewing(thread))return;
             int n=await Task.Run(()=>store.AddDialogueSuggestions(thread.Account,thread.Phone,result));
+            await Task.Run(()=>store.MarkDialogueAnalyzed(thread.Account,thread.Phone,through));
             if(n>0){
                 Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已生成 {n} 条待审核补档建议。";Feedback.ShowBriefly();
                 await ShowProfileSuggestions(thread);

@@ -24,9 +24,11 @@ internal static class PrivateDeskChecks
         Test(store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Unread:1,Outgoing:false} &&
              store.UnreadCounts().Any(u=>u.Account==a && u.Peer==q && u.Count==1),
             "new incoming message shows one unread count for the rail");
-        store.ReadThrough(a,q,store.UnreadCounts().Single(u=>u.Account==a && u.Peer==q).Through);
-        Test(store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q).Unread==0 && store.UnreadCounts().All(u=>u.Peer!=q),
-            "opening the conversation clears only its unread count");
+        var seen=store.UnreadCounts().Single(u=>u.Account==a && u.Peer==q);
+        var receipts=store.ReadPrivateThrough(a,q,seen.Through);
+        Test(receipts.SequenceEqual(new[]{"incoming"}) &&
+             store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q).Unread==0 && store.UnreadCounts().All(u=>u.Peer!=q),
+            "opening the conversation clears its unread and returns the WhatsApp key for the phone");
         Test(store.AcceptPrivateText(a,q,"reply","我已经收到",true,t+1)==1 &&
              store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Outgoing:true,NeedsReply:false,Summary:"我已经收到"},
             "rail marks the latest message as sent by the assistant");
@@ -71,6 +73,10 @@ internal static class PrivateDeskChecks
              Refuses(()=>store.AddReplyPhrase(special,"不可用")),"saved replies are deduplicated and account-scoped");
         store.RemoveReplyPhrase(a,phrase.Key);
         Test(store.ReplyPhrases(a).Length==0,"remove only the selected local reply");
+        long pending=store.DialoguePendingThrough(a,p);
+        Test(pending>0 && store.DialogueAnalyzedThrough(a,p)==0,"automatic dialogue analysis starts from an empty watermark");
+        store.MarkDialogueAnalyzed(a,p,pending);
+        Test(store.DialogueAnalyzedThrough(a,p)==pending,"automatic dialogue analysis remembers the analyzed tail");
         return 0;
     }
 }

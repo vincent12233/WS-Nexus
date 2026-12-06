@@ -125,6 +125,15 @@ internal sealed partial class WsDeviceSession
         var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
         return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="add",phone},new{action="send",connectionId=connection,phone,text=body,id}]);
     }
+    // Marking read is best effort: the local inbox is already cleared, and the next open retries once connected.
+    internal async Task MarkRead(string phone,string[] ids)
+    {
+        if(!isPrivate || State!="online")return;
+        var valid=ids.Where(id=>id.Length is >0 and <=160).Distinct().Take(100).ToArray();
+        if(valid.Length==0)return;
+        try{await Command(new{action="read",phone,ids=valid});}
+        catch(InvalidOperationException){/* Offline between the check and the write; keep local state. */}
+    }
     private async Task Deliver(string id,TimeSpan wait,Func<string,object[]> commands,Action? cleanup=null)
     {
         string connection;

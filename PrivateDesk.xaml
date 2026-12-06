@@ -360,8 +360,9 @@
        <TextBlock x:Name="ProfileContact" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></StackPanel>
      </Grid>
      <Button x:Name="ReviewChatProfile" Content="审核此会话的补档建议" Click="ReviewProfileSuggestions" HorizontalAlignment="Stretch" Visibility="Collapsed"/>
-     <Button x:Name="DialogueProfile" Content="AI 分析对话并补档" Click="AnalyzeChatDialogue" HorizontalAlignment="Stretch" Visibility="Collapsed"
-             ToolTipService.ToolTip="分析当前会话的问答，生成待审核客户资料"/>
+     <Button x:Name="DialogueProfile" Content="重新分析此会话" Click="AnalyzeChatDialogue" HorizontalAlignment="Stretch" Visibility="Collapsed"
+             ToolTipService.ToolTip="打开会话时已自动分析；模型恢复后可手动再试"/>
+     <TextBlock x:Name="DialogueState" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
      <TextBlock x:Name="ProfileStatus" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
      <StackPanel x:Name="ContactFacts" Visibility="Collapsed" Spacing="7">
       <TextBlock Text="会话概况" FontWeight="SemiBold"/>

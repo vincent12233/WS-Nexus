@@ -200,7 +200,7 @@ function connect(){
         current.ev.on('chats.upsert',observeChats);
         current.ev.on('chats.update',observeChats);
         control=async cmd=>{
-            if(['portrait','media-send','send','history'].includes(cmd.action) &&
+            if(['portrait','media-send','send','history','read'].includes(cmd.action) &&
                 !await allowed(String(cmd.phone??'').slice(1)+'@s.whatsapp.net'))throw Error('conversation archived or unverified');
             if(cmd.action==='portrait'){
                 const {id,phone}=cmd;

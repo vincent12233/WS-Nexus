@@ -25,6 +25,19 @@ internal sealed partial class CrmStore
         (DateTimeOffset.TryParse(t.At,CultureInfo.InvariantCulture,out var at)?at.ToLocalTime().ToString("yyyy-MM-dd HH:mm"):t.At)+" "+
         t.Body.ReplaceLineEndings(" ")));
 
+    private static string DialogueMark(string account,string phone)=>"chat.ai/"+account+"/"+phone;
+    // The workbench analyzes each conversation once per new incoming tail, without asking the operator to start it.
+    internal long DialoguePendingThrough(string account,string phone)=>
+        long.TryParse(Query("SELECT COALESCE(MAX(id),0) FROM message WHERE account=$p0 AND phone=$p1 AND direction='收件' AND body<>''",
+            account,phone)[0][0],CultureInfo.InvariantCulture,out var id)?id:0;
+    internal long DialogueAnalyzedThrough(string account,string phone)=>
+        long.TryParse(Preference(DialogueMark(account,phone),""),CultureInfo.InvariantCulture,out var id)?id:0;
+    internal void MarkDialogueAnalyzed(string account,string phone,long through)
+    {
+        if(through<=0)return;
+        Write(db=>Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",DialogueMark(account,phone),through.ToString(CultureInfo.InvariantCulture)));
+    }
+
     // A dialogue-level suggestion cites the customer's own answer so review keeps the original source.
     internal int AddDialogueSuggestions(string account,string phone,string result)
     {
