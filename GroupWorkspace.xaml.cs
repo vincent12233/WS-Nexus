@@ -125,10 +125,12 @@ public sealed partial class GroupWorkspace : UserControl
         string preferred=CrmStore.Current.Preference("ws.monitor.active",slot);
         Accounts.SelectedItem=accounts.Contains(preferred)?preferred:accounts.Contains(slot)?slot:accounts.FirstOrDefault();
         active=true;
+        var view=SavedView(Account);
+        ApplyView(view);
         ResumeMonitor();
         UpdateLoginButton();
         if(Account.Length>0)AccountDisplayed?.Invoke(Account);
-        Refresh();
+        ContentReady=LoadGroups(view.Group,view.Group.Length>0,view.Location(Account));
     }
     private static readonly System.Resources.ResourceManager GroupText=new("WSNexus.Resources.Group",typeof(GroupWorkspace).Assembly);
     private void SetGroupLanguage(string language)
@@ -214,6 +216,7 @@ public sealed partial class GroupWorkspace : UserControl
     }
     internal void Leave()
     {
+        if(active)RememberView(Account);
         active=false;catalogRefreshVersion++;
         accountQuery?.Cancel();detailQuery?.Cancel();
         ClearDetails();
@@ -237,12 +240,50 @@ public sealed partial class GroupWorkspace : UserControl
     private void ChangeAccount(object sender,SelectionChangedEventArgs e)
     {
         if(!active)return;
-        restoring=true;
-        try{GroupSearch.Text=Search.Text="";StatusPicker.SelectedIndex=0;}finally{restoring=false;}
+        if(e.RemovedItems.OfType<string>().FirstOrDefault() is {} leaving)RememberView(leaving);
+        var view=SavedView(Account);
+        ApplyView(view);
         if(HasMonitor)CrmStore.Current.SavePreference("ws.monitor.active",Account);
         ResumeMonitor();UpdateLoginButton();
         AccountDisplayed?.Invoke(Account);
-        ContentReady=LoadGroups("");
+        ContentReady=LoadGroups(view.Group,view.Group.Length>0,view.Location(Account));
+    }
+    private sealed record GroupView(string Group,string GroupSearch,string Search,int Status,int EventFilter,int ReadFilter,
+        bool Descending,int Tab,int Offset,string Drill)
+    {
+        internal GroupLocation Location(string account)=>new(account,Group,Tab,GroupSearch,Search,Status,EventFilter,ReadFilter,
+            Descending,Offset,Drill,null,null,null,null);
+    }
+    private static string ViewPreference(string account)=>"ws.group.view/"+account;
+    private static GroupView EmptyView=>new("","","",0,0,0,false,0,0,"");
+    private GroupView SavedView(string account)
+    {
+        if(account.Length==0)return EmptyView;
+        try{
+            return System.Text.Json.JsonSerializer.Deserialize<GroupView>(CrmStore.Current.Preference(ViewPreference(account),""))??EmptyView;
+        }catch(System.Text.Json.JsonException){return EmptyView;}
+    }
+    private void RememberView(string account)
+    {
+        if(account.Length==0)return;
+        try{
+            CrmStore.Current.SavePreference(ViewPreference(account),System.Text.Json.JsonSerializer.Serialize(
+                new GroupView(Group,GroupSearch.Text,Search.Text,StatusPicker.SelectedIndex,EventFilter.SelectedIndex,
+                    ReadFilter.SelectedIndex,SortRoster.IsChecked==true,Tab,offset,drill)));
+        }catch(Microsoft.Data.Sqlite.SqliteException){}
+    }
+    private void ApplyView(GroupView view)
+    {
+        restoring=true;
+        try{
+            GroupSearch.Text=view.GroupSearch;Search.Text=view.Search;
+            StatusPicker.SelectedIndex=view.Status>=0 && view.Status<StatusPicker.Items.Count?view.Status:0;
+            SelectTab(view.Tab);
+            EventFilter.SelectedIndex=Math.Max(0,Math.Min(view.EventFilter,EventFilter.Items.Count-1));
+            ReadFilter.SelectedIndex=Math.Max(0,Math.Min(view.ReadFilter,ReadFilter.Items.Count-1));
+            SortRoster.IsChecked=view.Descending;
+            offset=view.Offset;drill=view.Drill;
+        }finally{restoring=false;}
     }
     private async Task LoadGroups(string previous,bool exact=false,GroupLocation? location=null,bool focus=false)
     {

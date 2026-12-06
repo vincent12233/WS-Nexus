@@ -322,6 +322,15 @@ public sealed partial class AppShell
             Microsoft.UI.Xaml.Automation.AutomationProperties.GetName((TextBox)GroupDesk.FindName("Search"))=="Search name, number or record","英文群页签与 UIA 搜索语义");
         Invoke(language);await NextPaint();
         Check(Equals(((Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)GroupDesk.FindName("Roster")).Content,"成员名册"),"切回中文群组资源");
+        GroupDesk.SelectAccount("专用 A");await GroupDesk.ContentReady;
+        await GroupDesk.OpenGroup(a,g,1);
+        var memberSearch=(TextBox)GroupDesk.FindName("Search");
+        memberSearch.Text="native-000";
+        await GroupDesk.ContentReady;
+        GroupDesk.SelectAccount("专用 B");await GroupDesk.ContentReady;
+        GroupDesk.SelectAccount("专用 A");await GroupDesk.ContentReady;
+        Check(GroupDesk.Group==g && GroupDesk.Tab==1,"切换账号后恢复原群与页面");
+        Check(((TextBox)GroupDesk.FindName("Search")).Text=="native-000","切换账号后恢复成员筛选");
         File.WriteAllText(Path.Combine(docs,"p16-native.json"),JsonSerializer.Serialize(checks));
     }
 }
