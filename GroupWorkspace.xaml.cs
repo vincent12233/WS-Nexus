@@ -74,8 +74,8 @@ public sealed partial class GroupWorkspace : UserControl
     {
         InitializeComponent();
         StatusPicker.SelectedIndex=0;
-        Loaded+=(_,_)=>{WsDeviceSession.MonitorChanged+=UpdateLoginButton;UpdateLoginButton();};
-        Unloaded+=(_,_)=>WsDeviceSession.MonitorChanged-=UpdateLoginButton;
+        Loaded+=(_,_)=>{WsDeviceSession.MonitorLoginMoved+=FollowMonitorLogin;WsDeviceSession.MonitorChanged+=UpdateLoginButton;UpdateLoginButton();};
+        Unloaded+=(_,_)=>{WsDeviceSession.MonitorLoginMoved-=FollowMonitorLogin;WsDeviceSession.MonitorChanged-=UpdateLoginButton;};
         Loaded+=(_,_)=>{if(WebGroupSession.Current is {} session){session.Changed+=WebStatusChanged;WebStatusChanged();}};
         Unloaded+=(_,_)=>{if(WebGroupSession.Current is {} session)session.Changed-=WebStatusChanged;};
         Loaded+=(_,_)=>CrmStore.Current.GroupSpeechReceived+=RefreshSpeech;
@@ -223,11 +223,16 @@ public sealed partial class GroupWorkspace : UserControl
     {
         if(active)ContentReady=LoadGroups(Group,location:Group.Length==0?null:Location(Rows.SelectedItem as GroupDetail));
     }
+    private void FollowMonitorLogin(string previous,string current){
+        if(!active || Account!=previous)return;
+        Accounts.ItemsSource=CrmStore.Current.MonitorAccounts();
+        Accounts.SelectedItem=current;
+    }
     private bool HasMonitor=>Account.Length>0 && !CrmStore.DemoMode;
     private void ResumeMonitor(){
         if(!HasMonitor)return;
         var session=WsDeviceSession.ForMonitor(Account);
-        if(!session.Busy && session.HasSavedSession() && session.TryDirectoryScope(out var scope) && scope.Mode!="off")session.Start(Account);
+        if(!session.Busy && CrmStore.Current.Preference("ws.paused/"+Account,"0")!="1" && session.HasSavedSession() && session.TryDirectoryScope(out var scope) && scope.Mode!="off")session.Start(Account);
     }
     private void ChangeAccount(object sender,SelectionChangedEventArgs e)
     {

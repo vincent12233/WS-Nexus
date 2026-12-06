@@ -21,6 +21,8 @@ internal sealed partial class WsDeviceSession
         return device;
     }
     internal static event Action? MonitorChanged;
+    internal static event Action<string,string>? MonitorLoginMoved;
+    private string? monitorDestination;
     private static readonly Dictionary<string,WsDeviceSession> ordinary=new(StringComparer.Ordinal);
     internal static WsDeviceSession ForPrivate(string account)
     {
@@ -44,7 +46,7 @@ internal sealed partial class WsDeviceSession
         foreach(var seat in CrmStore.Current.GroupSeats(CrmStore.SupportInbox).Concat(CrmStore.Current.GroupSeats(CrmStore.VipInbox)))Resume(ForGroupInbox(seat));
         foreach(var name in CrmStore.Current.MonitorAccounts()){
             var device=ForMonitor(name);
-            if(device.HasSavedSession() && device.TryDirectoryScope(out var scope) && scope.Mode!="off")device.Start(name);
+            if(device.HasSavedSession() && CrmStore.Current.Preference("ws.paused/"+name,"0")!="1" && device.TryDirectoryScope(out var scope) && scope.Mode!="off")device.Start(name);
         }
         static void Resume(WsDeviceSession device){
             if(device.HasSavedSession() && CrmStore.Current.Preference("ws.paused/"+device.owner,"0")!="1")
@@ -170,7 +172,8 @@ internal sealed partial class WsDeviceSession
         var saved=CrmStore.Current.Preference(ScopeKey,"");
         if(saved.Length>0){
             var scope=JsonSerializer.Deserialize<GroupScope>(saved)??throw new InvalidDataException("群同步配置无效。");
-            scope.Validate();return scope;
+            scope.Validate();
+            return scope.Mode=="single" && CrmQaWorkspace.Root==null?new("all"):scope;
         }
         string? title=owner==Account?ReadDirectoryScope():null;
         if(title==null)return new(CrmQaWorkspace.Root==null?"all":"off");
@@ -249,15 +252,7 @@ internal sealed partial class WsDeviceSession
         File.Move(path+".tmp",path);
         return key;
     }
-    private string DeviceOwner{
-        get{
-            if(isPrivate || GroupInbox)return owner;
-            var successor=CrmStore.Current.Preference(CrmStore.LegacyMonitorDevice,"");
-            if(successor.Length==0)return owner;
-            if(owner==successor)return Account;
-            return owner==Account?"legacy-monitor-history":owner;
-        }
-    }
+    private string DeviceOwner=>isPrivate || GroupInbox?owner:CrmStore.Current.MonitorStorageIdentity(owner);
     private string DeviceFolder(string workspace)
     {
         string parent=CrmQaWorkspace.Root??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WSNexus-TestDevices");
@@ -350,7 +345,17 @@ internal sealed partial class WsDeviceSession
         try{
             int delay=2;
             while(!stop.IsCancellationRequested){
+                monitorDestination=null;
                 await RunDevice(workspace,stop);
+                if(monitorDestination is string next && !stop.IsCancellationRequested && workspace==CrmStore.Current.WorkspaceId){
+                    var target=ForMonitor(next);
+                    target.Stop();
+                    if(target.running is {} ending)await ending.WaitAsync(stop.Token);
+                    if(stop.IsCancellationRequested || workspace!=CrmStore.Current.WorkspaceId)break;
+                    target.Start(next);
+                    MonitorLoginMoved?.Invoke(owner,next);
+                    break;
+                }
                 if(stop.IsCancellationRequested || State is not ("interrupted" or "busy") || !HasSavedSession())break;
                 if(State!="busy")Update("reconnecting");
                 await Task.Delay(TimeSpan.FromSeconds(delay),stop.Token);
@@ -387,6 +392,7 @@ internal sealed partial class WsDeviceSession
             var counts=isPrivate?CrmStore.Current.PrivateSyncCounts(owner):null;
             if(counts!=null){directorySize=counts[0];storedTexts=long.Parse(counts[1]);}
             var peers=isPrivate?CrmStore.Current.PrivatePeers(owner).Select(phone=>new {phone,anchor=globalHistory?null:CrmStore.Current.PrivateAnchor(owner,phone)}).ToArray():null;
+            string physical=DeviceOwner;
             string folder=DeviceFolder(workspace);
             Directory.CreateDirectory(folder);
             try {writerLock=new FileStream(Path.Combine(folder,"device.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
@@ -425,7 +431,13 @@ internal sealed partial class WsDeviceSession
                         Update("identity-unknown");return;
                     }
                     if(verifiedIdentity!=identity){
-                        if(!(isPrivate || GroupInbox?CrmStore.Current.ClaimInboxIdentity(owner,identity):CrmStore.Current.ClaimMonitorIdentity(owner,identity))){Update("identity-conflict");return;}
+                        if(isPrivate || GroupInbox){
+                            if(!CrmStore.Current.ClaimInboxIdentity(owner,identity)){Update("identity-conflict");return;}
+                        }else{
+                            var destination=CrmStore.Current.ResolveMonitorLogin(owner,physical,identity,out var paused);
+                            if(paused!=null)ForMonitor(paused).Stop();
+                            if(destination!=owner){monitorDestination=destination;Update("monitor-moved");return;}
+                        }
                         verifiedIdentity=identity;
                     }
                 }

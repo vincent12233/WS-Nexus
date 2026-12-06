@@ -34,8 +34,8 @@ internal static class DeviceSwitchChecks
         var a=new string('a',64);
         var b=new string('b',64);
         var t=DateTimeOffset.UtcNow;
-        Check(store.ClaimMonitorIdentity(first,a) && !store.ClaimMonitorIdentity(first,b) &&
-              !store.ClaimMonitorIdentity(second,a) && store.ClaimMonitorIdentity(second,b),"monitor login belongs to its original number");
+        Check(store.ResolveMonitorLogin(first,first,a)==first && store.ResolveMonitorLogin(second,second,b)==second &&
+              store.Preference("ws.device.binding/"+first,"")=="monitor/"+a && store.Preference("ws.device.binding/"+second,"")=="monitor/"+b,"monitor login belongs to its original number");
         store.ReceiveMonitorDirectory(first,t,[new(shared,"旧号同群"),new(old,"旧群")]);
         store.SetGroupWatch(first,shared,true);
         store.ReceiveMonitorDirectory(second,t,[new(shared,"新号同群")]);
@@ -77,7 +77,7 @@ internal static class DeviceSwitchChecks
         var backup=store.Backup();
         Check(store.InspectBackup(backup).Version==27,"version 27 schema and encrypted backup");
         store.Restore(backup);
-        Check(!store.ClaimMonitorIdentity(first,b) && store.GroupWatches(first).Length==1,"backup restore preserves identity and selection");
+        Check(store.ResolveMonitorLogin(first,first,a)==first && store.Preference("ws.device.binding/"+first,"")=="monitor/"+a && store.GroupWatches(first).Length==1,"backup restore preserves identity and selection");
         var legacy=new CrmStore(Path.Combine(CrmQaWorkspace.Root!,"legacy-monitor"),false);
         legacy.SavePreference("ws.device.binding/"+first,"legacy/unverified");
         legacy.SavePreference("ws.groups.scope/"+first,"{\"Mode\":\"single\",\"Title\":\"原授权群\",\"Jid\":\"91800000000@g.us\",\"Members\":true}");
@@ -85,11 +85,26 @@ internal static class DeviceSwitchChecks
         var adopted=legacy.Preference(CrmStore.LegacyMonitorDevice,"");
         legacy.AdoptLegacyMonitorDevice();
         Check(adopted.Length>0 && legacy.Preference("ws.monitor.active","")==adopted &&
-              legacy.Preference(CrmStore.LegacyMonitorDevice,"")==adopted && legacy.ClaimMonitorIdentity(adopted,a) &&
-              !legacy.ClaimMonitorIdentity(first,a),"legacy device assigned once and old history locked");
+              legacy.Preference(CrmStore.LegacyMonitorDevice,"")==adopted && legacy.ResolveMonitorLogin(adopted,first,a)==adopted &&
+              legacy.Preference("ws.device.binding/"+first,"")=="legacy/unverified","legacy device assigned once and old history locked");
         var scope=System.Text.Json.JsonDocument.Parse(legacy.Preference("ws.groups.scope/"+adopted,""));
         Check(scope.RootElement.GetProperty("Mode").GetString()=="single" && !scope.RootElement.GetProperty("Members").GetBoolean(),
               "legacy directory scope preserved without carrying forward member monitoring");
+        var switched=store.ResolveMonitorLogin(first,first,new string('e',64));
+        Check(switched!=first && store.MonitorStorageIdentity(switched)==first && store.MonitorStorageIdentity(first)!=first &&
+              store.Groups(switched,currentMonitor:true).Length==0 && store.GroupWatches(switched).Length==0,
+              "same QR position with a new phone opens an independent directory");
+        Check(store.ResolveMonitorLogin(switched,first,new string('e',64))==switched &&
+              store.ResolveMonitorLogin(switched,first,a)==first && store.GroupWatches(first).Length==1,
+              "reconnecting the old phone restores its own directory without another seat");
+        bool stale=false;
+        try{store.ResolveMonitorLogin(switched,first,b);}catch(InvalidOperationException){stale=true;}
+        Check(stale,"late login from a transferred device cannot overwrite the active phone");
+        var replacement=store.BeginMonitorReplacement(first);
+        Check(store.Preference("ws.paused/"+first,"0")=="0","opening QR keeps the existing monitor available");
+        var paired=store.ResolveMonitorLogin(replacement,replacement,new string('9',64),out var paused);
+        Check(paired==replacement && paused==first && store.Preference("ws.paused/"+first,"")=="1" &&
+              store.GroupWatches(first).Length==1 && store.GroupWatches(replacement).Length==0,"only a verified replacement pauses its predecessor");
         Console.WriteLine($"{checks} account switch checks passed");
         return 0;
     }

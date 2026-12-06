@@ -49,7 +49,8 @@ public sealed partial class AppShell
         if(Environment.GetCommandLineArgs().Contains("--ai-review-check")){await CheckAiReview(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--overview-check")){await CheckOverview(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--automation-links-check")){await CheckAutomationLinks(docs);return;}
-        if(Environment.GetCommandLineArgs().Contains("--inbox-isolation-check")){await CheckInboxIsolation(docs);return;}
+        if(Environment.GetCommandLineArgs().Contains("--monitor-login-check")){await CheckMonitorLogin(docs);return;}
+    if(Environment.GetCommandLineArgs().Contains("--inbox-isolation-check")){await CheckInboxIsolation(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--private-roles-check")){await CheckPrivateRoles(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-speech-check")){await CheckGroupSpeech(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-deposit-check")){await CheckGroupDeposits(docs);return;}

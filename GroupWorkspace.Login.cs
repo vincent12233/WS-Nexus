@@ -99,22 +99,11 @@ public sealed partial class GroupWorkspace
         try{
             var session=WsDeviceSession.ForMonitor(Account);
             bool readable=session.TryDirectoryScope(out var scope);
-            var mode=new ComboBox{Name="DirectoryMode",Header=owner+" 的同步范围",ItemsSource=new[]{"指定一个群","全部已加入的群","暂停同步"},SelectedIndex=scope.Mode switch{"all"=>1,"off"=>2,_=>0},HorizontalAlignment=HorizontalAlignment.Stretch};
-            var title=new TextBox{Name="DirectoryTitle",Header="群名",PlaceholderText="输入 WhatsApp 中显示的群名",Text=scope.Title,MaxLength=256};
-            var jid=new TextBox{Name="DirectoryJid",Header="群 JID（首次可留空）",PlaceholderText="自动识别后绑定，群改名仍可识别",Text=scope.Jid,MaxLength=64};
-            var help=new TextBlock{TextWrapping=TextWrapping.Wrap,Style=(Style)Application.Current.Resources["WorkspaceCaption"]};
-            var stack=new StackPanel{Spacing=10,MinWidth=340};
-            foreach(var item in new FrameworkElement[]{mode,title,jid,help})stack.Children.Add(item);
-            var dialog=new ContentDialog{Title="群同步设置",XamlRoot=XamlRoot,Content=stack,PrimaryButtonText="保存范围",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
-            void ShowScope(){
-                bool single=mode.SelectedIndex==0;
-                title.Visibility=jid.Visibility=single?Visibility.Visible:Visibility.Collapsed;
-                dialog.IsPrimaryButtonEnabled=!single || !string.IsNullOrWhiteSpace(title.Text);
-                help.Text=(readable?"":"原同步设置无法读取，请重新核对范围。 ")+(mode.SelectedIndex switch{0=>"目录同步后，在群列表勾选需要监控的群。",1=>"每五分钟更新群目录。仅勾选的群会同步成员并监听进退群。",_=>"停止自动同步，已保存的群目录仍可查看。"});
-            }
-            mode.SelectionChanged+=(_,_)=>ShowScope();title.TextChanged+=(_,_)=>ShowScope();jid.TextChanged+=(_,_)=>ShowScope();ShowScope();
-            WsDeviceSession.GroupScope Selected()=>mode.SelectedIndex switch{0=>new("single",title.Text.Trim(),jid.Text.Trim()),1=>new("all"),_=>new("off")};
-            dialog.PrimaryButtonClick+=(_,args)=>{try{Selected().Validate();}catch(InvalidDataException ex){args.Cancel=true;help.Text=ex.Message;}};
+            var mode=new ComboBox{Name="DirectoryMode",Header=owner+" 的群目录",ItemsSource=new[]{"自动识别已加入的群","暂停同步"},SelectedIndex=scope.Mode=="off"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};
+            var help=new TextBlock{Text=(readable?"":"原设置无法读取。")+"登录后自动获取当前号码的群目录。勾选群组后才开始同步成员与进退群事件。",TextWrapping=TextWrapping.Wrap,Style=(Style)Application.Current.Resources["WorkspaceCaption"]};
+            var stack=new StackPanel{Spacing=10,MinWidth=340,Children={mode,help}};
+            var dialog=new ContentDialog{Title="群同步设置",XamlRoot=XamlRoot,Content=stack,PrimaryButtonText="保存",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
+            WsDeviceSession.GroupScope Selected()=>new(mode.SelectedIndex==0?"all":"off");
             if(await dialog.ShowAsync()==ContentDialogResult.Primary && Account==owner){
                 await session.ConfigureGroups(Selected());UpdateLoginButton();RefreshWhenReady();
                 if(!session.HasSavedSession() && Selected().Mode!="off")Notice.Text="已保存范围。点击 WS 登录，连接后将自动同步。";
@@ -126,7 +115,7 @@ public sealed partial class GroupWorkspace
         if(loginDialogOpen || !HasMonitor)return;
         try{
             var store=CrmStore.Current;
-            string seat=store.NewDeviceSeat("群组监控");
+            string seat=store.BeginMonitorReplacement(Account);
             Accounts.ItemsSource=store.MonitorAccounts();Accounts.SelectedItem=seat;
             await ShowDeviceLogin();
         }catch(Exception ex){Notice.Text=ex.Message;}
@@ -150,6 +139,7 @@ public sealed partial class GroupWorkspace
         async void Refresh()
         {
             int current=++frame;
+            if(dialog.IsLoaded && (session.State=="monitor-moved" || (newPairing && session.State=="online"))){dialog.Hide();return;}
             var bytes=session.Image;
             picture.Source=null;picture.Visibility=Visibility.Collapsed;
             guidance.Visibility=session.State=="qr"?Visibility.Visible:Visibility.Collapsed;
@@ -170,12 +160,12 @@ public sealed partial class GroupWorkspace
                 if(current==frame && loginDialogOpen){picture.Source=bitmap;picture.Visibility=Visibility.Visible;}
             }catch(Exception){if(current==frame)status.Text="无法显示登录二维码。";}
         }
-        dialog.PrimaryButtonClick+=(_,e)=>{e.Cancel=true;session.Start(owner);};
+        dialog.PrimaryButtonClick+=(_,e)=>{e.Cancel=true;session.ConnectInbox();};
         session.Changed+=Refresh;
-        try{session.Start(owner);Refresh();await dialog.ShowAsync();}
+        try{session.ConnectInbox();Refresh();await dialog.ShowAsync();}
         finally{
             loginDialogOpen=false;++frame;session.Changed-=Refresh;picture.Source=null;
-            if(newPairing && session.State!="online" && !session.HasSavedSession())session.Stop();
+            if(newPairing && session.State is not ("online" or "monitor-moved") && !session.HasSavedSession())session.Stop();
             UpdateLoginButton();
         }
     }

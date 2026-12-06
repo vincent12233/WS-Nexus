@@ -76,18 +76,67 @@ internal sealed partial class CrmStore
     }
     private static bool MonitorSeat(SqliteConnection db,string account)=>!IsGroupInbox(account) &&
         Scalar(db,"SELECT 1 FROM account WHERE name=$p0 AND kind='专用 WS' AND name NOT IN(SELECT name FROM disabled_account)",account)!=null;
-    internal bool ClaimMonitorIdentity(string account,string fingerprint){
-        if(!System.Text.RegularExpressions.Regex.IsMatch(fingerprint,@"\A[0-9a-f]{64}\z"))return false;
-        bool accepted=false;
+    internal string BeginMonitorReplacement(string current){
+        string next="";
         Write(db=>{
-            if(!MonitorSeat(db,account))return;
-            var key="ws.device.binding/"+account;
-            var source="monitor/"+fingerprint;
-            if(Scalar(db,"SELECT 1 FROM preference WHERE name<>$p0 AND substr(name,1,18)='ws.device.binding/' AND value=$p1",key,source)!=null)return;
-            Run(db,"INSERT OR IGNORE INTO preference VALUES($p0,$p1)",key,source);
-            accepted=Equals(Scalar(db,"SELECT value FROM preference WHERE name=$p0",key),source);
+            if(!MonitorSeat(db,current))throw new InvalidOperationException("监控账号不可用。");
+            next=InsertDeviceSeat(db,"群组监控",false);
+            Run(db,"INSERT INTO preference VALUES($p0,$p1)","ws.monitor.replaces/"+next,current);
         });
-        return accepted;
+        return next;
+    }
+    private const string MonitorStoragePrefix="ws.monitor.storage/";
+    private static string MonitorStorageIdentity(SqliteConnection db,string account){
+        if(Scalar(db,"SELECT value FROM preference WHERE name=$p0",MonitorStoragePrefix+account) is string physical)return physical;
+        var legacy=Scalar(db,"SELECT value FROM preference WHERE name=$p0",LegacyMonitorDevice) as string;
+        if(legacy==null)return account;
+        if(legacy==account)return SpeechMonitorAccount;
+        return account==SpeechMonitorAccount?"legacy-monitor-history":account;
+    }
+    internal string MonitorStorageIdentity(string account){
+        using var db=Open();return MonitorStorageIdentity(db,account);
+    }
+    // A QR login belongs to a physical device folder. The groups and events belong to the verified phone.
+    internal string ResolveMonitorLogin(string account,string physical,string fingerprint)=>ResolveMonitorLogin(account,physical,fingerprint,out _);
+    internal string ResolveMonitorLogin(string account,string physical,string fingerprint,out string? paused){
+        string? replaced=null;
+        if(!System.Text.RegularExpressions.Regex.IsMatch(fingerprint,@"\A[0-9a-f]{64}\z"))throw new InvalidDataException("无法确认监控号码。");
+        string result=account;
+        Write(db=>{
+            if(!MonitorSeat(db,account) || MonitorStorageIdentity(db,account)!=physical)
+                throw new InvalidOperationException("设备归属已改变。");
+            const string prefix="ws.device.binding/";
+            string source="monitor/"+fingerprint;
+            var bound=Scalar(db,"SELECT value FROM preference WHERE name=$p0",prefix+account) as string;
+            void CompleteReplacement(string selected){
+                string pending="ws.monitor.replaces/"+account;
+                if(Scalar(db,"SELECT value FROM preference WHERE name=$p0",pending) is not string old)return;
+                Run(db,"DELETE FROM preference WHERE name=$p0",pending);
+                if(old!=selected && MonitorSeat(db,old)){
+                    Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,'1')","ws.paused/"+old);
+                    replaced=old;
+                }
+                Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,'0')","ws.paused/"+selected);
+            }
+            if(bound==source){CompleteReplacement(account);return;}
+            var previous=Scalar(db,"SELECT substr(name,length($p0)+1) FROM preference WHERE substr(name,1,length($p0))=$p0 AND value=$p1",prefix,source) as string;
+            if(previous!=null && !MonitorSeat(db,previous))throw new InvalidOperationException("此号码的监控账号已停用。");
+            if(previous==null && bound==null){
+                Run(db,"INSERT INTO preference VALUES($p0,$p1)",prefix+account,source);
+                CompleteReplacement(account);return;
+            }
+            result=previous??InsertDeviceSeat(db,"群组监控",false);
+            if(previous==null)Run(db,"INSERT INTO preference VALUES($p0,$p1)",prefix+result,source);
+            Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1),($p2,$p3)",MonitorStoragePrefix+account,"detached-"+Guid.NewGuid().ToString("N"),MonitorStoragePrefix+result,physical);
+            Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)","ws.groups.scope/"+result,"{\"Mode\":\"all\"}");
+            var active=Scalar(db,"SELECT value FROM preference WHERE name='ws.monitor.active'") as string??SpeechMonitorAccount;
+            if(active==account)Run(db,"INSERT OR REPLACE INTO preference VALUES('ws.monitor.active',$p0)",result);
+            Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,'0')","ws.paused/"+result);
+            CompleteReplacement(result);
+            Audit(db,"按登录号码切换监控群目录",account+" → "+result);
+        });
+        paused=replaced;
+        return result;
     }
     internal int ReceiveMonitorDirectory(string account,DateTimeOffset at,DirectoryGroup[] groups){
         int changed=0;bool applied=false;
