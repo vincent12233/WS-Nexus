@@ -32,6 +32,19 @@ Section
   IfErrors 0 done
   SetShellVarContext current
   CreateShortcut "$SMPROGRAMS\WS Nexus ${RELEASE}.lnk" "$INSTDIR\WSNexus.exe"
+  StrCpy $2 "WS Nexus.lnk"
+  IfFileExists "$DESKTOP\$2" 0 createDesktop
+  ReadRegStr $3 HKCU "Software\WSNexus\Installer" "DesktopOwner"
+  StrCmp $3 "" 0 createDesktop
+  StrCpy $2 "WS Nexus ${RELEASE}.lnk"
+  createDesktop:
+  ClearErrors
+  CreateShortcut "$DESKTOP\$2" "$INSTDIR\WSNexus.exe" "" "$INSTDIR\Assets\WSNexus.ico"
+  IfErrors 0 +2
+    Abort
+  WriteRegStr HKCU "${REGKEY}" "DesktopLink" "$2"
+  StrCmp $2 "WS Nexus.lnk" 0 +2
+    WriteRegStr HKCU "Software\WSNexus\Installer" "DesktopOwner" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "WS Nexus ${RELEASE}"
   WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "${RELEASE}"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\WSNexus.exe"
@@ -44,6 +57,15 @@ Section "Uninstall"
   SetShellVarContext current
   ReadRegStr $0 HKCU "${REGKEY}" "InstallLocation"
   StrCmp $0 $INSTDIR 0 keepRegistration
+  ReadRegStr $2 HKCU "${REGKEY}" "DesktopLink"
+  StrCmp $2 "WS Nexus ${RELEASE}.lnk" 0 +3
+    Delete "$DESKTOP\WS Nexus ${RELEASE}.lnk"
+    Goto keepDesktop
+  ReadRegStr $3 HKCU "Software\WSNexus\Installer" "DesktopOwner"
+  StrCmp $3 $INSTDIR 0 keepDesktop
+  Delete "$DESKTOP\WS Nexus.lnk"
+  DeleteRegValue HKCU "Software\WSNexus\Installer" "DesktopOwner"
+  keepDesktop:
   Delete "$SMPROGRAMS\WS Nexus ${RELEASE}.lnk"
   DeleteRegKey HKCU "${REGKEY}"
   keepRegistration:

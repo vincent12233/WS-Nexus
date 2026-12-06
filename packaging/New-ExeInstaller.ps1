@@ -5,8 +5,8 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(Mandatory)][string]$CertificateThumbprint,
     [Parameter(Mandatory)][string]$MakeNsis,
-    [ValidatePattern('^[0-9A-Za-z.-]+$')][string]$Release='1.0.3-P16.1',
-    [version]$FileVersion='1.0.3.1',
+    [ValidatePattern('^[0-9A-Za-z.-]+$')][string]$Release='1.0.3-P16.2',
+    [version]$FileVersion='1.0.3.2',
     [string]$NodeExecutable=(Join-Path $env:ProgramFiles 'nodejs/node.exe'),
     [string]$NodeLicense
 )
