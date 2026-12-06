@@ -516,6 +516,7 @@ public sealed partial class PrivateDesk : UserControl
         CustomerLabels.Text=item?.CategoryLabel??"";
         CustomerLabels.Visibility=CustomerLabels.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
         updating=false;AutoDiscover.IsChecked=Account.Length>0 && CrmStore.Current.AutoPrivate(Account);
+        if(item!=null)_ = WsDeviceSession.ForPrivate(item.Account).RetryReads(item.Phone);
         if(!same || profileOwner!=item?.Account || profilePhone!=item?.Phone)RefreshProfile();
         if(!same)Timeline.ItemsSource=null;
         if(!same || refreshMessages)RenderTimeline();

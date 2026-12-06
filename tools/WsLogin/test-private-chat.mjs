@@ -30,16 +30,29 @@ test('only matching on-demand history; send returns through the same capture pat
 });
 
 test('opening a conversation sends WhatsApp read receipts with the captured keys',async()=>{
-    const read=[];const c=privateChannel(phone,null,()=>{},()=>true);
+    const read=[],events=[];const c=privateChannel(phone,null,(name,data)=>events.push([name,data]),()=>true);
     const sock={signalRepository:{lidMapping:{getLIDForPN:async()=>''}},readMessages:async list=>read.push(...list)};
     c.attach(sock);await c.open();
     c.messages([item('read-me','incoming')]);
-    await c.command({phone,action:'read',ids:['read-me','unknown']});
+    const receiptId='R'.repeat(32);
+    await c.command({phone,action:'read',ids:['read-me','unknown'],id:receiptId});
     assert.deepEqual(read,[{remoteJid:peer,id:'read-me'},{remoteJid:peer,id:'unknown'}]);
+    assert.deepEqual(events.filter(([name])=>name==='private-read').map(([,data])=>data.id),[receiptId]);
+    await c.command({phone,action:'read',ids:Array.from({length:100},(_,i)=>'z'+i),id:'Q'.repeat(32)});
+    assert.deepEqual(events.filter(([name])=>name==='private-read').map(([,data])=>data.id),[receiptId,'Q'.repeat(32)]);
     read.length=0;
     await assert.rejects(c.command({phone,action:'read',ids:['x'.repeat(161)]}));
     await assert.rejects(c.command({phone,action:'read',ids:[]}));
+    await assert.rejects(c.command({phone,action:'read',ids:Array.from({length:101},(_,i)=>'id'+i)}));
     await assert.rejects(c.command({phone:'+12025550199',action:'read',ids:['read-me']}));
+    c.close();
+});
+
+test('a rejected read never acknowledges the batch',async()=>{
+    const events=[];const c=privateChannel(phone,null,(name,data)=>events.push([name,data]),()=>true);
+    c.attach({readMessages:async()=>{throw Error('rejected');}});await c.open();
+    await assert.rejects(c.command({phone,action:'read',ids:['read-me'],id:'A'.repeat(32)}));
+    assert.equal(events.some(([name])=>name==='private-read'),false);
     c.close();
 });
 

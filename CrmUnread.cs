@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace WSNexus;
@@ -42,11 +45,63 @@ internal sealed partial class CrmStore
                 SELECT DISTINCT substr(m.source_id,instr(m.source_id,'/')+1) FROM inbox_unread u JOIN message m ON m.id=u.private_id
                 WHERE u.account=$p0 AND u.peer=$p1 AND u.seq<=$p2 AND
                       (m.source_id LIKE 'WS-CHAT/%' OR m.source_id LIKE 'WS-MEDIA/%')
-                """,account,peer,through)).Select(r=>r[0]).Where(k=>k.Length>0).Distinct().Take(100).ToArray();
+                """,account,peer,through)).Select(r=>r[0]).Where(k=>k.Length>0).Distinct().ToArray();
+            // The receipt queue commits with the same transaction that removes the unread rows, so a crash
+            // between the two can never lose the ids that the next open would have no way to recover.
+            if(keys.Length>0){
+                string key=ReadPendingKey(account,peer);
+                var merged=PendingFrom(Scalar(db,"SELECT value FROM preference WHERE name=$p0",key) as string)
+                    .Concat(keys).Distinct().ToArray();
+                Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",key,JsonSerializer.Serialize(merged));
+            }
             if(Run(db,"DELETE FROM inbox_unread WHERE account=$p0 AND peer=$p1 AND seq<=$p2",account,peer,through)>0)
                 UnreadChanged?.Invoke(account,peer,false);
         });
         return keys;
+    }
+    // Receipts that could not reach WhatsApp yet are kept per account and peer, so a later open or reconnect
+    // still has message ids to send even though the local unread rows are already gone.
+    private const string ReadPendingPrefix="chat.read/";
+    // The account name is hex encoded so a name containing "/" cannot make one account's rows look like a
+    // child account's, and the prefix is plain ASCII for exact SQLite substring matching.
+    private static string ReadPendingKey(string account,string peer)=>
+        ReadPendingPrefix+Convert.ToHexString(Encoding.UTF8.GetBytes(account))+"/"+peer;
+    private static string[] PendingFrom(string? raw)
+    {
+        if(string.IsNullOrEmpty(raw))return [];
+        try{return (JsonSerializer.Deserialize<string[]>(raw) ?? []).Where(id=>id.Length is >0 and <=160).ToArray();}
+        catch(JsonException){return [];}
+    }
+    internal string[] PendingReads(string account,string peer)=>
+        PendingFrom(Preference(ReadPendingKey(account,peer),"")).Distinct().ToArray();
+    internal void AddPendingReads(string account,string peer,IEnumerable<string> ids)
+    {
+        var add=ids.Where(id=>id.Length is >0 and <=160).ToArray();
+        if(add.Length==0)return;
+        string key=ReadPendingKey(account,peer);
+        Write(db=>{
+            var merged=PendingFrom(Scalar(db,"SELECT value FROM preference WHERE name=$p0",key) as string)
+                .Concat(add).Distinct().ToArray();
+            Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",key,JsonSerializer.Serialize(merged));
+        });
+    }
+    internal void DropPendingReads(string account,string peer,IEnumerable<string> ids)
+    {
+        var drop=ids.ToHashSet(StringComparer.Ordinal);
+        if(drop.Count==0)return;
+        string key=ReadPendingKey(account,peer);
+        Write(db=>{
+            var left=PendingFrom(Scalar(db,"SELECT value FROM preference WHERE name=$p0",key) as string)
+                .Where(id=>!drop.Contains(id)).ToArray();
+            if(left.Length==0)Run(db,"DELETE FROM preference WHERE name=$p0",key);
+            else Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",key,JsonSerializer.Serialize(left));
+        });
+    }
+    internal string[] PendingReadPeers(string account)
+    {
+        string prefix=ReadPendingPrefix+Convert.ToHexString(Encoding.UTF8.GetBytes(account))+"/";
+        return Query("SELECT name FROM preference WHERE substr(name,1,$p0)=$p1 AND value<>'[]'",prefix.Length,prefix)
+            .Select(r=>r[0].Substring(prefix.Length)).Where(peer=>peer.Length>0).ToArray();
     }
     internal string InboxPeerLabel(string account,string peer){
         if(IsGroupInbox(account))return Query("SELECT title FROM group_title WHERE account=$p0 AND group_id=$p1",account,peer).FirstOrDefault()?[0]??"群聊";

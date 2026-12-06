@@ -75,6 +75,8 @@ export function privateChannel(phone,seed,emit,active,autoBackfill=()=>true,perm
                 if(!Array.isArray(cmd.ids) || cmd.ids.length<1 || cmd.ids.length>100 ||
                     !cmd.ids.every(id=>typeof id==='string' && id.length>0 && id.length<=160))throw Error('invalid read');
                 await socket.readMessages(cmd.ids.map(id=>keys.get(id) ?? {remoteJid:peer,id}));
+                // Acknowledge only after WhatsApp accepted the receipt, so the pending batch is not dropped early.
+                if(active() && typeof cmd.id==='string' && cmd.id.length<=64)emit('private-read',{id:cmd.id});
                 return;
             }
             if(cmd.action!=='send' || !/^[A-F0-9]{32}$/.test(cmd.id) || typeof cmd.text!=='string' ||

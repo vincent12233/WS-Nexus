@@ -29,6 +29,29 @@ internal static class PrivateDeskChecks
         Test(receipts.SequenceEqual(new[]{"incoming"}) &&
              store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q).Unread==0 && store.UnreadCounts().All(u=>u.Peer!=q),
             "opening the conversation clears its unread and returns the WhatsApp key for the phone");
+        const string many="+12025550124";
+        for(int i=0;i<150;i++)store.AcceptPrivateText(a,many,"bulk"+i,"未读 "+i,false,t+i,true);
+        var manySeen=store.UnreadCounts().Single(u=>u.Account==a && u.Peer==many);
+        var manyKeys=store.ReadPrivateThrough(a,many,manySeen.Through);
+        Test(manyKeys.Length==150 && manyKeys.Distinct().Count()==150 && manyKeys.Contains("bulk0") && manyKeys.Contains("bulk149") &&
+             store.UnreadCounts().All(u=>u.Peer!=many),
+            "every unread message past the first hundred returns its WhatsApp key");
+        Test(store.PendingReads(a,many).SequenceEqual(manyKeys) && store.PendingReadPeers(a).Contains(many) &&
+             !store.PendingReadPeers(b).Contains(many),
+            "reading a conversation queues every receipt in the same commit, scoped to its account");
+        store.DropPendingReads(a,many,manyKeys);
+        Test(store.PendingReads(a,many).Length==0 && store.PendingReadPeers(a).All(p=>p!=many),
+            "acknowledging the whole queue removes the pending receipt");
+        store.AddPendingReads(a,many,new[]{"k1","k2","k2",""});
+        store.AddPendingReads(a,many,new[]{"k3","k1"});
+        Test(store.PendingReads(a,many).SequenceEqual(new[]{"k1","k2","k3"}) &&
+             store.PendingReadPeers(a).Contains(many) && !store.PendingReadPeers(b).Contains(many),
+            "pending read receipts merge, deduplicate and stay with their account");
+        store.DropPendingReads(a,many,new[]{"k1","k3"});
+        Test(store.PendingReads(a,many).SequenceEqual(new[]{"k2"}),"an acknowledged batch leaves the rest queued");
+        store.DropPendingReads(a,many,new[]{"k2"});
+        Test(store.PendingReads(a,many).Length==0 && store.PendingReadPeers(a).All(p=>p!=many),
+            "an empty queue removes the pending receipt");
         Test(store.AcceptPrivateText(a,q,"reply","我已经收到",true,t+1)==1 &&
              store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Outgoing:true,NeedsReply:false,Summary:"我已经收到"},
             "rail marks the latest message as sent by the assistant");

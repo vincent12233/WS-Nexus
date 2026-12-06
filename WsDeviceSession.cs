@@ -69,6 +69,8 @@ internal sealed partial class WsDeviceSession
     private readonly string owner;
     private readonly bool isPrivate;
     private readonly Dictionary<string,TaskCompletionSource<bool>> sends=new();
+    private readonly Dictionary<string,TaskCompletionSource<bool>> reads=new();
+    private readonly SemaphoreSlim readGate=new(1,1);
     private readonly Dictionary<string,string> history=new();
     private readonly SemaphoreSlim writes=new(1,1);
     private StreamWriter? commandPipe;
@@ -125,14 +127,68 @@ internal sealed partial class WsDeviceSession
         var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
         return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="add",phone},new{action="send",connectionId=connection,phone,text=body,id}]);
     }
-    // Marking read is best effort: the local inbox is already cleared, and the next open retries once connected.
+    // Receipts are queued locally before sending, so an offline open keeps them for the next open or reconnect.
     internal async Task MarkRead(string phone,string[] ids)
     {
-        if(!isPrivate || State!="online")return;
-        var valid=ids.Where(id=>id.Length is >0 and <=160).Distinct().Take(100).ToArray();
-        if(valid.Length==0)return;
-        try{await Command(new{action="read",phone,ids=valid});}
-        catch(InvalidOperationException){/* Offline between the check and the write; keep local state. */}
+        if(!isPrivate)return;
+        var valid=ids.Where(id=>id.Length is >0 and <=160).Distinct().ToArray();
+        if(valid.Length>0){
+            try{CrmStore.Current.AddPendingReads(owner,phone,valid);}
+            catch(Microsoft.Data.Sqlite.SqliteException){/* Already queued by the store commit that cleared the unread rows. */}
+            catch(InvalidOperationException){/* The workspace changed; the queued receipt stays in its own database. */}
+        }
+        await FlushRead(phone);
+    }
+    private long readRetryAt;
+    internal Task RetryReads(string phone)
+    {
+        // The rail can reload many times per minute; a receipt that WhatsApp keeps rejecting is retried
+        // on a short interval instead of once per refresh.
+        long now=Environment.TickCount64;
+        if(now-readRetryAt<5000)return Task.CompletedTask;
+        readRetryAt=now;
+        return FlushRead(phone);
+    }
+    // Sends queued receipts in batches of at most 100, dropping each batch only after the bridge confirms
+    // WhatsApp accepted it. A disconnect or error leaves the rest queued for the next attempt.
+    private async Task FlushRead(string phone)
+    {
+        if(!isPrivate || phone.Length==0)return;
+        await readGate.WaitAsync();
+        try{
+            while(true){
+                if(State!="online" || connectionId==null)return;
+                string[] pending;
+                try{pending=CrmStore.Current.PendingReads(owner,phone);}
+                catch(Microsoft.Data.Sqlite.SqliteException){return;}
+                catch(InvalidOperationException){return;}
+                if(pending.Length==0)return;
+                var batch=pending.Take(100).ToArray();
+                string token=Guid.NewGuid().ToString("N").ToUpperInvariant();
+                var ack=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                reads[token]=ack;
+                try{
+                    await Command(new{action="read",phone,ids=batch,id=token});
+                    if(!await ack.Task.WaitAsync(TimeSpan.FromSeconds(30)))return;
+                }
+                catch(InvalidOperationException){return;}
+                catch(IOException){return;}
+                catch(TimeoutException){return;}
+                finally{reads.Remove(token);}
+                try{CrmStore.Current.DropPendingReads(owner,phone,batch);}
+                catch(Microsoft.Data.Sqlite.SqliteException){return;}
+                catch(InvalidOperationException){return;}
+            }
+        }
+        finally{readGate.Release();}
+    }
+    private async Task FlushPendingReads(HashSet<string> scoped)
+    {
+        try{
+            foreach(var peer in CrmStore.Current.PendingReadPeers(owner).Where(scoped.Contains))
+                await FlushRead(peer);
+        }catch(Microsoft.Data.Sqlite.SqliteException){/* The queue stays in the local database for the next attempt. */}
+        catch(InvalidOperationException){/* The workspace changed while the device was reconnecting. */}
     }
     private async Task Deliver(string id,TimeSpan wait,Func<string,object[]> commands,Action? cleanup=null)
     {
@@ -526,11 +582,16 @@ internal sealed partial class WsDeviceSession
                             "requested"=>"已向关联手机请求本会话历史","returned"=>"已处理手机本次返回的历史",
                             "anchor"=>"收到或发出首条文字后，可按此会话补取历史","timeout"=>"手机尚未返回历史，可稍后重试",_=>"历史请求未完成"};
                         PrivateStateChanged?.Invoke();
+                    }else if(state=="private-read"){
+                        if(p.GetProperty("id").GetString() is {} readId && reads.TryGetValue(readId,out var ack))ack.TrySetResult(true);
                     }else if(state is "private-sent" or "private-command-error"){
-                        if(p.TryGetProperty("id",out var token) && token.GetString() is {} id && sends.TryGetValue(id,out var pending)){
-                            if(state=="private-sent")pending.TrySetResult(true);
-                            else pending.TrySetException(Dispatched(p)?new IOException("发送结果未确认，请核对会话记录。"):
-                                new SendNotDeliveredException("消息未发出，可直接重新发送。"));
+                        if(p.TryGetProperty("id",out var token) && token.GetString() is {} id){
+                            if(reads.TryGetValue(id,out var receipt))receipt.TrySetResult(false);
+                            else if(sends.TryGetValue(id,out var pending)){
+                                if(state=="private-sent")pending.TrySetResult(true);
+                                else pending.TrySetException(Dispatched(p)?new IOException("发送结果未确认，请核对会话记录。"):
+                                    new SendNotDeliveredException("消息未发出，可直接重新发送。"));
+                            }
                         }
                     }else throw new InvalidDataException();
                     continue;
@@ -586,6 +647,10 @@ internal sealed partial class WsDeviceSession
                     var installed=peers!.Select(p=>p.phone).ToHashSet(StringComparer.Ordinal);
                     foreach(var phone in CrmStore.Current.PrivatePeers(owner).Where(p=>!installed.Contains(p)))
                         await Command(new {action="add",phone,anchor=CrmStore.Current.PrivateAnchor(owner,phone)});
+                    // Receipts queued while offline are retried now that WhatsApp is reachable again. The flush
+                    // runs off this read loop, which is also the only loop that can deliver its acknowledgement.
+                    var scoped=CrmStore.Current.PrivatePeers(owner).ToHashSet(StringComparer.Ordinal);
+                    _=FlushPendingReads(scoped);
                     continue;
                 }
                 if(state=="qr"){
@@ -608,6 +673,7 @@ internal sealed partial class WsDeviceSession
             commandPipe=null;
             foreach(var pending in portraits.Values)pending.Result.TrySetResult(null);
             foreach(var send in sends.Values)send.TrySetException(new IOException("连接已断开，请核对发送结果。"));
+            foreach(var receipt in reads.Values)receipt.TrySetResult(false);
             try{
                 if(started && !child.HasExited){
                     try{child.StandardInput.Close();}catch(IOException) when(child.HasExited){}
