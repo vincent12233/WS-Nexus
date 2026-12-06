@@ -20,6 +20,36 @@ public sealed partial class PrivateDesk
     private bool Reviewing(CrmStore.DeskThread thread)=>active && !IsGroupLane && Account==thread.Account &&
         current?.Account==thread.Account && current.Phone==thread.Phone && assistantNames.ContainsKey(thread.Account);
 
+    // The whole conversation goes to the configured model; only the customer's own answers become suggestions.
+    private async void AnalyzeChatDialogue(object sender,RoutedEventArgs args)
+    {
+        if(current is not {} thread || !Reviewing(thread))return;
+        var store=CrmStore.Current;
+        string model=store.Preference("model","");
+        if(model.Length==0){Error("请先在系统管理配置本机模型，再分析此会话的对话。");return;}
+        var button=(Button)sender;
+        if(!button.IsEnabled)return;
+        button.IsEnabled=false;
+        try{
+            string prompt=await Task.Run(()=>store.DialoguePrompt(thread.Account,thread.Phone));
+            if(!Reviewing(thread))return;
+            if(prompt.Length==0)throw new InvalidOperationException("此会话还没有可分析的本地文字。");
+            Feedback.Severity=InfoBarSeverity.Informational;Feedback.Message="正在分析此会话的对话…";Feedback.ShowBriefly();
+            using var cancel=new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(2));
+            string result=await ((IAssistantService)new WorkspaceLanguageService(model)).Assist("对话补档",prompt,cancel.Token);
+            if(!Reviewing(thread))return;
+            int n=await Task.Run(()=>store.AddDialogueSuggestions(thread.Account,thread.Phone,result));
+            if(n>0){
+                Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已生成 {n} 条待审核补档建议。";Feedback.ShowBriefly();
+                await ShowProfileSuggestions(thread);
+            }else{
+                Feedback.Severity=InfoBarSeverity.Informational;Feedback.Message="此会话没有识别到客户明确回答的资料。";Feedback.ShowBriefly();
+            }
+        }
+        catch(Exception ex){if(Reviewing(thread))Error(ex.GetBaseException().Message);}
+        finally{button.IsEnabled=true;}
+    }
+
     private async Task ShowProfileSuggestions(CrmStore.DeskThread thread){
         var store=CrmStore.Current;
         var rows=await Task.Run(()=>store.ReviewEvidence(true,thread.Account,thread.Phone)

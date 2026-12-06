@@ -90,9 +90,11 @@ internal sealed partial class CrmStore
         public string Title=>Name.Length>0?Name:Phone;
         public string Initial=>Name.Length==0?(Phone.Length>=2?Phone[^2..]:Phone):System.Globalization.StringInfo.GetNextTextElement(Name);
         public bool NeedsReply=>LastDirection=="收件";
+        public bool Outgoing=>LastDirection=="发件";
         public bool HasDraft=>!string.IsNullOrWhiteSpace(DraftPreview);
         public string[] Categories=>CategoryLabel.Split(" · ",StringSplitOptions.RemoveEmptyEntries);
-        public string Summary=>HasDraft?"草稿 · "+DraftPreview:Preview.Length==0?"暂无本地文字":Preview;
+        // The rail always shows the latest message so an incoming reply is never hidden behind a draft.
+        public string Summary=>Preview.Length==0?(HasDraft?"草稿 · "+DraftPreview:"暂无本地文字"):Preview;
         public string Time=>DateTimeOffset.TryParse(At,out var date)?date.ToLocalTime().ToString(date.LocalDateTime.Date==DateTime.Today?"HH:mm":"MM-dd"):"";
     }
     internal record DeskMessage(string Key,string Body,string Direction,string At,string Kind,string Name,string Mime)
@@ -240,7 +242,8 @@ internal sealed partial class CrmStore
             RequireRole(db,account,"普通 WS");
             if(Normalize(phone)!=phone)throw new InvalidDataException("会话号码无效。");
             if(Excluded(db,phone))return;
-            if(AutoPrivate(db,account))
+            // A conversation row follows any incoming message, even before the number is a trusted customer record.
+            if(!outgoing || AutoPrivate(db,account))
                 Run(db,"INSERT OR IGNORE INTO private_chat_scope VALUES($p0,$p1)",account,phone);
             CheckPrivatePeer(db,account,phone);
             count=ReceiveMessages(db,[new(account,"WS-CHAT/"+key,phone,text,outgoing?"发件":"收件",DateTimeOffset.FromUnixTimeSeconds(stamp))]);

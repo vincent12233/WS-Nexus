@@ -41,6 +41,7 @@ public sealed partial class PrivateDesk
     {
         var thread=current;
         ReviewChatProfile.Visibility=thread!=null && !IsGroupLane?Visibility.Visible:Visibility.Collapsed;
+        DialogueProfile.Visibility=ReviewChatProfile.Visibility;
         int request=++profileGeneration;
         bool changed=profileOwner!=thread?.Account || profilePhone!=thread?.Phone;
         if(changed || thread==null){

@@ -34,7 +34,8 @@ public sealed partial class AppShell
         OpenCenterPage(CenterPage.Find("AI 智能中心","待审核"));
         var items=(ListView)Operations.FindName("Items");
         var row=items.Items.Cast<ActivityItem>().Single();
-        Check(row.Title.Contains("投资年限") && row.Detail.Contains("助理：你投资多久了？") && row.Detail.Contains("客户：3年"),"补档审核显示提问与回答");
+        Check(row.Title.Contains("投资年限") && row.Detail.Contains("本账号：你投资多久了？") && row.Detail.Contains("客户：3年"),
+            "补档审核显示提问与回答："+row.Title+" / "+row.Detail.ReplaceLineEndings(" "));
         await CaptureCenter(Path.Combine(docs,"对话补档审核.png"));
         Check(store.FindCustomer(customer)!.Years==null,"查看建议保留主档原值");
         items.SelectedItem=row;

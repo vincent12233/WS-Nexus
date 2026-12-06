@@ -16,22 +16,42 @@ internal static class PrivateDeskChecks
         Test(store.PrivateThreads().Length==2 && store.PrivateTimeline(a,p,10).Select(x=>x.Body).SequenceEqual(new[]{"你投资多久了","3年"}) &&
              store.PrivateTimeline(b,p,10).Single().Body=="B 的消息","unified inbox keeps both account-specific timelines and directions");
         Test(store.PrivateAnchor(a,p)!=null && store.PrivateAnchor(b,p)!=null,"history anchor available per account and peer");
-        Test(Refuses(()=>store.AcceptPrivateText(a,q,"wrong","outside scope",false,t)) && Refuses(()=>store.AllowPrivatePeer(special,p)),
-            "unspecified peer and dedicated account blocked");
+        Test(store.AcceptPrivateText(a,q,"incoming","新的来信",false,t,true)==1 &&
+             store.PrivateThreads().Any(x=>x.Account==a && x.Phone==q && x.NeedsReply) &&
+             store.Query("SELECT count(*) FROM customer WHERE phone=$p0",q)[0][0]=="0" &&
+             Refuses(()=>store.AllowPrivatePeer(special,p)),
+            "incoming from an unknown number opens a conversation row without creating a profile");
+        Test(store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Unread:1,Outgoing:false} &&
+             store.UnreadCounts().Any(u=>u.Account==a && u.Peer==q && u.Count==1),
+            "new incoming message shows one unread count for the rail");
+        store.ReadThrough(a,q,store.UnreadCounts().Single(u=>u.Account==a && u.Peer==q).Through);
+        Test(store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q).Unread==0 && store.UnreadCounts().All(u=>u.Peer!=q),
+            "opening the conversation clears only its unread count");
+        Test(store.AcceptPrivateText(a,q,"reply","我已经收到",true,t+1)==1 &&
+             store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Outgoing:true,NeedsReply:false,Summary:"我已经收到"},
+            "rail marks the latest message as sent by the assistant");
+        store.SaveDraft(a,q,"还没发出的草稿");
+        Test(store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {HasDraft:true,Summary:"我已经收到"},
+            "a local draft never hides the latest customer message");
+        const string q2="+12025550123";
+        Test(Refuses(()=>store.AcceptPrivateText(b,q2,"out","主动外发",true,t)) &&
+             !store.PrivateThreads().Any(x=>x.Account==b && x.Phone==q2),
+            "sending to an unknown number stays blocked before automatic discovery is enabled");
         store.SetAutoPrivate(b,true);
-        Test(store.AcceptPrivateText(b,q,"new","新的会话",false,t)==1 && store.PrivateThreads().Count(x=>x.Account==b)==2 &&
-            !store.PrivatePeers(a).Contains(q),"automatic discovery applies only to its owner");
+        Test(store.AcceptPrivateText(b,q2,"out","主动外发",true,t)==1 && store.PrivateThreads().Count(x=>x.Account==b)==2 &&
+            !store.PrivatePeers(a).Contains(q2),"automatic discovery opens new numbers only for its owner");
         store.SetAccountEnabled(b,false);
         Test(!store.PrivateThreads().Any(x=>x.Account==b) && Refuses(()=>store.CheckPrivatePeer(b,p)),"disabled account cannot send or appear in unified inbox");
         Test(store.Query("SELECT COUNT(*) FROM suggestion WHERE value='3'")[0][0]!="0","conversation analysis consumes the same collected messages");
-        var contact=new CrmStore.RemoteThread(q,"合成来信",t);
-        var text=new CrmStore.RemoteText(q,"history-1","合成历史",false,t);
+        const string q3="+12025550125";
+        var contact=new CrmStore.RemoteThread(q3,"合成来信",t);
+        var text=new CrmStore.RemoteText(q3,"history-1","合成历史",false,t);
         store.AcceptPrivateHistory(a,[contact],[text]);
         Test(store.PrivateSyncCounts(a)[0]=="0","no directory persistence without explicit owner permission");
         store.EnableAccountHistory(a);
         store.AcceptPrivateHistory(a,[contact],[text]);store.AcceptPrivateHistory(a,[contact],[text]);
-        Test(store.PrivateSyncCounts(a)[0]=="1" && store.PrivateTimeline(a,q,5).Length==1 &&
-            store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q).Title=="合成来信","history batch creates named account-scoped thread; replay is idempotent");
+        Test(store.PrivateSyncCounts(a)[0]=="1" && store.PrivateTimeline(a,q3,5).Length==1 &&
+            store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q3).Title=="合成来信","history batch creates named account-scoped thread; replay is idempotent");
         store.SetAutoPrivate(a,false);
         store.AcceptPrivateHistory(a,[new("+12025550127","未授权",t)],[]);
         Test(store.PrivateSyncCounts(a)[0]=="1","turning capture off also blocks in-flight history batches");

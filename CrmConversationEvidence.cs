@@ -16,9 +16,11 @@ internal sealed partial class CrmStore
         PRAGMA user_version=12;
         """;
     private const string Number=@"(?:[0-9]{1,3}|[一二两三四五六七八九]?十[一二三四五六七八九]?|[零一二两三四五六七八九])";
-    private static readonly Regex ShortAnswer=new(@"^(?:(?:大约|大概|差不多|已经)\s*)?(?<n>"+Number+@")\s*(?<unit>年|岁)?(?:了)?[。.!！]?$",RegexOptions.CultureInvariant);
-    private static readonly Regex InvestmentQuestion=new(@"^(?:请问[，, ]*)?(?:您|你)?(?:做投资|投资|炒股|做股票|买股票)(?:(?:有|了|大概|大约|已经|股票|经验))*\s*(?:多久|多长时间|多少年|几年)(?:了|啦|呢|啊|呀)?[？?。]?$");
-    private static readonly Regex AgeQuestion=new(@"^(?:请问[，, ]*)?(?:您|你)?(?:今年)?(?:几岁|多大|多少岁)(?:了|呢|呀)?[？?。]?$");
+    private static readonly Regex ShortAnswer=new(@"^(?:(?:大约|大概|差不多|已经|有)\s*)?(?<n>"+Number+@")\s*(?<unit>年|岁)?(?:多|左右|出头)?(?:了|啦)?[。.!！]?$",RegexOptions.CultureInvariant);
+    private const string AskDuration=@"(?:多久|多长时间|多少年|几年|多少时间|多少年头)";
+    private const string AskInvestment=@"(?:做投资|投资|炒股|做股票|买股票|做单|交易|入行|这一行|这行)";
+    private static readonly Regex InvestmentQuestion=new(@"(?:"+AskInvestment+@"[\s\S]{0,24}?"+AskDuration+@"|"+AskDuration+@"[\s\S]{0,18}?"+AskInvestment+@")");
+    private static readonly Regex AgeQuestion=new(@"(?:几岁|多大岁数|多大年纪|多少岁|年龄多大|贵庚|哪年出生|哪一年出生|(?:你|您|今年|现在)\s*多大)");
     private static readonly Regex OwnInvestment=new(@"^我(?:做投资|投资|炒股)(?:已经|有|了)?\s*(?<n>"+Number+@")\s*年(?:了)?[。.!！]?$");
     private static int ParseYears(string text)
     {
@@ -48,19 +50,25 @@ internal sealed partial class CrmStore
         long? question=null;
         string? questionAt=null;
         if(Equals(Scalar(db,"SELECT count(*) FROM message WHERE account=$p0 AND phone=$p1 AND at=$p2",account,phone,row[2]),1L)){
-            using var cmd=Command(db,"SELECT id,at,direction,body FROM message WHERE account=$p0 AND phone=$p1 AND at<$p2 ORDER BY at DESC,id DESC LIMIT 2",account,phone,row[2]);
-            var prior=ReadRows(cmd);
-            if(prior.Length>0 && (prior.Length==1 || prior[0][1]!=prior[1][1]) && prior[0][2]=="发件" &&
-                DateTimeOffset.Parse(row[2],CultureInfo.InvariantCulture)-DateTimeOffset.Parse(prior[0][1],CultureInfo.InvariantCulture)<=TimeSpan.FromDays(1)){
-                string prompt=prior[0][3].Trim(),unit=shortAnswer.Groups["unit"].Value;
-                if(prompt.Length<=80){
-                    if(unit!="岁" && InvestmentQuestion.IsMatch(prompt))field="投资年限";
-                    else if(unit!="年" && AgeQuestion.IsMatch(prompt))field="年龄";
-                }
+            // A short answer follows the nearest question; agent filler lines may sit between them.
+            using var cmd=Command(db,"SELECT id,at,direction,body FROM message WHERE account=$p0 AND phone=$p1 AND at<$p2 ORDER BY at DESC,id DESC LIMIT 8",account,phone,row[2]);
+            string? prompt=null,askedId=null,askedAt=null;
+            var answeredAt=DateTimeOffset.Parse(row[2],CultureInfo.InvariantCulture);
+            foreach(var prior in ReadRows(cmd)){
+                if(prior[2]!="发件")break;
+                if(answeredAt-DateTimeOffset.Parse(prior[1],CultureInfo.InvariantCulture)>TimeSpan.FromDays(1))break;
+                string candidate=prior[3].Trim();
+                if(candidate.Length>80 || !(InvestmentQuestion.IsMatch(candidate) || AgeQuestion.IsMatch(candidate)))continue;
+                prompt=candidate;askedId=prior[0];askedAt=prior[1];break;
+            }
+            if(prompt!=null){
+                string unit=shortAnswer.Groups["unit"].Value;
+                if(unit!="岁" && InvestmentQuestion.IsMatch(prompt))field="投资年限";
+                else if(unit!="年" && AgeQuestion.IsMatch(prompt))field="年龄";
                 int n=ParseYears(shortAnswer.Groups["n"].Value);
                 if(field!=null && n is >=0 and <=120){
-                    question=long.Parse(prior[0][0],CultureInfo.InvariantCulture);
-                    questionAt=prior[0][1];
+                    question=long.Parse(askedId!,CultureInfo.InvariantCulture);
+                    questionAt=askedAt;
                     value=n.ToString(CultureInfo.InvariantCulture);
                 }
             }

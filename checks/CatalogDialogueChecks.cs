@@ -67,10 +67,10 @@ internal static class CatalogDialogueChecks
         var old=new CrmStore(oldBackup,false);
         SqliteConnection.ClearAllPools();
         using(var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=old.DatabasePath,Pooling=false,Password=Convert.ToHexString(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(oldBackup,"workspace.key")),null,DataProtectionScope.CurrentUser))}.ToString())){
-            db.Open();using var cmd=db.CreateCommand();cmd.CommandText="DROP TABLE suggestion_context; DROP INDEX msg_conversation_time; PRAGMA user_version=11";cmd.ExecuteNonQuery();
+            db.Open();Downgrade(db,11);
         }
         var upgraded=new CrmStore(oldBackup,false);
-        Check(upgraded.Query("PRAGMA user_version")[0][0]=="12","既有 V11 测试库原地升级");
+        Check(upgraded.Query("PRAGMA user_version")[0][0]==CrmStore.CurrentVersion.ToString(),"既有 V11 测试库原地升级");
         var snapshot=Directory.GetFiles(upgraded.BackupFolder,"pre-v12-*.db").Single();
         Check(upgraded.InspectBackup(snapshot).Version==11,"升级前的 V11 加密备份可核验");
         upgraded.Restore(snapshot,upgraded.InspectBackup(snapshot));
@@ -78,7 +78,54 @@ internal static class CatalogDialogueChecks
         Check(s.FindCustomer(customer)!.Years==3 && s.ReviewEvidence(false,a,p).Any(x=>x[1]=="投资年限" && x[9]=="你投资多久了"),"V11 和 V12 还原成功，问答证据保留");
         s.ReceiveMessages([Msg("qfinal","你多大了",false,1600,edit:true)]);
         Check(s.FindCustomer(customer)!.Years==3 && s.ReviewEvidence(false,a,p).Any(x=>x[3]=="已采纳" && x[9]=="提问原文已更新"),"采纳后更正提问不改人工确认值，审核历史标明原文变化");
+        string p3="+12025550073";
+        s.ReceiveMessages([Msg("dlg-q","方便问下你做这行多久了吗",false,2000,phone:p3),
+                           Msg("dlg-a","4年",true,2001,phone:p3)]);
+        Check(s.ReviewEvidence(true,a,p3).Single(x=>x[1]=="投资年限")[2]=="4","提问夹带口语句也能套用短回答");
+        s.ReceiveMessages([Msg("dlg-age","你今年多大了？",false,2002,phone:p3),
+                           Msg("dlg-age2","方便说下吗",false,2003,phone:p3),
+                           Msg("dlg-age-a","30岁",true,2004,phone:p3)]);
+        Check(s.ReviewEvidence(true,a,p3).Single(x=>x[1]=="年龄")[2]=="30","助理连发两句后仍接最近的年龄问题");
+        string prompt=s.DialoguePrompt(a,p3);
+        Check(prompt.Split('\n').Length==5 && prompt.Contains("客户") && prompt.Contains("客服") && prompt.Contains("#"),
+            "对话补档提示按消息编号标注角色");
+        string answerId=s.Query("SELECT id FROM message WHERE account=$p0 AND phone=$p1 AND source_id='dlg-a'",a,p3).Single()[0];
+        string questionId=s.Query("SELECT id FROM message WHERE account=$p0 AND phone=$p1 AND source_id='dlg-q'",a,p3).Single()[0];
+        int added=s.AddDialogueSuggestions(a,p3,JsonSerializer.Serialize(new{建议=new object[]{
+            new{id=long.Parse(answerId),field="城市",value="杭州"},
+            new{id=long.Parse(questionId),field="职业",value="教师"},
+            new{id=long.Parse(answerId),field="备注",value="任意"},
+            new{id=999999,field="城市",value="南京"}}}));
+        Check(added==1 && s.ReviewEvidence(true,a,p3).Any(x=>x[1]=="城市" && x[2]=="杭州" && x[6]=="4年"),
+            "对话补档只接受同一会话中客户明确回答的消息");
         File.WriteAllText(Path.Combine(Environment.CurrentDirectory,"catalog-dialog.json"),JsonSerializer.Serialize(new{workspace=s.WorkspaceKind,passed}));
         return 0;
+    }
+
+    // Rebuild a closed-down database to an older released schema so the upgrade path is tested for real.
+    private static void Downgrade(SqliteConnection db,int version)
+    {
+        static List<(string Type,string Name,string Sql)> Objects(SqliteConnection source)
+        {
+            using var cmd=source.CreateCommand();
+            cmd.CommandText="SELECT type,name,COALESCE(sql,'') FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND type IN('table','index','view','trigger')";
+            using var reader=cmd.ExecuteReader();var rows=new List<(string,string,string)>();
+            while(reader.Read())rows.Add((reader.GetString(0),reader.GetString(1),reader.GetString(2)));
+            return rows;
+        }
+        using var target=CrmStore.ExpectedSchema(version);
+        var expected=Objects(target).ToDictionary(x=>x.Name,StringComparer.Ordinal);
+        var ask=Objects(db);
+        using(var off=db.CreateCommand()){off.CommandText="PRAGMA foreign_keys=OFF";off.ExecuteNonQuery();}
+        foreach(var type in new[]{"view","trigger","index","table"})
+            foreach(var row in ask.Where(x=>x.Type==type &&
+                (!expected.TryGetValue(x.Name,out var want) || want.Sql!=x.Sql)))
+                using(var cmd=db.CreateCommand()){cmd.CommandText="DROP "+type.ToUpperInvariant()+" "+row.Name;cmd.ExecuteNonQuery();}
+        var have=Objects(db).Select(x=>x.Name).ToHashSet(StringComparer.Ordinal);
+        foreach(var type in new[]{"table","index","trigger","view"})
+            foreach(var row in Objects(target).Where(x=>x.Type==type && !have.Contains(x.Name)))
+                using(var cmd=db.CreateCommand()){cmd.CommandText=row.Sql;cmd.ExecuteNonQuery();}
+        using var stamp=db.CreateCommand();stamp.CommandText="PRAGMA user_version="+version;
+        stamp.ExecuteNonQuery();
     }
 }

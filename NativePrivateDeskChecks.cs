@@ -87,7 +87,7 @@ public sealed partial class AppShell
         }
         store.AcceptPrivateText(a,phone,"shared","A 的测试收件",false,t);
         store.AcceptPrivateText(a,phone,"answer","A 的测试答复",true,t+1);
-        store.AcceptPrivateText(b,phone,"shared","B 的测试收件",false,t);
+        store.AcceptPrivateText(b,phone,"shared","B 的测试收件",false,t,true);
         OpenCenterPage(CenterPage.Find("普通 WS","私聊记录"));
         Invoke((Button)Operations.FindName("PrivateEntry"));
         var desk=(PrivateDesk)Operations.FindName("LiveChats");
@@ -98,6 +98,11 @@ public sealed partial class AppShell
         var checks=new List<string>();
         void Check(bool ok,string name){if(!ok)throw new InvalidOperationException(name);checks.Add(name);}
         await AwaitCenterState(()=>desk.Visibility==Microsoft.UI.Xaml.Visibility.Visible && threads.Items.Count==2,"统一私聊入口");
+        var rail=threads.Items.Cast<CrmStore.DeskThread>().ToList();
+        Check(rail.Single(x=>x.Account==a) is {Outgoing:true,Summary:"A 的测试答复"} && rail.Single(x=>x.Account==b).NeedsReply,
+            "列表最后一条区分本人发送与客户来信");
+        Check(store.UnreadCounts().Any(u=>u.Account==b && u.Peer==phone && u.Count==1),"新来信在列表显示未读数量");
+        Check(threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b).Unread==1,"会话行绑定未读数字");
         Check(threads.Items.Cast<CrmStore.DeskThread>().Select(x=>x.Account).Distinct().Count()==2,"同号联系人分列 A、B 两条会话");
         await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="A 的测试答复"),"A 的聊天气泡实际绘制");
         Check(timeline.Items.Cast<PrivateDesk.Bubble>().Select(x=>x.Alignment).SequenceEqual(new[]{HorizontalAlignment.Left,HorizontalAlignment.Right}),"收件和发件分别显示在左、右侧");
@@ -105,6 +110,8 @@ public sealed partial class AppShell
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="B 的测试收件"),"B 的聊天气泡实际绘制");
         Check(((CrmStore.AssistantAccount)accounts.SelectedItem).Key==b && timeline.Items.Count==1 && input.Text=="","点击会话同时切换发送账号、记录和草稿");
+        await AwaitCenterState(()=>!store.UnreadCounts().Any(u=>u.Account==b && u.Peer==phone),"打开会话后清除该会话未读数量");
+        Check(((Button)desk.FindName("DialogueProfile")).Visibility==Microsoft.UI.Xaml.Visibility.Visible,"客户资料提供 AI 分析对话补档入口");
         accounts.SelectedItem=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a);
         await AwaitCenterState(()=>input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");checks.Add("返回 A 恢复 A 的记录和草稿");
         Check(!((Button)desk.FindName("Send")).IsEnabled,"未连接的账号不能发送");

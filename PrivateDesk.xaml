@@ -192,10 +192,20 @@
                       EffectiveViewportChanged="RowPortraitViewportChanged" AutomationProperties.Name="会话头像"/>
        <StackPanel Grid.Column="1" Spacing="1">
         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text="{Binding Summary}" MaxLines="1" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/>
+        <!-- A sent preview is marked like WhatsApp's tick so the rail shows who wrote the last message. -->
+        <Grid ColumnSpacing="4">
+         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+         <FontIcon Glyph="&#xE73E;" FontSize="11" VerticalAlignment="Center" Foreground="{ThemeResource NexusSecondaryContentBrush}"
+                   Visibility="{Binding Outgoing,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="最后一条由我发送"/>
+         <TextBlock Grid.Column="1" Text="{Binding Summary}" MaxLines="1" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/>
+        </Grid>
         <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,0,0">
          <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Account,Converter={StaticResource AccountTone}}"/>
          <TextBlock Text="{Binding Assistant}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" TextTrimming="CharacterEllipsis"/>
+         <Border CornerRadius="3" Padding="4,0" Background="{ThemeResource NexusSurfaceBrush}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}"
+                 Visibility="{Binding HasDraft,Converter={StaticResource FlagVisibility}}" ToolTipService.ToolTip="输入区还有未发送的草稿">
+          <TextBlock Text="草稿" FontSize="10" Foreground="{ThemeResource NexusSecondaryContentBrush}"/>
+         </Border>
          <FontIcon Glyph="&#xE7BA;" FontSize="11" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{Binding SendWarning,Converter={StaticResource FlagVisibility}}"
                    ToolTipService.ToolTip="此会话有未发出或待核对的消息" AutomationProperties.Name="发送待处理"/>
         </StackPanel>
@@ -350,6 +360,8 @@
        <TextBlock x:Name="ProfileContact" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></StackPanel>
      </Grid>
      <Button x:Name="ReviewChatProfile" Content="审核此会话的补档建议" Click="ReviewProfileSuggestions" HorizontalAlignment="Stretch" Visibility="Collapsed"/>
+     <Button x:Name="DialogueProfile" Content="AI 分析对话并补档" Click="AnalyzeChatDialogue" HorizontalAlignment="Stretch" Visibility="Collapsed"
+             ToolTipService.ToolTip="分析当前会话的问答，生成待审核客户资料"/>
      <TextBlock x:Name="ProfileStatus" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
      <StackPanel x:Name="ContactFacts" Visibility="Collapsed" Spacing="7">
       <TextBlock Text="会话概况" FontWeight="SemiBold"/>
