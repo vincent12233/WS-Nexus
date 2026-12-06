@@ -7,7 +7,8 @@ param(
     [Parameter(Mandatory)][string]$MakeNsis,
     [ValidatePattern('^[0-9A-Za-z.-]+$')][string]$Release='1.0.3-P16.1',
     [version]$FileVersion='1.0.3.1',
-    [string]$NodeExecutable=(Join-Path $env:ProgramFiles 'nodejs/node.exe')
+    [string]$NodeExecutable=(Join-Path $env:ProgramFiles 'nodejs/node.exe'),
+    [string]$NodeLicense
 )
 $ErrorActionPreference='Stop'
 $payload=(Resolve-Path -LiteralPath $PublishDirectory).Path
@@ -29,8 +30,14 @@ foreach($required in 'WSNexus.exe','coreclr.dll','Microsoft.UI.Xaml.dll','WsLogi
 }
 if((Get-AuthenticodeSignature -LiteralPath $NodeExecutable).Status -ne 'Valid'){throw 'Node.js publisher verification failed.'}
 Copy-Item -LiteralPath $NodeExecutable -Destination (Join-Path $payload 'WsLogin/node.exe') -Force
-& $NodeExecutable --license | Set-Content (Join-Path $payload 'WsLogin/NODE-LICENSE.txt') -Encoding utf8
-if($LASTEXITCODE -ne 0){throw 'Node.js license export failed.'}
+$licenseDest=Join-Path $payload 'WsLogin/NODE-LICENSE.txt'
+if($NodeLicense){Copy-Item -LiteralPath $NodeLicense -Destination $licenseDest -Force}
+else{
+    $version=& $NodeExecutable --version
+    if($version -notmatch '^v\d+\.\d+\.\d+$'){throw 'Unknown Node.js version.'}
+    Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$version/LICENSE" -OutFile $licenseDest
+}
+if(!(Select-String -LiteralPath $licenseDest -SimpleMatch 'Permission is hereby granted' -Quiet)){throw 'Invalid Node.js license.'}
 Sign-File (Join-Path $payload 'WSNexus.exe')
 $setup=Join-Path $output "WS-Nexus-$Release-win-x64-Setup.exe"
 $temp=[IO.Path]::GetTempFileName()
