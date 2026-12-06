@@ -23,7 +23,7 @@ export default function(){
 }
 `;
 const mocks={'@whiskeysockets/baileys':socketMock,'@whiskeysockets/baileys/lib/Socket/socket.js':'export function makeSocket(){}',
-    './auth.mjs':'export const openAuth=()=>({state:{creds:{me:{id:"fixture"}}},save(){},revoke(){}});',
+    './auth.mjs':'export const inboxIdentity=()=>String();export const openAuth=()=>({archive:()=>[],saveArchive(){},historyRequested:()=>0,markHistoryRequested(){},state:{creds:{me:{id:"fixture"}}},save(){},revoke(){}});',
     pino:'export default ()=>({});',qrcode:'export default {};'};
 const hook=`import {registerHooks} from 'node:module';
 const mocks=${JSON.stringify(mocks)};registerHooks({resolve(id,context,next){return Object.hasOwn(mocks,id)?

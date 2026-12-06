@@ -327,10 +327,10 @@ internal sealed partial class WsDeviceSession
             int delay=2;
             while(!stop.IsCancellationRequested){
                 await RunDevice(workspace,stop);
-                if(stop.IsCancellationRequested || State!="interrupted" || !HasSavedSession())break;
-                Update("reconnecting");
+                if(stop.IsCancellationRequested || State is not ("interrupted" or "busy") || !HasSavedSession())break;
+                if(State!="busy")Update("reconnecting");
                 await Task.Delay(TimeSpan.FromSeconds(delay),stop.Token);
-                if(!MayConnect()){Update("restricted");break;}
+                if(workspace!=CrmStore.Current.WorkspaceId || !MayConnect()){Update("restricted");break;}
                 delay=Math.Min(delay*2,60);
             }
             if(stop.IsCancellationRequested)Update("idle");
@@ -390,12 +390,13 @@ internal sealed partial class WsDeviceSession
             finally{CryptographicOperations.ZeroMemory(key);}
             string? line;
             string? verifiedIdentity=null;
+            bool historyWriteFailed=false;
             while((line=await child.StandardOutput.ReadLineAsync(stop.Token))!=null){
                 using var packet=DevicePacket(line,isPrivate?4*((CrmStore.MediaLimit+2)/3)+4096:4*1024*1024);
                 if(packet==null)continue;
                 var state=packet.RootElement.GetProperty("state").GetString();
                 // Verify the linked account before consuming any payload, including history delivered before "online".
-                if((isPrivate || GroupInbox) && state is not ("qr" or "connecting" or "reconnecting" or "offline" or "revoked" or "session-error" or "replaced" or "failed" or "store-error")){
+                if((isPrivate || GroupInbox) && state is not ("qr" or "paired" or "connecting" or "reconnecting" or "offline" or "revoked" or "session-error" or "replaced" or "failed" or "store-error")){
                     var identity=packet.RootElement.TryGetProperty("sourceIdentity",out var stamp)?stamp.GetString():null;
                     if(identity is not {Length:64} || !System.Text.RegularExpressions.Regex.IsMatch(identity,@"\A[0-9a-f]{64}\z")){
                         Update("identity-unknown");return;
@@ -440,7 +441,10 @@ internal sealed partial class WsDeviceSession
                         history[phone]=p.GetProperty("reason").GetString() switch{"size"=>"附件超出本机接收范围（1 字节至 8 MiB）。","busy"=>"附件队列已满。",_=>"附件下载或完整性校验失败。"};
                         PrivateStateChanged?.Invoke();
                     }else if(state=="private-sync"){
-                        ChatSyncStatus=p.GetProperty("result").GetString() switch{
+                        var result=p.GetProperty("result").GetString();
+                        if(result=="requested")historyWriteFailed=false;
+                        ChatSyncStatus=result switch{
+                            "received" when historyWriteFailed=>"手机已返回数据，部分历史未写入本机。请检查资料库后重试同步。",
                             "requested"=>"已请求手机同步，等待返回会话","received"=>"设备已返回会话批次","accepted"=>"手机已接受请求，等待会话数据",
                             "unsupported"=>"手机不支持重发历史。新私聊会继续收录。","timeout"=>"手机尚未回传历史，可继续接收新私聊。",
                             "directory-error"=>"会话目录暂未更新，新消息仍会继续接收。","declined"=>"手机已拒绝共享历史","expired"=>"手机端历史请求已过期","phone-offline"=>"手机当前离线",_=>"同步请求未完成，可稍后重试"};
@@ -455,7 +459,7 @@ internal sealed partial class WsDeviceSession
                                 return CrmStore.Current.PrivateSyncCounts(owner);
                             });
                             directorySize=totals[0];storedTexts=long.Parse(totals[1]);PrivateDataChanged?.Invoke(owner,"");
-                        }catch{ChatSyncStatus="部分历史未保存，请检查本地资料库。";PrivateStateChanged?.Invoke();}
+                        }catch{historyWriteFailed=true;ChatSyncStatus="部分历史未保存，请检查本地资料库。";PrivateStateChanged?.Invoke();}
                     }else if(state=="private-text"){
                         string phone=p.GetProperty("phone").GetString()!;
                         string messageId=p.GetProperty("key").GetString()!;
@@ -539,10 +543,10 @@ internal sealed partial class WsDeviceSession
                     if(png.Length is <8 or >100000 || !png.AsSpan(0,8).SequenceEqual(new byte[]{137,80,78,71,13,10,26,10}))
                         throw new InvalidDataException();
                     Update("qr",png);
-                }else if(state is "connecting" or "online" or "revoked" or "session-error" or "replaced" or "reconnecting" or "failed" or "offline" or "store-error")Update(state);
+                }else if(state is "paired" or "connecting" or "online" or "revoked" or "session-error" or "replaced" or "reconnecting" or "failed" or "offline" or "store-error")Update(state);
                 else throw new InvalidDataException();
             }
-            if(State is "online" or "starting" or "connecting" or "reconnecting")Update("interrupted");
+            if(State is "paired" or "online" or "starting" or "connecting" or "reconnecting")Update("interrupted");
             else if(State=="qr")Update("offline");
         }
         catch(OperationCanceledException) when(stop.IsCancellationRequested){Update("idle");}

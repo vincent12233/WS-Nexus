@@ -13,13 +13,13 @@ internal static class OpenAiAssistant
 {
     private static readonly HttpClient Client=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromMinutes(2)};
 
-    internal static async Task<string> Ask(string model,string key,string prompt,CancellationToken cancellation,HttpClient? transport=null)
+    internal static async Task<string> Ask(string model,string key,string prompt,CancellationToken cancellation,HttpClient? transport=null,string instruction=CloudModel.OperationsPrompt)
     {
         if(string.IsNullOrWhiteSpace(model)||string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("请在系统设置的 AI 模型中填写 OpenAI 模型名和本次会话密钥。");
         using var request=new HttpRequestMessage(HttpMethod.Post,"https://api.openai.com/v1/responses");
         request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",key);
-        request.Content=JsonContent.Create(new{model,store=false,instructions="根据给出的工作区汇总回答运营问题，区分事实和建议，使用中文。",
+        request.Content=JsonContent.Create(new{model,store=false,instructions=instruction,
             input=prompt,max_output_tokens=1600});
         using var response=await (transport??Client).SendAsync(request,cancellation);
         if(!response.IsSuccessStatusCode)throw new InvalidOperationException($"OpenAI 返回 HTTP {(int)response.StatusCode}，请检查模型、密钥和额度。");

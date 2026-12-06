@@ -75,8 +75,8 @@ public sealed partial class InlineChatTranslation : UserControl
         }catch(OperationCanceledException) when(request.IsCancellationRequested){}
         catch(Exception ex){
             if(!request.IsCancellationRequested)ShowStatus(ex switch{
-                HttpRequestException=>"本机翻译服务未连接，可在「聊天翻译设置」中查看连接状态。",
-                OperationCanceledException=>"本机翻译超时，请重试。",
+                HttpRequestException=>"当前翻译服务未连接，可在「聊天翻译设置」中查看连接状态。",
+                OperationCanceledException=>"翻译请求超时，请重试。",
                 InvalidOperationException=>ex.Message,
                 _=>"暂时无法翻译这条消息，请重试。"
             });

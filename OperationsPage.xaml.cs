@@ -301,7 +301,7 @@ public sealed partial class OperationsPage : UserControl
             if(content==WeeklyTrend)WeeklyTrend.Refresh();
             else if(content==QueueBoard)ShowQueues();
             else if(content==AssistantPanel)
-                AssistantEngine.Text=Store.Preference("assistant.provider","local")=="openai" ? "OpenAI · "+Store.Preference("assistant.openai.model","") : Store.Preference("model","") is {Length:>0} model ? "本机模型 · "+model : "工作区数据查询";
+                AssistantEngine.Text=AssistantCaption();
             return;
         }
         switch(module)
@@ -525,7 +525,8 @@ public sealed partial class OperationsPage : UserControl
         cancelButton.Click+=(_,_)=>cancel.Cancel();
         Commands.PrimaryCommands.Add(cancelButton);
         string assistant=Store.Preference("model","");
-        string model=action=="翻译"?Store.Preference("translator",assistant):assistant;
+        var cloud=action=="翻译"?CloudModel.Configured(Store,"translation"):null;
+        string model=cloud?.Caption??(action=="翻译"?Store.Preference("translator",assistant):assistant);
         string language=action=="翻译"?Store.Preference("language","简体中文"):"";
         var previous=Store.Query("SELECT answer FROM model_output WHERE message_id=$p0 AND action=$p1 AND model=$p2 AND language=$p3",row[0],action,model,language);
         if(previous.Length>0 && action!="会话摘要")
@@ -540,7 +541,7 @@ public sealed partial class OperationsPage : UserControl
             if(action=="会话摘要")Notify("摘要范围为此账号与 "+phone+" 最近 20 条以内的私聊。");
             ResultText.Text=action+"中…";
             var service=new WorkspaceLanguageService(model);
-            result=action=="翻译"?await ((ITranslationService)service).Translate(input,language,cancel.Token):
+            result=cloud!=null?await cloud.Translate(input,language,cancel.Token):action=="翻译"?await ((ITranslationService)service).Translate(input,language,cancel.Token):
                 await ((IAssistantService)service).Assist(action,input,cancel.Token);
         }
         catch(Exception ex){Store.LogService(account,row[0],action,ex is OperationCanceledException?"取消或超时":"失败 · "+ex.GetType().Name);throw;}

@@ -528,7 +528,7 @@ public sealed partial class PrivateDesk : UserControl
         PrivateRecordsMenu.IsEnabled=!IsGroupLane && Account.Length>0;
         var device=WsDeviceSession.ForPrivate(Account);
         var state=device.State switch{
-            "online"=>"已连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
+            "online"=>"已连接","paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
             "identity-conflict"=>"此 WhatsApp 号已绑定另一收件箱，已停止收录","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
             "store-error"=>"无法打开本地加密会话","replaced"=>"连接被另一设备会话替代","session-error"=>"登录会话异常","failed"=>"连接中断",_=>"未连接"};
         Connection.Text=Assistant(Account)+" · "+state;

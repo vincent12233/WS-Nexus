@@ -85,7 +85,7 @@ public sealed partial class OperationsPage
                 break;
             case "AI 与翻译":
                 ContextHeading.Text="语言与审核";ContextMetric.Text=Store.Preference("language","简体中文");
-                ContextFacts.Text="目标语言"+Environment.NewLine+"问答服务 · "+(Store.Preference("assistant.provider","local")=="openai"?"外部服务已选，调用需会话授权":"本地引擎或工作区查询")+Environment.NewLine+"知识库和术语导入待实现。";
+                ContextFacts.Text="目标语言"+Environment.NewLine+"问答服务 · "+(Store.Preference("assistant.provider","local")!="local"?"外部服务已选，调用需会话授权":"本地引擎或工作区查询")+Environment.NewLine+"知识库和术语导入待实现。";
                 SectionLink("建议审核","AI 智能中心","待审核");SectionLink("模型与语言配置","系统设置","工作区设置");break;
             case "数据分析" when tab is "业务走势" or "业务转化" or "入金汇总":
                 ContextHeading.Text="统计口径";

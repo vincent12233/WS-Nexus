@@ -40,13 +40,7 @@
           <TextBox x:Name="Target" Header="翻译目标语言" MaxLength="60"/>
           <TextBox x:Name="Translate" Header="本机翻译模型" PlaceholderText="未配置时使用离线演示" MaxLength="160"/>
           <TextBox x:Name="Assistant" Header="本机 AI 模型" PlaceholderText="已安装的 Ollama 模型名称" MaxLength="160"/>
-          <StackPanel x:Name="CloudProviderOptions" Spacing="8">
-            <ComboBox x:Name="AssistantProvider" Header="运营问答服务" SelectionChanged="CloudChoiceChanged"><ComboBoxItem Content="本机模型或工作区查询"/><ComboBoxItem Content="OpenAI GPT"/></ComboBox>
-            <StackPanel x:Name="CloudFields" Spacing="8" Visibility="Collapsed">
-              <TextBox x:Name="CloudModel" Header="OpenAI 模型 ID" MaxLength="100"/>
-              <PasswordBox x:Name="CloudKey" Header="OpenAI API 密钥（仅本次会话）" PasswordRevealMode="Hidden"/>
-            </StackPanel>
-          </StackPanel>
+          <Button x:Name="ProviderSetup" Content="选择模型服务…" Click="ConfigureProvider"/>
           <Button Content="保存模型配置" Click="SaveModels"/>
         </StackPanel>
         <StackPanel x:Name="ActionGroup" Spacing="10"><TextBlock x:Name="Description" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><Button x:Name="OpenAction" Click="Visit"/></StackPanel>

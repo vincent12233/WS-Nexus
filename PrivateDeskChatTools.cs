@@ -58,6 +58,8 @@ public sealed partial class PrivateDesk
         translationRequest=null;
     }
 
+    private async void ChooseTranslationProvider(object sender,RoutedEventArgs args)=>await ModelProviderDialog.Show(this,CrmStore.Current,"translation");
+
     private async void TranslationSettings(object sender,RoutedEventArgs args)
     {
         if(!active || Account.Length==0)return;
@@ -76,7 +78,9 @@ public sealed partial class PrivateDesk
                 if(model.Text.Length==0 && models.Length==1)model.Text=models[0];
             }catch(Exception){if(!lifetime.IsCancellationRequested)status.Text="未连接到本机 Ollama（127.0.0.1:11434）。启动服务并安装模型后可使用翻译。";}
         }
-        var discovery=Discover();
+        var cloud=CloudModel.Configured(store,"translation");
+        if(cloud!=null){model.Visibility=Visibility.Collapsed;status.Text="翻译服务 · "+cloud.Caption;}
+        var discovery=cloud==null?Discover():Task.CompletedTask;
         try{
             await WorkspaceForms.Form(this,"聊天翻译 · "+Assistant(owner),"保存",()=>{
                 if(!active || Account!=owner)throw new InvalidOperationException("当前助理已改变。");
@@ -103,7 +107,7 @@ public sealed partial class PrivateDesk
             Draft.Text=answer;Draft.SelectionStart=answer.Length;
             Draft.Focus(FocusState.Programmatic);
         }catch(OperationCanceledException) when(request.IsCancellationRequested){}
-        catch(HttpRequestException){if(Showing(thread))Error("本机翻译服务不可用，请打开「聊天翻译设置」检查模型和连接。");}
+        catch(HttpRequestException){if(Showing(thread))Error("当前翻译服务不可用，请打开「聊天翻译设置」检查模型和连接。");}
         catch(OperationCanceledException){if(Showing(thread))Error("本机翻译服务响应超时。");}
         catch(Exception ex){if(Showing(thread))Error(ex.Message);}
         finally{if(ReferenceEquals(translationRequest,request)){translationRequest=null;RenderControls();}}

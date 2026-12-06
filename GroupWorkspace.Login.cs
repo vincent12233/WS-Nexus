@@ -139,7 +139,7 @@ public sealed partial class GroupWorkspace
             status.Text=session.State switch{
                 "qr"=>"请用专用账号扫码。二维码过期后将自动更新。","online"=>"已登录 · 此设备会话已保存到本机",
                 "revoked"=>"手机已解除关联。可重新连接并扫码。","session-error"=>"设备会话已被替换或失效，请检查手机的已关联设备。",
-                "replaced"=>"设备连接已被替代，可重新连接。","reconnecting"=>"正在恢复设备连接…","runtime-missing"=>"本机缺少 Node.js 或登录组件。",
+                "paired"=>"手机已确认，正在建立连接。","replaced"=>"设备连接已被替代，可重新连接。","reconnecting"=>"正在恢复设备连接…","runtime-missing"=>"本机缺少 Node.js 或登录组件。",
                 "busy"=>"该工作区的专用账号已在另一个窗口连接。","offline"=>"WhatsApp 连接已断开。",
                 "store-error"=>"本机无法打开此账号的加密会话。","restricted"=>"请切换到已启用的专用账号「专用 A」。",
                 "failed"=>"登录组件运行失败，请检查本机运行环境。",_=>"正在连接 WhatsApp…"};

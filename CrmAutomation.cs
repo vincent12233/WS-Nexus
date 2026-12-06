@@ -93,8 +93,8 @@ internal sealed partial class CrmStore
         }
         return result.ToArray();
     }
-    internal void SaveAssistantProvider(bool cloud,string model)=>Write(db=>
-        Run(db,"INSERT OR REPLACE INTO preference VALUES('assistant.provider',$p0),('assistant.openai.model',$p1)",cloud?"openai":"local",model));
+    internal void SaveModelProvider(string purpose,string provider,string model)=>Write(db=>
+        Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1),($p2,$p3)",purpose+".provider",provider,purpose+"."+provider+".model",model));
     internal void SaveStartupSettings(string page,bool background)=>Write(db=>{
         Run(db,"INSERT OR REPLACE INTO preference VALUES('shell.start',$p0),('automation.background',$p1)",page,background?"on":"off");
     });

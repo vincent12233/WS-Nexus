@@ -21,7 +21,7 @@ public sealed partial class WorkspaceSettings : UserControl
         new("操作记录","审计 历史","系统管理","操作记录"),
         new("关于软件","版本 平台 软件更新 检查更新") ];
     private bool synchronizing, initialized;
-    internal string SessionApiKey {get;private set;}="";
+    private string modelPurpose="assistant";
     internal event Action<int?,int?>? AppearanceRequested;
     internal event Action<string,string>? NavigateRequested;
 
@@ -34,8 +34,6 @@ public sealed partial class WorkspaceSettings : UserControl
             if(initialized)return;
             initialized=true;
             var store=CrmStore.Current;
-            CloudModel.Text=store.Preference("assistant.openai.model","");
-            AssistantProvider.SelectedIndex=store.Preference("assistant.provider","local")=="openai"?1:0;
             Target.Text=store.Preference("language","简体中文");
             Assistant.Text=store.Preference("model","");
             Translate.Text=store.Preference("translator",Assistant.Text);
@@ -103,7 +101,7 @@ public sealed partial class WorkspaceSettings : UserControl
             StartupPage.SelectedItem=CrmStore.Current.Preference("shell.start",CrmStore.DemoMode?"今日工作台":"客户运营中心");
             BackgroundRules.IsOn=CrmStore.Current.Preference("automation.background","on")=="on";
         }
-        CloudProviderOptions.Visibility=name=="AI 模型"?Visibility.Visible:Visibility.Collapsed;
+        if(name is "AI 模型" or "翻译引擎"){modelPurpose=name=="AI 模型"?"assistant":"translation";RefreshProviderCaption();}
         ActionGroup.Visibility=StartupOptions.Visibility==Visibility.Collapsed && group!=null && Appearance.Visibility!=Visibility.Visible && Providers.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
         Description.Text=name switch {
             "本地数据与备份"=>(CrmStore.DemoMode?"演示工作区":"本地工作区")+Environment.NewLine+CrmStore.Current.DatabasePath,
@@ -124,24 +122,15 @@ public sealed partial class WorkspaceSettings : UserControl
         CrmStore.Current.SaveStartupSettings(page,BackgroundRules.IsOn);
         Feedback.Text="已保存启动页面和后台规则设置。";
     }
-    private void CloudChoiceChanged(object sender,SelectionChangedEventArgs e)
-    {
-        if(CloudFields!=null)CloudFields.Visibility=AssistantProvider.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
+    private void RefreshProviderCaption()=>ProviderSetup.Content="模型服务 · "+(CloudModel.Configured(CrmStore.Current,modelPurpose)?.Caption??"本机");
+    private async void ConfigureProvider(object sender,RoutedEventArgs e){
+        if(await ModelProviderDialog.Show(this,CrmStore.Current,modelPurpose))RefreshProviderCaption();
     }
     private void SaveModels(object sender,RoutedEventArgs e)
     {
         if(string.IsNullOrWhiteSpace(Target.Text)){Feedback.Text="请填写翻译目标语言。";Target.Focus(FocusState.Programmatic);return;}
         try
         {
-            if(CloudProviderOptions.Visibility==Visibility.Visible)
-            {
-                bool cloud=AssistantProvider.SelectedIndex==1;
-                if(cloud && (CloudModel.Text.Trim().Length==0 || CloudKey.Password.Trim().Length==0))
-                    throw new ArgumentException("请填写模型 ID 和本次会话的 API 密钥。");
-                CrmStore.Current.SaveAssistantProvider(cloud,CloudModel.Text.Trim());
-                SessionApiKey=cloud?CloudKey.Password.Trim():"";
-                if(!cloud)CloudKey.Password="";
-            }
             CrmStore.Current.SetModel(Assistant.Text.Trim(),Target.Text.Trim(),Translate.Text.Trim());Feedback.Text="模型配置已保存。";
         }
         catch(Exception ex){Feedback.Text=ex.GetBaseException().Message;}

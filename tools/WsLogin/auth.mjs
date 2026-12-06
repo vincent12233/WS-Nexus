@@ -34,6 +34,8 @@ export function openAuth(folder,key) {
         fs.renameSync(file+'.tmp',file);
     }
     return {
+        historyRequested:()=>saved.historyRequested??0,
+        markHistoryRequested(time){saved.historyRequested=time;persist();},
         archive:()=>saved.archive??[],
         saveArchive(rows){saved.archive=rows;persist();},
         state:{creds:saved.creds,keys:{

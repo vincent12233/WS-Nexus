@@ -92,7 +92,7 @@
         <ScrollViewer x:Name="AssistantPanel" Grid.Row="4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
                 <TextBlock Text="GPT 运营助手" Style="{StaticResource NexusPanelTitle}"/>
-                <TextBlock x:Name="AssistantEngine" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock x:Name="AssistantEngine" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Content="选择模型…" Click="SelectOperationsModel"/></StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Content="今日简报" Click="PresetQuestion"/><Button Content="跟进优先级" Click="PresetQuestion"/>
                     <Button Content="业务分布" Click="PresetQuestion"/>

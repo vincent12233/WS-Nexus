@@ -40,7 +40,8 @@ function connect(){
     const chats=new Map();
     const inbox=privateMode || groupChat;
     const archive=archiveGate(auth.archive(),auth.saveArchive);
-    let archiveWork,archiveRetry;
+    let archiveWork,archiveRetry,finishArchiveAttempt;
+    const firstArchiveAttempt=new Promise(resolve=>{finishArchiveAttempt=resolve;});
     const transportLive=()=>!stopped && socket===current;
     async function syncArchive(){
         if(!inbox || archive.ready || !transportLive())return;
@@ -50,18 +51,19 @@ function connect(){
                 const blocked=await archiveSnapshot(current,auth.state,transportLive);
                 if(!transportLive())return;
                 archive.snapshot(blocked);emit('archive-ready');
+                if(canSync())void requestDirectory(true);
             }catch{
                 if(transportLive()){
                     emit('archive-wait');
                     archiveRetry=setTimeout(()=>void syncArchive(),30000);archiveRetry.unref();
                 }
             }
-        })().finally(()=>{archiveWork=undefined;});
+        })().finally(()=>{archiveWork=undefined;finishArchiveAttempt();});
         return archiveWork;
     }
     async function allowed(jid,alt,at){
         archive.link(jid,alt);
-        if(!archive.ready && archiveWork)await archiveWork;
+        if(!archive.ready)await (archiveWork??firstArchiveAttempt);
         if(!transportLive())return false;
         if(archive.needsAlias(jid)){
             try{
@@ -72,35 +74,48 @@ function connect(){
         return transportLive() && archive.permits(jid,alt,at);
     }
     let online=false;
-    let recentRequest=0,requestId='',responseTimer;
+    let recentRequest=0,requestId='',responseTimer,bootstrapTimer,requestPending=false;
     let historyWork=Promise.resolve();
     const ht=proto.HistorySync.HistorySyncType;
     const canSync=()=>privateMode && accountHistory && discover;
     const directoryType=type=>[ht.INITIAL_BOOTSTRAP,ht.RECENT,ht.FULL].includes(type);
     const currentRequest=msg=>requestId && msg.fullHistorySyncOnDemandRequestMetadata?.requestId===requestId;
     async function requestDirectory(automatic){
-        if(!online || !canSync() || Date.now()-recentRequest<15000)return;
+        if(!transportLive() || !online || !canSync() || requestPending || Date.now()-recentRequest<15000)return;
+        if(automatic){
+            // Give the phone's unsolicited initial history time to arrive before requesting another copy.
+            if(bootstrapTimer)return;
+            bootstrapTimer=setTimeout(()=>{bootstrapTimer=undefined;void fetchDirectory(true);},30000);
+            bootstrapTimer.unref();return;
+        }
+        await fetchDirectory(false);
+    }
+    async function fetchDirectory(automatic){
+        if(!transportLive() || !online || !canSync() || requestPending || !archive.ready || Date.now()-recentRequest<15000)return;
         recentRequest=Date.now();
         // Catch up incremental chat changes after each connection, including a brief reconnect.
         current.resyncAppState(['regular','regular_low','regular_high'],false).catch(()=>{
             if(socket===current && canSync())emit('private-sync',{result:'directory-error'});
         });
-        if(automatic && Date.now()-lastHistoryReceived<15*60*1000)return;
+        if(automatic && Date.now()-Math.max(lastHistoryReceived,auth.historyRequested())<15*60*1000)return;
+        clearTimeout(bootstrapTimer);bootstrapTimer=undefined;
+        auth.markHistoryRequested(Date.now());
+        requestPending=true;
         requestId=randomUUID();
         emit('private-sync',{result:'requested'});
         clearTimeout(responseTimer);
-        responseTimer=setTimeout(()=>{if(socket===current && canSync())emit('private-sync',{result:'timeout'});},45000);
+        responseTimer=setTimeout(()=>{requestPending=false;if(socket===current && canSync())emit('private-sync',{result:'timeout'});},45000);
         responseTimer.unref();
         try{
             await current.sendPeerDataOperationMessage({
                 peerDataOperationRequestType:proto.Message.PeerDataOperationRequestType.FULL_HISTORY_SYNC_ON_DEMAND,
                 fullHistorySyncOnDemandRequest:{requestMetadata:{requestId},historySyncConfig:{fullSyncDaysLimit:90,storageQuotaMb:64}}
             });
-        }catch{clearTimeout(responseTimer);if(!stopped && socket===current)emit('private-sync',{result:'error'});}
+        }catch{requestPending=false;clearTimeout(responseTimer);if(!stopped && socket===current)emit('private-sync',{result:'error'});}
     }
     const create=(privateMode || groupChat)?makeWASocket:makeSocket;
     const current=create({...DEFAULT_CONNECTION_CONFIG,auth:auth.state,
-        browser:Browsers.windows('WS Nexus'),logger:pino({level:'silent'}),
+        browser:Browsers.windows('Desktop'),logger:pino({level:'silent'}),
         fireInitQueries:false,markOnlineOnConnect:false,syncFullHistory:canSync(),
         shouldSyncHistoryMessage:msg=>(canSync() && (directoryType(msg.syncType) || currentRequest(msg))) || Array.from(chats.values()).some(c=>c.allowHistory(msg,proto.HistorySync.HistorySyncType.ON_DEMAND)),
         shouldIgnoreJid:jid=>!privateMode?!watchSelection.has(jid):!(privateMode && discover && /^\d+(?::\d+)?@(s\.whatsapp\.net|lid)$/.test(jid)) && !Array.from(chats.values()).some(c=>!c.ignore(jid,auth.state.creds.me)),connectTimeoutMs:25000});
@@ -131,7 +146,7 @@ function connect(){
                 for(const result of response?.peerDataOperationResult??[]){
                     const reply=result.fullHistorySyncOnDemandRequestResponse;
                     if(canSync() && requestId && reply?.requestMetadata?.requestId===requestId){
-                        if(reply.responseCode!==0)clearTimeout(responseTimer);
+                        if(reply.responseCode!==0){requestPending=false;clearTimeout(responseTimer);}
                         emit('private-sync',{result:({0:'accepted',1:'expired',2:'declined',4:'unsupported',5:'phone-offline'})[reply.responseCode]??'error'});
                     }
                 }
@@ -161,8 +176,8 @@ function connect(){
             }
         });
         current.ev.on('messaging-history.set',async batch=>{
-            if(archiveWork)await archiveWork;
-            if(!transportLive())return;
+            if(!archive.ready)await (archiveWork??firstArchiveAttempt);
+            if(!transportLive() || !archive.ready)return;
             for(const c of chats.values())c.historyBatch(batch);
             if(!canSync())return;
             const active=()=>canSync() && !stopped && socket===current;
@@ -171,8 +186,8 @@ function connect(){
                 await directHistory(batch,jid=>current.signalRepository.lidMapping.getPNForLID(jid),
                     data=>{if(active())emit('private-batch',data);},active,allowed,archive.permits);
                 if(active()){
-                    if(directoryType(batch.syncType) || currentRequest(batch))lastHistoryReceived=Date.now();
-                    clearTimeout(responseTimer);emit('private-sync',{result:'received'});
+                    if((batch.chats?.length || batch.messages?.length) && (directoryType(batch.syncType) || currentRequest(batch)))lastHistoryReceived=Date.now();
+                    requestPending=false;clearTimeout(responseTimer);emit('private-sync',{result:'received'});
                 }
             }).catch(()=>{if(active())emit('private-sync',{result:'error'});});
         });
@@ -225,7 +240,7 @@ function connect(){
                 discover=cmd.discover===true;
                 accountHistory=cmd.directory===true;
                 if(canSync())await requestDirectory(cmd.automatic===true);
-                else{clearTimeout(responseTimer);requestId='';recentRequest=0;}
+                else{clearTimeout(responseTimer);clearTimeout(bootstrapTimer);bootstrapTimer=undefined;requestPending=false;requestId='';recentRequest=0;}
                 return;
             }
             if(cmd.action==='add'){add(cmd);if(!scopes.some(s=>s.phone===cmd.phone))scopes.push({phone:cmd.phone,anchor:cmd.anchor});return;}
@@ -348,7 +363,8 @@ function connect(){
     current.ev.on('creds.update',data=>{if(live())auth.save(data);});
     current.ev.on('connection.update',async update=>{
         if(stopped || socket!==current)return;
-        if(update.qr){
+        if(update.isNewLogin){++revision;emit('paired');}
+        if(update.qr && !update.isNewLogin){
             const id=++revision;
             const image=await QRCode.toBuffer(update.qr,{width:320,margin:4,errorCorrectionLevel:'M'});
             if(!stopped && socket===current && id===revision)emit('qr',{image:image.toString('base64')});
@@ -359,11 +375,12 @@ function connect(){
             online=true;
             if(inbox){await syncArchive();if(!transportLive() || !online)return;}
             for(const chat of chats.values())void chat.open();
-            if(!privateMode && (targetTitle || allGroups)){void syncGroups();directoryTimer=setInterval(()=>void syncGroups(),300000);directoryTimer.unref();}
+            if(!privateMode && (targetTitle || allGroups)){void syncGroups();directoryTimer=setInterval(()=>void syncGroups(true),300000);directoryTimer.unref();}
         }
         if(update.connection==='close'){
+            finishArchiveAttempt();
             if(!privateMode) current.ws.off('CB:notification,type:w:gp2',onNotice);
-            clearInterval(directoryTimer);clearTimeout(responseTimer);clearTimeout(archiveRetry);archive.flush();online=false;for(const chat of chats.values())chat.close();control=undefined;++revision;socket=undefined;
+            clearInterval(directoryTimer);clearTimeout(bootstrapTimer);clearTimeout(responseTimer);clearTimeout(archiveRetry);archive.flush();online=false;for(const chat of chats.values())chat.close();control=undefined;++revision;socket=undefined;
             const code=update.lastDisconnect?.error?.output?.statusCode;
             if(code===DisconnectReason.loggedOut){auth.revoke();fail('revoked');return;}
             if(code===DisconnectReason.connectionReplaced){fail('replaced');return;}

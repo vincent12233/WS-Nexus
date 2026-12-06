@@ -202,7 +202,7 @@ public sealed partial class GroupInboxDesk : UserControl
         if(device==null)return;
         bool online=device.State=="online", qr=device.Image!=null;
         Status.Text=device.State switch{"online"=>string.Join(" · ",new[]{"已连接",device.DirectoryStatus,device.ArchiveStatus}.Where(s=>s.Length>0)),"starting" or "connecting"=>"正在连接",
-            "qr"=>"等待扫码","reconnecting"=>"正在重新连接","busy"=>"此账号已在另一窗口使用","idle"=>"未连接",
+            "paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","reconnecting"=>"正在重新连接","busy"=>"此账号已在另一窗口使用","idle"=>"未连接",
             "identity-conflict"=>"此 WhatsApp 号已绑定另一收件箱，已停止收录","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","runtime-missing"=>"缺少本地连接组件","session-error"=>"登录信息失效，请重新关联设备","store-error"=>"无法读取本机登录信息","restricted"=>"当前账号无连接权限","replaced"=>"连接已被其他设备替代",_=>"连接已断开，可点恢复连接"};
         Pair.Content=device.Busy?"断开连接":device.HasSavedSession()?"恢复连接":"扫码登录";
         Pair.IsEnabled=true;Refresh.IsEnabled=online;

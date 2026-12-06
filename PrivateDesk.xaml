@@ -105,6 +105,7 @@
    <Button AutomationProperties.Name="账号与工作台设置" ToolTipService.ToolTip="账号与工作台设置"><FontIcon Glyph="&#xE712;" FontSize="18"/>
     <Button.Flyout><Flyout><StackPanel Spacing="8" MinWidth="190">
      <ToggleSwitch x:Name="BlockChinese" Header="禁止发送中文" OnContent="已开启" OffContent="已关闭" Toggled="BlockChineseChanged"/>
+     <Button Content="选择翻译模型…" Click="ChooseTranslationProvider"/>
      <Button Content="聊天翻译设置" Click="TranslationSettings"/>
      <Button Content="设置账号名称" Click="RenameAssistant"/>
      <Button x:Name="RemoveAssistantButton" Content="移除当前账号" Click="RemoveAssistant"/>

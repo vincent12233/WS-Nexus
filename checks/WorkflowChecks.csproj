@@ -7,7 +7,7 @@
     <EmbeddedResource Include="../Assets/DemoAvatars/*.png" LogicalName="WSNexus.Demo.%(Filename)%(Extension)" />
     <Compile Include="../TabularFiles.cs;../PhoneContactFile.cs"/>
     <PackageReference Include="ExcelDataReader" Version="3.8.0"/>
-    <Compile Include="../Crm*.cs;../CustomerDirectory.cs;../LocalModel.cs;../OpenAiAssistant.cs;../WorkspaceLanguageService.cs"/>
+    <Compile Include="../Crm*.cs;../CustomerDirectory.cs;../LocalModel.cs;../CloudModels.cs;../OpenAiAssistant.cs;../WorkspaceLanguageService.cs"/>
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0"/>
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11"/>
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0"/>

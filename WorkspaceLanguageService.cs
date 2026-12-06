@@ -21,6 +21,7 @@ internal sealed class WorkspaceLanguageService(string model) : ITranslationServi
     public Task<string> Assist(string action,string input,CancellationToken cancellation)=>Process(action,input,"",cancellation);
     internal static async Task<(string Model,string Text)> TranslateChatText(CrmStore store,string source,string language,CancellationToken token)
     {
+        if(CloudModel.Configured(store,"translation") is {} cloud)return (cloud.Caption,await cloud.Translate(source,language,token));
         var models=await LocalModel.InstalledTranslationModels(token);
         string model=store.Preference("translator",store.Preference("model",""));
         if(model.Length==0 && models.Length==1)model=models[0];

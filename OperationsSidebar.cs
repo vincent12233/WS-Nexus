@@ -58,18 +58,15 @@ public sealed partial class OperationsPage
             string brief=$"{day}　工作区简报\n可见客户 {counts[0]} 位，今日登记 {counts[3]} 笔。\n跟进：{tasks}\n业务：{ledger}";
             string model=Store.Preference("model","");
             string answer;
-            if(Store.Preference("assistant.provider","local")=="openai")
+            if(CloudModel.Configured(Store,"assistant") is {} cloud)
             {
-                var cloudModel=Store.Preference("assistant.openai.model","");
-                string key=Preferences.SessionApiKey;
-                if(key.Length==0)throw new InvalidOperationException("请在系统设置 → AI 模型中填写本次会话的 API 密钥。");
                 string payload=brief+"\n\n用户问题："+question;
-                if(!await WorkspaceForms.Form(this,"发送到 OpenAI · "+cloudModel,"确认发送",()=>{},
-                    new TextBlock{Text="下列问题和汇总将发送至 OpenAI，可能产生 API 费用。",TextWrapping=TextWrapping.Wrap},
+                if(!await WorkspaceForms.Form(this,"发送到 "+cloud.Caption,"确认发送",()=>{},
+                    new TextBlock{Text=$"下列问题和汇总将发送至 {cloud.Provider.Name}，可能产生 API 费用。",TextWrapping=TextWrapping.Wrap},
                     new TextBlock{Text=payload,TextWrapping=TextWrapping.Wrap,IsTextSelectionEnabled=true}))
                 {AssistantAnswer.Text="已取消发送。";return;}
                 request.Token.ThrowIfCancellationRequested();
-                answer=await OpenAiAssistant.Ask(cloudModel,key,payload,request.Token);
+                answer=await cloud.Complete(CloudModel.OperationsPrompt,payload,request.Token);
             }
             else if(model.Length>0)
                 answer=await LocalModel.Run(model,"运营问答","工作区汇总：\n"+brief+"\n用户问题：\n"+question,"",request.Token);
@@ -88,6 +85,11 @@ public sealed partial class OperationsPage
         catch(Exception ex){if(!request.IsCancellationRequested)AssistantAnswer.Text=ex.GetBaseException().Message;}
         finally{if(ReferenceEquals(assistantRequest,request)){assistantRequest=null;AskAssistant.IsEnabled=true;}}
     }
+    private async void SelectOperationsModel(object sender,RoutedEventArgs e){
+        if(await ModelProviderDialog.Show(this,Store,"assistant"))AssistantEngine.Text=AssistantCaption();
+    }
+    private string AssistantCaption()=>CloudModel.Configured(Store,"assistant")?.Caption??
+        (Store.Preference("model","") is {Length:>0} model?"本机模型 · "+model:"工作区数据查询");
     private void CopyAssistantAnswer(object sender,RoutedEventArgs e)
     {
         var data=new DataPackage();data.SetText(AssistantAnswer.Text);Clipboard.SetContent(data);Notify("答复已复制。");
