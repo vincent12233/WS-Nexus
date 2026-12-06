@@ -81,7 +81,7 @@ public sealed partial class OperationsPage
         {
             Items.ItemsSource=null;Commands.PrimaryCommands.Clear();TaskPageLabel.Text="";
             Summary.Text="待办名单读取失败";Notify(error.GetBaseException().Message,true);
-            ActionButton("重新读取",Symbol.Refresh,()=>Task.CompletedTask);
+            ActionButton("重新读取",Symbol.Sync,()=>Task.CompletedTask);
         }
         finally{if(ReferenceEquals(taskRead,read))taskRead=null;}
     }

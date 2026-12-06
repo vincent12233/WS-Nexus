@@ -34,6 +34,11 @@ public sealed partial class AppShell
             await NextPaint();
             Check(PageLinks.Items.Count>0 && new FrameworkElement[]{GroupDesk,Customers,Operations}.Count(p=>p.Visibility==Visibility.Visible)==1,"打开"+item.Content);
         }
+        // Every design referenced while opening the nine modules must resolve; the two maintenance actions
+        // previously pointed at symbols without resources and produced empty commands.
+        var maintenanceIcons=new[]{ModuleIcon.Command(Symbol.Clear),ModuleIcon.Command(Symbol.Sync)};
+        Check(maintenanceIcons.All(icon=>icon.Data!=null) && ModuleIcon.Missing.Count==0,
+            "全部模块图标引用都有对应资源");
         foreach(var (alias,route,tab,center) in new[]{
             ("本地自动化","本地自动化","规则","自动化中心"),("系统设置","系统管理","工作区设置","系统管理"),
             ("分类视图","分类视图","运营阶段","客户运营中心"),("GPT 助手","GPT 助手","运营问答","AI 与翻译")})
