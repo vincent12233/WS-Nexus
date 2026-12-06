@@ -281,13 +281,18 @@ public sealed partial class AppShell : UserControl
         }
     }
 
+    private bool quickIntakeOpen;
     private async void QuickIntakeClick(object sender,RoutedEventArgs e)
     {
-        if(await WorkspaceForms.NewCustomer(this) is int id)
-        {
-            NavigateModule("客户运营中心");
-            Customers.OpenMaster(id);
-        }
+        if(quickIntakeOpen || Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
+            .Any(p=>Under<ContentDialog>(p.Child).Any()))return;
+        quickIntakeOpen=true;
+        try{
+            if(await WorkspaceForms.NewCustomer(this) is int id){
+                NavigateModule("客户运营中心");
+                Customers.OpenMaster(id);
+            }
+        }finally{quickIntakeOpen=false;}
     }
 
     private void OpenTool(object sender,RoutedEventArgs e)=>NavigateModule(((FrameworkElement)sender).Tag.ToString()!);
