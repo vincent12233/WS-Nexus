@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,6 +20,8 @@ internal static class TransientNotice
         });
         timer.Stop();
         bar.IsOpen=true;
+        // Warnings and errors stay until dismissed or replaced; only confirmations time out.
+        if(bar.Severity is InfoBarSeverity.Error or InfoBarSeverity.Warning)return;
         timer.Start();
     }
 }
