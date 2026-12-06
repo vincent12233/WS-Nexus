@@ -184,6 +184,8 @@ public sealed partial class CustomerCenter : UserControl
     }
 
     internal int? DetailCustomerId=>DetailsOpen?editing:null;
+    // Raised when the detail selection opens or closes so the host page can enable row commands.
+    internal event Action? SelectionChanged;
     internal string CurrentCategory=>customList==null?Categories[(int)section].Label:lists.FirstOrDefault(l=>l.Id==customList)?.Name??"自定义分类";
     internal event Action<string>? CategoryChanged;
     internal void SetAccountCaption(string account)=>AccountCaption.Text=account.Length==0?"本地工作区":"工作账号 "+account+(CrmStore.DemoMode ? "  ·  本地演示数据" : "  ·  本地工作区");
@@ -749,6 +751,7 @@ public sealed partial class CustomerCenter : UserControl
         if(RecordArea.SelectedIndex!=wanted || wanted<0)RecordArea.SelectedIndex=Math.Max(0,wanted);
         else RefreshCustomerRecords();
         foreach(var item in RowList.Items.OfType<Grid>())PaintActiveRow(item);
+        SelectionChanged?.Invoke();
     }
     internal event Action<CustomerCenter,string,string>? ConversationRequested;
     private async void OpenConversation(object sender,RoutedEventArgs e)
@@ -772,8 +775,9 @@ public sealed partial class CustomerCenter : UserControl
         if(ReportScope==null)return;
         editing=null;original=null;selectedEntry=null;SetDetailsOpen(false);
         foreach(var row in RowList.Items.OfType<Grid>())PaintActiveRow(row);
+        SelectionChanged?.Invoke();
     }
-    private void CloseDetails(object sender, RoutedEventArgs e) { SetDetailsOpen(false);foreach(var row in RowList.Items.OfType<Grid>())PaintActiveRow(row); }
+    private void CloseDetails(object sender, RoutedEventArgs e) { SetDetailsOpen(false);foreach(var row in RowList.Items.OfType<Grid>())PaintActiveRow(row);SelectionChanged?.Invoke(); }
     private void VipMembershipChanged(string account){
         if(!CrmStore.VipSeat(account))return;
         DispatcherQueue.TryEnqueue(()=>{

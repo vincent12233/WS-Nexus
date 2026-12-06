@@ -114,6 +114,13 @@ public sealed partial class AppShell
         Check(area.SelectedIndex==1 && VisibleText().Contains("合成标的") && !VisibleText().Contains("乙专属"),"从跟票名单打开客户进入跟票台账");
         await ClickDirectoryRow(ledgerRows,LedgerIndex(other));await Customers.RecordsReady;
         Check(Customers.DetailCustomerId==other && area.SelectedIndex==1 && VisibleText().Contains("乙专属标的") && !VisibleText().Contains("合成标的"),"同一台账切换客户保持台账页签");
+        NavigateModule("数据中心");
+        var dataTabs=(StackPanel)Operations.FindName("Tabs");
+        dataTabs.Children.OfType<Microsoft.UI.Xaml.Controls.Primitives.ToggleButton>().Single(x=>Equals(x.Content,"封存档案")).IsChecked=true;
+        var commands=(CommandBar)Operations.FindName("Commands");
+        await AwaitCenterState(()=>((ListView)Operations.FindName("Items")).Items.Count==0,"封存档案为空");
+        var restore=commands.PrimaryCommands.OfType<AppBarButton>().Single(b=>b.Label=="恢复主档");
+        Check(restore.Visibility==Visibility.Visible && !restore.IsEnabled,"空名单时行操作保持可见但禁用");
         File.WriteAllText(Path.Combine(docs,"customer-records.json"),JsonSerializer.Serialize(verified));
     }
 }

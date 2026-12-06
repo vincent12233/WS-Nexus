@@ -22,17 +22,26 @@ public sealed partial class OperationsPage
         directory.CloseAvatarViewer();
         DirectoryHost.Content=null;
     }
+    private void SyncDirectoryCommands(CustomerCenter? directory)
+    {
+        bool ready=directory?.DetailCustomerId!=null;
+        foreach(var b in rowCommands)b.IsEnabled=ready;
+    }
     private void ShowReportDirectory(DirectoryScope scope)
     {
         if(ReportDirectory?.ReportScope!=scope){
             CloseReportDirectory();
             var directory=new CustomerCenter(scope,directoryTheme);
             directory.ConversationRequested+=(source,account,phone)=>DirectoryConversationRequested?.Invoke(source,account,phone);
+            // The directory may auto-open the first row; keep the row commands in step with whatever
+            // is actually selected, and with a narrow layout where nothing is opened until a click.
+            directory.SelectionChanged+=()=>{if(ReferenceEquals(DirectoryHost.Content,directory))SyncDirectoryCommands(directory);};
             DirectoryHost.Content=directory;
         }
         int CustomerId()=>ReportDirectory?.DetailCustomerId??throw new ArgumentException("请先点击客户行。");
-        ActionButton("打开客户",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(CustomerId(),scope.Dimension=="首次来源"?"返回来源名单":"返回分类名单")));
-        ActionButton("安排跟进",Symbol.Calendar,()=>WorkspaceForms.NewTask(this,CustomerId(),fixedCustomer:true));
+        ActionButton("打开客户",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(CustomerId(),scope.Dimension=="首次来源"?"返回来源名单":"返回分类名单")),true);
+        ActionButton("安排跟进",Symbol.Calendar,()=>WorkspaceForms.NewTask(this,CustomerId(),fixedCustomer:true),true);
+        SyncDirectoryCommands(ReportDirectory);
         if(scope.Dimension=="城市"){
             ActionButton("返回客户分布",Symbol.Back,()=>Done(()=>{CloseReportDirectory();distributionScope=null;Render();SelectSourceRow(scope.Bucket);}));
             return;
@@ -67,7 +76,7 @@ public sealed partial class OperationsPage
             ActionButton("查看本群成员",Symbol.People,()=>Done(()=>{
                 var key=System.Text.Json.JsonSerializer.Deserialize<string[]>(Selected().Key)!;
                 GroupRequested?.Invoke(key[0],key[1],0);
-            }));
+            }),true);
         }
         else if (tab == "首次来源")
         {
@@ -79,7 +88,7 @@ public sealed partial class OperationsPage
                 rows.Add(new(r[0],r[0],r[1]+" 位客户"));
             ActionButton("查看来源明细",Symbol.Forward,()=>Done(()=>{requestedSource=Selected().Key;
                 try{CenterPageRequested?.Invoke(CenterPage.Find("来源管理","来源明细"));}
-                finally{requestedSource=null;}}));
+                finally{requestedSource=null;}}),true);
         }
         else
         {
@@ -163,7 +172,7 @@ public sealed partial class OperationsPage
         {
             foreach(var r in Store.Query("SELECT c.id,c.name,c.phone,a.at,a.reason FROM archived a JOIN customer c ON c.id=a.customer_id ORDER BY a.at DESC"))
                 rows.Add(new(r[0],r[1]+"  "+r[2],r[3]+"   "+r[4]));
-            ActionButton("恢复主档",Symbol.Undo,()=>Done(()=>Store.ArchiveCustomer(int.Parse(Selected().Key),"人工恢复",true)));
+            ActionButton("恢复主档",Symbol.Undo,()=>Done(()=>Store.ArchiveCustomer(int.Parse(Selected().Key),"人工恢复",true)),true);
             return;
         }
         if (tab == "加密备份")
@@ -182,7 +191,7 @@ public sealed partial class OperationsPage
                 var info=await Task.Run(()=>Store.InspectBackup(path));
                 await WorkspaceForms.Form(this,"还原到所选备份","还原",()=>Store.Restore(path,info),
                     new TextBlock{Text=info.Summary+"\n目标："+Store.WorkspaceKind+"工作区 "+Store.WorkspaceId+"\n替换前保存安全副本。",TextWrapping=Microsoft.UI.Xaml.TextWrapping.Wrap});
-            });
+            },true);
             return;
         }
         var page=Store.ReadDirectory(Section.Master,"",0,0,dataPage,50);
@@ -191,7 +200,7 @@ public sealed partial class OperationsPage
         Summary.Text=$"第 {dataPage+1} 页 · 共 {page.Total} 位客户";
         if(dataPage>0)ActionButton("上一页",Symbol.Back,()=>Done(()=>dataPage--));
         if((dataPage+1)*50<page.Total)ActionButton("下一页",Symbol.Forward,()=>Done(()=>dataPage++));
-        ActionButton("打开主档",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(int.Parse(Selected().Key),"返回客户资料")));
+        ActionButton("打开主档",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(int.Parse(Selected().Key),"返回客户资料")),true);
         ActionButton("导入客户",Symbol.Import,ImportProfiles);
         ActionButton("封存主档",Symbol.Folder,async ()=>{
             var row=Selected();var reason=WorkspaceForms.Text("封存原因");
@@ -231,8 +240,8 @@ public sealed partial class OperationsPage
                 await WorkspaceForms.Form(this,"新增本地账号","创建",()=>Store.AddAccount(name.Text,WorkspaceForms.Value(kind)),name,kind);
             });
             if(rows.Count==0)return;
-            ActionButton("停用账号",Symbol.Pause,()=>Done(()=>Store.SetAccountEnabled(Selected().Key,false)));
-            ActionButton("启用账号",Symbol.Play,()=>Done(()=>Store.SetAccountEnabled(Selected().Key,true)));
+            ActionButton("停用账号",Symbol.Pause,()=>Done(()=>Store.SetAccountEnabled(Selected().Key,false)),true);
+            ActionButton("启用账号",Symbol.Play,()=>Done(()=>Store.SetAccountEnabled(Selected().Key,true)),true);
             return;
         }
         if (tab == "排除号码")
@@ -243,7 +252,7 @@ public sealed partial class OperationsPage
                 var phone=WorkspaceForms.Text("国际格式号码");
                 await WorkspaceForms.Form(this,"排除号码","保存",()=>Store.SetExcluded(phone.Text,true),phone);
             });
-            ActionButton("解除排除",Symbol.Accept,()=>Done(()=>Store.SetExcluded(Selected().Key,false)));
+            ActionButton("解除排除",Symbol.Accept,()=>Done(()=>Store.SetExcluded(Selected().Key,false)),true);
             return;
         }
         if (tab == "操作记录")

@@ -228,15 +228,19 @@ public sealed partial class OperationsPage : UserControl
         pendingModel?.Cancel();
         ClearReviewLinks();lastConversation[Account]=Conversation.SelectedItem.ToString()!;Render();
     }
-    private AppBarButton ActionButton(string label,Symbol icon,Func<Task> action)
+    // Row commands stay visible but disabled while the list has nothing to act on, instead of failing
+    // only after the click with "请先选择一条记录。".
+    private readonly List<AppBarButton> rowCommands=new();
+    private AppBarButton ActionButton(string label,Symbol icon,Func<Task> action,bool needsRow=false)
     {
         var b=new AppBarButton{Label=label,Icon=ModuleIcon.Command(icon)};
+        if(needsRow)rowCommands.Add(b);
         b.Click+=async (_,_)=>{
             if(busy){Notify("正在完成上一项操作，请稍候。");return;}busy=true;b.IsEnabled=false;
             var origin=module;
             try {await action(); if(module==origin && Visibility==Visibility.Visible)Render(false);}
             catch(Exception ex){Notify(ex.GetBaseException().Message,true);}
-            finally{busy=false;b.IsEnabled=true;}
+            finally{busy=false;b.IsEnabled=!rowCommands.Contains(b)||Items.Items.Count>0;}
         };
         Commands.PrimaryCommands.Add(b);
         return b;
@@ -252,6 +256,7 @@ public sealed partial class OperationsPage : UserControl
         if(clearFeedback)Feedback.IsOpen=false;
         taskOriginal=taskHistory=linkRunEntry=null;
         Commands.PrimaryCommands.Clear();
+        rowCommands.Clear();
         var rows=new List<ActivityItem>();
         Summary.Text="";
         bool inbox=module=="普通 WS" && tab=="会话总览";
@@ -323,7 +328,7 @@ public sealed partial class OperationsPage : UserControl
                     if(route=="跟进任务")OpenTasks(null,null);
                     else if(route=="AI 智能中心")CenterPageRequested?.Invoke(CenterPage.Find(route,"待审核"));
                     else ModuleRequested?.Invoke(route);
-                }));
+                }),true);
                 break;
             case "跟进任务":
                 TaskListReady=RenderTaskDesk();return;
@@ -347,6 +352,7 @@ public sealed partial class OperationsPage : UserControl
         string? previousKey=module=="数据中心" && tab=="业务流水" && journalReturn!=null?journalReturn:(Items.SelectedItem as ActivityItem)?.Key;
         Items.ItemsSource=rows;
         Items.SelectedItem=rows.FirstOrDefault(r=>r.Key==previousKey)??(journalReturn==null?rows.FirstOrDefault():null);
+        foreach(var b in rowCommands)b.IsEnabled=rows.Count>0;
         if(journalReturn!=null && Items.SelectedItem==null)Notify("原单已不符合当前流水筛选，可切换处理范围查看。");
         ShowReader();
         Summary.Text=(Summary.Text.Length>0?Summary.Text+"   ·   ":"")+(rows.Count==0?"暂无符合条件的记录":rows.Count+" 条");
@@ -432,7 +438,7 @@ public sealed partial class OperationsPage : UserControl
                 }
                 foreach(var r in Store.Query("SELECT c.id,c.phone,m.group_id,m.state,m.at FROM customer_group_state m JOIN reporting_customer c ON c.id=m.customer_id WHERE m.account=$p0 AND ($p1='' OR m.group_id=$p1) ORDER BY m.at DESC,m.group_id,c.id",Account,groupId))
                     rows.Add(new(System.Text.Json.JsonSerializer.Serialize(new[]{r[2],r[0]}),r[1]+"  ·  "+r[2],r[3]+"   "+r[4]){OwnerId=int.Parse(r[0])});
-                ActionButton("打开主档",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(Selected().OwnerId!.Value,"返回"+tab)));break;
+                ActionButton("打开主档",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(Selected().OwnerId!.Value,"返回"+tab)),true);break;
             case "进退动态":
                 foreach(var r in Store.Query("SELECT c.id,c.phone,e.group_id,e.kind,e.at,e.event_id FROM member_event e JOIN current_customer c ON c.id=e.customer_id WHERE account=$p0 ORDER BY at DESC",Account))
                     rows.Add(new(System.Text.Json.JsonSerializer.Serialize(new[]{r[2],r[5]}),r[3]+"  ·  "+r[1],r[2]+"   "+r[4]+"   /   "+r[5]){OwnerId=int.Parse(r[0])});
