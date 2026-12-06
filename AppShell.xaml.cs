@@ -212,6 +212,12 @@ public sealed partial class AppShell : UserControl
         }
         OpenCenterPage(CenterPage.Find("数据分析","客户分布"));
     }
+    internal void OpenMaintenanceDemo()
+    {
+        // The archive is left empty on purpose so the set of row commands shows as visible but
+        // disabled; clicking them no longer fails with "请先选择一条记录。".
+        OpenCenterPage(CenterPage.Find("数据中心","封存档案"));
+    }
     internal void OpenReadingDemo()
     {
         const string account="专用 A",group="SG-01",message="DEMO-READ-02";

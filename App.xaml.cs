@@ -130,7 +130,7 @@ public partial class App : Application
                 CrmQaWorkspace.ValidateFolder(target);
                 CrmQaWorkspace.VerifyPrimary(target,normal || Array.Exists(inputs,arg=>arg is "--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--workbench-check" or "--group-workbench-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--local-entry-check" or "--first-customer-check" or "--due-visit-check" or "--task-desk-check" or "--list-links-check" or "--directory-chat-check" or "--catalog-dialog-ui") ? "普通" : "演示",false);
             }
-            else if(inputs.Length>1 || !Array.TrueForAll(inputs,arg=>arg is "--icon-demo" or "--demo" or "--module-demo" or "--sidebar-demo" or "--design-preview" or "--design-review" or "--reading-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo" or "--automation-demo" or "--analysis-demo" or "--distribution-demo" or "--business-demo" or "--ledger-demo" or "--inbox-demo" or "--workbench-demo"))
+            else if(inputs.Length>1 || !Array.TrueForAll(inputs,arg=>arg is "--icon-demo" or "--demo" or "--module-demo" or "--sidebar-demo" or "--design-preview" or "--design-review" or "--reading-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo" or "--automation-demo" or "--analysis-demo" or "--distribution-demo" or "--maintenance-demo" or "--business-demo" or "--ledger-demo" or "--inbox-demo" or "--workbench-demo"))
                 throw new System.IO.InvalidDataException("未知启动模式。");
         }
         catch(Exception){Environment.Exit(64);return;}
@@ -184,7 +184,7 @@ public partial class App : Application
             CrmStore.PreviewDataFolder=target;
             CrmStore.TestReceiptDirectory=System.IO.Path.Combine(target,"trusted-exports");
             CrmQaWorkspace.Evidence(System.IO.Path.Combine(Environment.CurrentDirectory,"docs"));
-        }else if(mode is "--ledger-demo" or "--business-demo" or "--analysis-demo" or "--distribution-demo" or "--inbox-demo" or "--workbench-demo"){
+        }else if(mode is "--ledger-demo" or "--business-demo" or "--analysis-demo" or "--distribution-demo" or "--maintenance-demo" or "--inbox-demo" or "--workbench-demo"){
             CrmStore.PreviewDataFolder=System.IO.Directory.CreateTempSubdirectory(mode is "--inbox-demo" or "--workbench-demo"?"WSNexus-InboxDemo-":"WSNexus-LedgerDemo-").FullName;
         }else if(review || mode is "--icon-demo" or "--automation-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo"){
             if(!coldDemo)CrmQaWorkspace.NewInteractiveDemo();
@@ -271,6 +271,7 @@ public partial class App : Application
             else if(mode=="--overview-demo")shell.OpenOverviewDemo();
             else if(mode=="--automation-demo")shell.OpenAutomationDemo();
             else if(mode=="--distribution-demo")shell.OpenDistributionDemo();
+            else if(mode=="--maintenance-demo")shell.OpenMaintenanceDemo();
             else if(mode is "--ledger-demo" or "--business-demo" or "--analysis-demo")shell.OpenLedgerDemo(mode=="--business-demo",mode=="--analysis-demo");
             else if(mode=="--reading-demo")shell.OpenReadingDemo();
             else if(review)shell.OpenGroupReview();
