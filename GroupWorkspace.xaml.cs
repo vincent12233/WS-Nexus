@@ -74,8 +74,8 @@ public sealed partial class GroupWorkspace : UserControl
     {
         InitializeComponent();
         StatusPicker.SelectedIndex=0;
-        Loaded+=(_,_)=>{WsDeviceSession.Shared.Changed+=UpdateLoginButton;UpdateLoginButton();};
-        Unloaded+=(_,_)=>WsDeviceSession.Shared.Changed-=UpdateLoginButton;
+        Loaded+=(_,_)=>{WsDeviceSession.MonitorChanged+=UpdateLoginButton;UpdateLoginButton();};
+        Unloaded+=(_,_)=>WsDeviceSession.MonitorChanged-=UpdateLoginButton;
         Loaded+=(_,_)=>{if(WebGroupSession.Current is {} session){session.Changed+=WebStatusChanged;WebStatusChanged();}};
         Unloaded+=(_,_)=>{if(WebGroupSession.Current is {} session)session.Changed-=WebStatusChanged;};
         Loaded+=(_,_)=>CrmStore.Current.GroupSpeechReceived+=RefreshSpeech;
@@ -120,12 +120,12 @@ public sealed partial class GroupWorkspace : UserControl
         Leave();
         SimulateButton.Visibility=CrmQaWorkspace.Root!=null && CrmStore.DemoMode?Visibility.Visible:Visibility.Collapsed;
         SetGroupLanguage(CrmStore.Current.Preference("group.language","zh-CN"));
-        var accounts=CrmStore.Current.Query("SELECT name FROM account WHERE kind='专用 WS' AND name NOT IN(SELECT name FROM disabled_account) ORDER BY name").Select(r=>r[0]).ToArray();
+        var accounts=CrmStore.Current.MonitorAccounts();
         Accounts.ItemsSource=accounts;
-        Accounts.SelectedItem=accounts.Contains(slot)?slot:accounts.FirstOrDefault();
+        string preferred=CrmStore.Current.Preference("ws.monitor.active",slot);
+        Accounts.SelectedItem=accounts.Contains(preferred)?preferred:accounts.Contains(slot)?slot:accounts.FirstOrDefault();
         active=true;
-        var session=WsDeviceSession.Shared;
-        if(Account==WsDeviceSession.Account && !CrmStore.DemoMode && !session.Busy && session.HasSavedSession() && session.DirectoryScope().Mode!="off")session.Start(Account);
+        ResumeMonitor();
         UpdateLoginButton();
         if(Account.Length>0)AccountDisplayed?.Invoke(Account);
         Refresh();
@@ -223,10 +223,19 @@ public sealed partial class GroupWorkspace : UserControl
     {
         if(active)ContentReady=LoadGroups(Group,location:Group.Length==0?null:Location(Rows.SelectedItem as GroupDetail));
     }
+    private bool HasMonitor=>Account.Length>0 && !CrmStore.DemoMode;
+    private void ResumeMonitor(){
+        if(!HasMonitor)return;
+        var session=WsDeviceSession.ForMonitor(Account);
+        if(!session.Busy && session.HasSavedSession() && session.TryDirectoryScope(out var scope) && scope.Mode!="off")session.Start(Account);
+    }
     private void ChangeAccount(object sender,SelectionChangedEventArgs e)
     {
         if(!active)return;
-        UpdateLoginButton();
+        restoring=true;
+        try{GroupSearch.Text=Search.Text="";StatusPicker.SelectedIndex=0;}finally{restoring=false;}
+        if(HasMonitor)CrmStore.Current.SavePreference("ws.monitor.active",Account);
+        ResumeMonitor();UpdateLoginButton();
         AccountDisplayed?.Invoke(Account);
         ContentReady=LoadGroups("");
     }
@@ -239,12 +248,15 @@ public sealed partial class GroupWorkspace : UserControl
         try
         {
             if(account.Length==0)return;
-            var data=await Task.Run(()=>CrmStore.Current.Groups(account,query.Token),query.Token);
+            var device=WsDeviceSession.ForMonitor(account);
+            bool live=HasMonitor;
+            var scope=live && device.TryDirectoryScope(out var currentScope)?currentScope:null;
+            bool full=scope?.Mode=="all" && (device.HasSavedSession() || CrmStore.Current.Preference("ws.monitor.full/"+account,"")=="1");
+            var data=await Task.Run(()=>CrmStore.Current.Groups(account,query.Token,full),query.Token);
             if(query.IsCancellationRequested||!active||Account!=account)return;
-            var device=WsDeviceSession.Shared;
-            bool live=account==WsDeviceSession.Account && !CrmStore.DemoMode;
-            var scope=live?device.DirectoryScope():null;
-            var selected=live?CrmStore.Current.GroupWatches().Select(r=>r[0]).ToHashSet():[];
+            if(scope?.Mode=="single" && device.HasSavedSession())
+                data=data.Where(r=>scope.Jid.Length>0?r[0]==scope.Jid:r[3]==scope.Title).ToArray();
+            var selected=live?CrmStore.Current.GroupWatches(account).Select(r=>r[0]).ToHashSet():[];
             var channels=live?CrmStore.Current.GroupChannels(account).ToDictionary(r=>r[0],r=>r[1]):new System.Collections.Generic.Dictionary<string,string>();
             catalog=data.Select(r=>{
                 var row=new GroupChoice(r[0],r[3],r[2]=="0"?r[0]+"  ·  暂无本地成员记录":$"{r[0]}  ·  {r[1]} 人在群"){

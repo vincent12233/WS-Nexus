@@ -772,7 +772,7 @@ public sealed partial class CustomerCenter : UserControl
     }
     private void CloseDetails(object sender, RoutedEventArgs e) { SetDetailsOpen(false);foreach(var row in RowList.Items.OfType<Grid>())PaintActiveRow(row); }
     private void VipMembershipChanged(string account){
-        if(account!=CrmStore.VipInbox)return;
+        if(!CrmStore.VipSeat(account))return;
         DispatcherQueue.TryEnqueue(()=>{
             if(!IsLoaded || !ready)return;
             currentKey=null;

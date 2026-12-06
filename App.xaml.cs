@@ -228,9 +228,7 @@ public partial class App : Application
             else if(mode=="--ws-login"){
                 shell.OpenWebGroup();
                 shell.Loaded+=(_,_)=>shell.DispatcherQueue.TryEnqueue(async ()=>{
-                    var device=WsDeviceSession.Shared;
-                    if(device.HasSavedSession())device.Start(WsDeviceSession.Account);
-                    else await shell.ShowDeviceLogin();
+                    await shell.ShowDeviceLogin();
                 });
             }
             if(mode!="--web-group-session" && (!preview || inputs.Contains("--group-speech-check") || inputs.Contains("--chat-notice-check") || Array.IndexOf(inputs,"--system-flow-check")>=0)){

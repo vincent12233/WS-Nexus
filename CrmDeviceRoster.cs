@@ -45,9 +45,11 @@ internal sealed partial class CrmStore
     }
     internal void SetGroupWatch(string account,string jid,bool on,bool inherit=false,string? channel=null){
         Write(db=>{
-            if((account!="专用 A" && !BoundGroupInbox(db,account)) || !RealGroupId(jid))throw new InvalidDataException("请选择当前账号的已识别群。");
+            if((!MonitorSeat(db,account) && !BoundGroupInbox(db,account)) || !RealGroupId(jid))throw new InvalidDataException("请选择当前账号的已识别群。");
             ActiveGroup(db,account,jid);
             if(Scalar(db,"SELECT 1 FROM group_title WHERE account=$p0 AND group_id=$p1",account,jid)==null)throw new InvalidDataException("群目录已变更，请刷新。");
+            if(on && MonitorSeat(db,account) && Scalar(db,"SELECT 1 FROM preference WHERE name=$p0","ws.monitor.full/"+account)!=null &&
+               Scalar(db,"SELECT 1 FROM monitor_joined WHERE account=$p0 AND group_id=$p1",account,jid)==null)throw new InvalidDataException("该群已不在当前账号的群目录中。");
             if(channel!=null)WriteGroupChannel(db,account,jid,channel);
             var key=WatchPrefix(account)+jid;
             var value=Scalar(db,"SELECT value FROM preference WHERE name=$p0",key) as string;
@@ -55,7 +57,7 @@ internal sealed partial class CrmStore
             Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",key,on?Guid.NewGuid().ToString("N"):"");
             Audit(db,on?"开启群成员监控":"停止群成员监控",account+" / "+jid);
         });
-        if(account==VipInbox)GroupDirectoryChanged?.Invoke(account);
+        if(VipSeat(account))GroupDirectoryChanged?.Invoke(account);
     }
     private const string GroupChannelPrefix="crm.group.channel/";
     private static string ChannelPrefix(string account)=>GroupChannelPrefix+account.Length+"/"+account+"/";
@@ -92,7 +94,7 @@ internal sealed partial class CrmStore
         Equals(Scalar(db,"SELECT value FROM preference WHERE name=$p0",WatchPrefix(pin.Account)+pin.Group),pin.WatchToken);
     private static void CheckMemberPin(SqliteConnection db,MemberScopePin pin,string group)
     {
-        if((pin.Account!="专用 A" && (pin.WatchToken==null || !BoundGroupInbox(db,pin.Account))) || group!=pin.Group || !Regex.IsMatch(group,@"\A[0-9]{5,20}(?:-[0-9]{5,20})?@g\.us\z") ||
+        if((pin.Account!="专用 A" && (pin.WatchToken==null || (!MonitorSeat(db,pin.Account) && !BoundGroupInbox(db,pin.Account)))) || group!=pin.Group || !Regex.IsMatch(group,@"\A[0-9]{5,20}(?:-[0-9]{5,20})?@g\.us\z") ||
             Scalar(db,"SELECT 1 FROM group_title WHERE account=$p0 AND group_id=$p1 AND ($p2 IS NOT NULL OR title=$p3)",pin.Account,group,pin.WatchToken,pin.Title)==null)
             throw new InvalidDataException("指定群绑定不匹配。");
         ActiveGroup(db,pin.Account,group);
@@ -122,7 +124,7 @@ internal sealed partial class CrmStore
             INSERT INTO report_first_roster VALUES($p0,$p1,$p2,$p3)
             ON CONFLICT(account,group_id,identity) DO UPDATE SET at=excluded.at WHERE excluded.at<report_first_roster.at
             """,pin.Account,pin.Group,identity,at);
-        if(written>0 && pin.Account==VipInbox && pin.WatchToken!=null)
+        if(written>0 && VipSeat(pin.Account) && pin.WatchToken!=null)
             Run(db,"INSERT OR REPLACE INTO inbox_vip_observation VALUES($p0,$p1,$p2,$p3)",pin.Account,pin.Group,identity,pin.WatchToken);
     }
     private static void LinkObservedProfile(SqliteConnection db,MemberScopePin pin,DeviceMember person)

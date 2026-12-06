@@ -61,6 +61,8 @@ internal sealed partial class CrmStore
             if(Scalar(db,"SELECT 1 FROM group_title WHERE account=$p0 AND title=$p1 AND group_id<>$p2 LIMIT 1",account,title,jid)!=null)
                 throw new InvalidDataException("同名群已绑定其他编号。");
             changed=MergeGroupDirectory(db,account,DateTimeOffset.UtcNow,[new(jid,title)],source);
+            if(source=="Baileys 群目录")
+                Run(db,"INSERT OR IGNORE INTO monitor_joined(account,group_id) VALUES($p0,$p1)",account,jid);
         });
         if(changed>0)GroupDirectoryChanged?.Invoke(account);
     }
@@ -175,8 +177,8 @@ internal sealed partial class CrmStore
         SELECT g.account,g.group_id,COALESCE(active,0),COALESCE(total-active,0)
         FROM groups g LEFT JOIN counts USING(account,group_id) ORDER BY g.account,g.group_id
         """);
-    internal string[][] Groups(string account,System.Threading.CancellationToken token=default)=>Query(token,$"""
-        WITH keys AS (SELECT group_id FROM ({GroupKeys}) WHERE account=$p0)
+    internal string[][] Groups(string account,System.Threading.CancellationToken token=default,bool currentMonitor=false)=>Query(token,$"""
+        WITH keys AS (SELECT group_id FROM ({(currentMonitor?"SELECT account,group_id FROM monitor_joined":GroupKeys)}) WHERE account=$p0)
         SELECT k.group_id,COALESCE(SUM(m.present),0),COUNT(m.customer_id),COALESCE(t.title,k.group_id),
           MAX(COALESCE(MAX(m.at),''),COALESCE(o.at,''),COALESCE((SELECT MAX(s.at) FROM snapshot_event s WHERE s.account=$p0 AND s.group_id=k.group_id),''))
         FROM keys k LEFT JOIN group_title t ON t.account=$p0 AND t.group_id=k.group_id

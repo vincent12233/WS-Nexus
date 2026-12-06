@@ -110,7 +110,7 @@ public sealed partial class AppShell
                     var byPeer=counts.ToDictionary(c=>(c.Account,c.Peer));
                     foreach(var (account,peer) in arrivals){
                         if(inbox.IsReading(account,peer) || !byPeer.TryGetValue((account,peer),out var count))continue;
-                        string label=CrmStore.IsGroupInbox(account)?(account==CrmStore.VipInbox?"VIP 群聊":"客服群聊"):
+                        string label=CrmStore.IsGroupInbox(account)?(CrmStore.VipSeat(account)?"VIP 群聊":"客服群聊"):
                             store.AssistantAccounts().FirstOrDefault(a=>a.Key==account)?.Label??account;
                         if(windowsNoticeError!=null)throw new InvalidOperationException(windowsNoticeError);
                         if(notices.Show(new("chat",account,peer,"",label+" · "+store.InboxPeerLabel(account,peer)),count.Count)==0)throw new InvalidOperationException("Windows 未接收提醒。");

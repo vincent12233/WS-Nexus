@@ -12,6 +12,7 @@
      <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Style="{StaticResource WorkspaceCaption}"/></StackPanel>
     </Grid>
     <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+     <Button Content="切换账号" Click="SwitchSeat"/>
      <Button x:Name="Pair" Content="扫码登录" Click="PairClick"/>
      <Button x:Name="Refresh" AutomationProperties.Name="刷新群目录" ToolTipService.ToolTip="刷新群目录" Click="RefreshClick"><PathIcon Width="16" Height="16" local:ModuleIcon.Design="ToolSync"/></Button>
     </StackPanel>

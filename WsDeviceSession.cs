@@ -14,7 +14,13 @@ namespace WSNexus;
 // Owned by the UI thread. The stdio channel is private to the native app and its child.
 internal sealed partial class WsDeviceSession
 {
-    internal static readonly WsDeviceSession Shared=new(Account,false);
+    internal static WsDeviceSession Shared=>ForMonitor(Account);
+    private static readonly Dictionary<string,WsDeviceSession> monitors=new(StringComparer.Ordinal);
+    internal static WsDeviceSession ForMonitor(string owner){
+        if(!monitors.TryGetValue(owner,out var device))monitors[owner]=device=new(owner,false);
+        return device;
+    }
+    internal static event Action? MonitorChanged;
     private static readonly Dictionary<string,WsDeviceSession> ordinary=new(StringComparer.Ordinal);
     internal static WsDeviceSession ForPrivate(string account)
     {
@@ -31,10 +37,15 @@ internal sealed partial class WsDeviceSession
     internal static void ResumeWorkspaceConnections()
     {
         if(CrmStore.DemoMode)return;
+        if(CrmStore.Current.Preference("ws.device.binding/"+Account,"")=="legacy/unverified" &&
+           CrmStore.Current.Preference(CrmStore.LegacyMonitorDevice,"").Length==0 && ForMonitor(Account).HasSavedSession())
+            CrmStore.Current.AdoptLegacyMonitorDevice();
         foreach(var assistant in CrmStore.Current.AssistantAccounts())Resume(ForPrivate(assistant.Key));
-        Resume(ForGroupInbox(CrmStore.SupportInbox));
-        Resume(ForGroupInbox(CrmStore.VipInbox));
-        if(Shared.HasSavedSession() && Shared.TryDirectoryScope(out var scope) && scope.Mode!="off")Shared.Start(Account);
+        foreach(var seat in CrmStore.Current.GroupSeats(CrmStore.SupportInbox).Concat(CrmStore.Current.GroupSeats(CrmStore.VipInbox)))Resume(ForGroupInbox(seat));
+        foreach(var name in CrmStore.Current.MonitorAccounts()){
+            var device=ForMonitor(name);
+            if(device.HasSavedSession() && device.TryDirectoryScope(out var scope) && scope.Mode!="off")device.Start(name);
+        }
         static void Resume(WsDeviceSession device){
             if(device.HasSavedSession() && CrmStore.Current.Preference("ws.paused/"+device.owner,"0")!="1")
                 device.Start(device.owner);
@@ -50,7 +61,7 @@ internal sealed partial class WsDeviceSession
         Start(owner);
     }
 
-    internal static void StopAll(){Shared.Stop();foreach(var device in ordinary.Values.Concat(groupInboxes.Values))device.Stop();}
+    internal static void StopAll(){foreach(var device in ordinary.Values.Concat(groupInboxes.Values).Concat(monitors.Values))device.Stop();}
     internal static event Action<string,string>? PrivateDataChanged;
     internal static event Action? PrivateStateChanged;
     private readonly string owner;
@@ -161,8 +172,8 @@ internal sealed partial class WsDeviceSession
             var scope=JsonSerializer.Deserialize<GroupScope>(saved)??throw new InvalidDataException("群同步配置无效。");
             scope.Validate();return scope;
         }
-        string? title=ReadDirectoryScope();
-        if(title==null)return new("off");
+        string? title=owner==Account?ReadDirectoryScope():null;
+        if(title==null)return new(CrmQaWorkspace.Root==null?"all":"off");
         var pin=ReadMemberPin(title);
         return new("single",title,pin?.Group??"",pin!=null);
     }
@@ -181,7 +192,7 @@ internal sealed partial class WsDeviceSession
         if(running!=null)await running;
         CrmStore.Current.SavePreference(ScopeKey,JsonSerializer.Serialize(scope));
         DirectoryStatus=scope.Mode=="off"?"群同步已暂停":"群同步范围已保存";
-        Changed?.Invoke();
+        NotifyDeviceChanged();
         if(HasSavedSession())Start(owner);
     }
     private readonly Dictionary<string,string> groupHealth=new(StringComparer.Ordinal);
@@ -214,6 +225,7 @@ internal sealed partial class WsDeviceSession
         lifetime=new CancellationTokenSource();
         running=RunAsync(CrmStore.Current.WorkspaceId,lifetime);
     }
+    private void NotifyDeviceChanged(){Changed?.Invoke();if(!isPrivate && !GroupInbox)MonitorChanged?.Invoke();}
     private bool MayConnect()=>!CrmStore.DemoMode && CrmStore.Current.Query(
         "SELECT 1 FROM account WHERE name=$p0 AND kind=$p1 AND NOT EXISTS(SELECT 1 FROM disabled_account WHERE name=$p0)",
         owner,isPrivate?"普通 WS":"专用 WS").Length==1;
@@ -224,12 +236,12 @@ internal sealed partial class WsDeviceSession
             connectionId=null;
             foreach(var send in sends.Values)send.TrySetException(new IOException("连接已断开，请核对发送结果。"));
         }
-        State=state;Image=image;Changed?.Invoke();if(isPrivate)PrivateStateChanged?.Invoke();
+        State=state;Image=image;NotifyDeviceChanged();if(isPrivate)PrivateStateChanged?.Invoke();
     }
     private byte[] DeviceKey(string folder,string workspace)
     {
         var path=Path.Combine(folder,"device.key");
-        var context=Encoding.UTF8.GetBytes("WSNexus.device.1/"+workspace+"/"+owner);
+        var context=Encoding.UTF8.GetBytes("WSNexus.device.1/"+workspace+"/"+DeviceOwner);
         if(File.Exists(path))return ProtectedData.Unprotect(File.ReadAllBytes(path),context,DataProtectionScope.CurrentUser);
         if(File.Exists(Path.Combine(folder,"device.sealed")))throw new CryptographicException();
         var key=RandomNumberGenerator.GetBytes(32);
@@ -237,10 +249,19 @@ internal sealed partial class WsDeviceSession
         File.Move(path+".tmp",path);
         return key;
     }
+    private string DeviceOwner{
+        get{
+            if(isPrivate || GroupInbox)return owner;
+            var successor=CrmStore.Current.Preference(CrmStore.LegacyMonitorDevice,"");
+            if(successor.Length==0)return owner;
+            if(owner==successor)return Account;
+            return owner==Account?"legacy-monitor-history":owner;
+        }
+    }
     private string DeviceFolder(string workspace)
     {
         string parent=CrmQaWorkspace.Root??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WSNexus-TestDevices");
-        return Path.Combine(parent,"device-login",workspace,isPrivate?"ordinary-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):GroupInbox?"group-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):"special-A");
+        return Path.Combine(parent,"device-login",workspace,isPrivate?"ordinary-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):GroupInbox?"group-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):DeviceOwner==Account?"special-A":"monitor-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DeviceOwner))));
     }
     internal bool HasSavedSession()=>File.Exists(Path.Combine(DeviceFolder(CrmStore.Current.WorkspaceId),"device.sealed"));
     private static string? ReadDirectoryScope()
@@ -289,7 +310,7 @@ internal sealed partial class WsDeviceSession
                 }
             }
         }catch(Exception){groupHealth[pin.Group]="成员写入失败，可点立即同步重试";}
-        Changed?.Invoke();
+        NotifyDeviceChanged();
     }
     private async Task AcceptDirectoryAsync(JsonElement packet,GroupScope scope)
     {
@@ -301,17 +322,20 @@ internal sealed partial class WsDeviceSession
         try{
             if(scope.Mode=="all" && result=="catalog"){
                 var rows=packet.GetProperty("groups").EnumerateArray().Select(x=>new CrmStore.DirectoryGroup(x.GetProperty("id").GetString()!,x.GetProperty("title").GetString()!)).ToArray();
-                await Task.Run(()=>CrmStore.Current.ReceiveGroupDirectory(owner,DateTimeOffset.UtcNow,rows));
+                await Task.Run(()=>GroupInbox?CrmStore.Current.ReceiveGroupDirectory(owner,DateTimeOffset.UtcNow,rows):CrmStore.Current.ReceiveMonitorDirectory(owner,DateTimeOffset.UtcNow,rows));
+                await Command(new{action="watch-groups",groups=WatchList(scope)});
                 DirectoryStatus=$"已同步 {rows.Length} 个群 · {DateTime.Now:HH:mm}";
             }else if(scope.Mode=="single" && result=="match"){
                 var title=packet.GetProperty("title").GetString()!;var jid=packet.GetProperty("jid").GetString()!;
                 if(scope.Jid.Length>0?scope.Jid!=jid:scope.Title!=title)throw new InvalidDataException("目标群不匹配");
                 await Task.Run(()=>CrmStore.Current.ReceiveTargetDirectory(owner,title,jid,"Baileys 群目录"));
                 CrmStore.Current.SavePreference(ScopeKey,JsonSerializer.Serialize(scope with{Title=title,Jid=jid}));
+                if(scope.Members)CrmStore.Current.SetGroupWatch(owner,jid,true,true);
+                await Command(new{action="watch-groups",groups=WatchList(scope with{Jid=jid})});
                 DirectoryStatus=$"指定群目录已同步 · {DateTime.Now:HH:mm}";
             }
         }catch{DirectoryStatus="群目录未保存，请核对群编号、专用账号权限或本地数据库。";}
-        Changed?.Invoke();
+        NotifyDeviceChanged();
     }
     private static bool IsNewMessage(JsonElement p)=>p.TryGetProperty("notify",out var value) && value.ValueKind==JsonValueKind.True;
     internal static JsonDocument? DevicePacket(string line,int max)
@@ -340,7 +364,7 @@ internal sealed partial class WsDeviceSession
         finally{
             lifetime=null;stop.Dispose();
             if(isPrivate)PrivateStateChanged?.Invoke();
-            Changed?.Invoke();
+            NotifyDeviceChanged();
         }
     }
 
@@ -359,7 +383,6 @@ internal sealed partial class WsDeviceSession
             if(!File.Exists(node) || !File.Exists(helper)){Update("runtime-missing");return;}
             var scope=isPrivate?new GroupScope("off"):DirectoryScope();
             string? target=scope.Mode=="single"?scope.Title:null;
-            if(!isPrivate && scope.Members)CrmStore.Current.SetGroupWatch(owner,scope.Jid,true,true);
             bool globalHistory=isPrivate && CrmStore.Current.AccountHistory(owner);
             var counts=isPrivate?CrmStore.Current.PrivateSyncCounts(owner):null;
             if(counts!=null){directorySize=counts[0];storedTexts=long.Parse(counts[1]);}
@@ -383,7 +406,7 @@ internal sealed partial class WsDeviceSession
                 child.StartInfo=info;
                 child.Start();started=true;
                 child.ErrorDataReceived+=(_,_)=>{};child.BeginErrorReadLine();
-                await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {key=Convert.ToBase64String(key),target,groupChat=GroupInbox,allGroups=scope.Mode=="all",pinnedGroup=scope.Jid,watchGroups=isPrivate?Array.Empty<object>():WatchList(scope),privateAccounts=peers,mediaEnabled=isPrivate && CrmStore.Current.ReceiveMediaEnabled(owner),accountHistory=globalHistory,discover=isPrivate && CrmStore.Current.AutoPrivate(owner)}));
+                await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new {key=Convert.ToBase64String(key),target,groupChat=GroupInbox,allGroups=scope.Mode=="all",pinnedGroup=scope.Jid,watchGroups=Array.Empty<object>(),privateAccounts=peers,mediaEnabled=isPrivate && CrmStore.Current.ReceiveMediaEnabled(owner),accountHistory=globalHistory,discover=isPrivate && CrmStore.Current.AutoPrivate(owner)}));
                 await child.StandardInput.FlushAsync();
                 commandPipe=child.StandardInput;
             }
@@ -396,20 +419,20 @@ internal sealed partial class WsDeviceSession
                 if(packet==null)continue;
                 var state=packet.RootElement.GetProperty("state").GetString();
                 // Verify the linked account before consuming any payload, including history delivered before "online".
-                if((isPrivate || GroupInbox) && state is not ("qr" or "paired" or "connecting" or "reconnecting" or "offline" or "revoked" or "session-error" or "replaced" or "failed" or "store-error")){
+                if(state is not ("qr" or "paired" or "connecting" or "reconnecting" or "offline" or "revoked" or "session-error" or "replaced" or "failed" or "store-error")){
                     var identity=packet.RootElement.TryGetProperty("sourceIdentity",out var stamp)?stamp.GetString():null;
                     if(identity is not {Length:64} || !System.Text.RegularExpressions.Regex.IsMatch(identity,@"\A[0-9a-f]{64}\z")){
                         Update("identity-unknown");return;
                     }
                     if(verifiedIdentity!=identity){
-                        if(!CrmStore.Current.ClaimInboxIdentity(owner,identity)){Update("identity-conflict");return;}
+                        if(!(isPrivate || GroupInbox?CrmStore.Current.ClaimInboxIdentity(owner,identity):CrmStore.Current.ClaimMonitorIdentity(owner,identity))){Update("identity-conflict");return;}
                         verifiedIdentity=identity;
                     }
                 }
                 if(state=="revoked" && (isPrivate || GroupInbox))CrmStore.Current.ReleaseInboxIdentity(owner);
                 if(state is ("archive-ready" or "archive-wait") && (isPrivate || GroupInbox)){
                     ArchiveStatus=state=="archive-ready"?"已核对 WhatsApp 归档":"等待核对 WhatsApp 归档，仅接收已确认未归档的会话";
-                    if(isPrivate)PrivateStateChanged?.Invoke();else Changed?.Invoke();
+                    if(isPrivate)PrivateStateChanged?.Invoke();else NotifyDeviceChanged();
                     continue;
                 }
                 if(isPrivate && state?.StartsWith("private-",StringComparison.Ordinal)==true){
@@ -526,7 +549,6 @@ internal sealed partial class WsDeviceSession
                 if(state=="online")DirectoryStatus=scope.Mode switch{"all"=>"正在同步已加入的群","single"=>"正在查找指定群",_=>"请在「群同步设置」选择同步范围"};
                 if(!isPrivate && state=="online"){
                     groupHealth.Clear();Update("online");
-                    await Command(new{action="watch-groups",groups=WatchList(scope)});
                     continue;
                 }
                 if(isPrivate && state=="online"){

@@ -8,7 +8,7 @@ namespace WSNexus;
 internal sealed partial class CrmStore
 {
     internal const string SupportInbox="客服群专席", VipInbox="VIP群专席";
-    internal static bool IsGroupInbox(string account)=>account is SupportInbox or VipInbox;
+    internal static bool IsGroupInbox(string account)=>SeatOf(account,SupportInbox) || VipSeat(account);
 
     private const string GroupInboxSchema="""
         CREATE TABLE inbox_group_account(account TEXT PRIMARY KEY REFERENCES account(name),role TEXT NOT NULL UNIQUE CHECK(role IN('support','vip')));
@@ -41,12 +41,12 @@ internal sealed partial class CrmStore
             if(Scalar(db,"SELECT 1 FROM account WHERE name=$p0",name)!=null)
                 throw new InvalidOperationException("此专席名称已被已有账号使用。");
             Run(db,"INSERT INTO account(name,kind) VALUES($p0,'专用 WS')",name);
-            Run(db,"INSERT INTO inbox_group_account VALUES($p0,$p1)",name,name==VipInbox?"vip":"support");
+            Run(db,"INSERT INTO inbox_group_account VALUES($p0,$p1)",name,VipSeat(name)?"vip":"support");
         }
         RequireRole(db,name,"专用 WS");
     });
     private static bool BoundGroupInbox(SqliteConnection db,string name)=>IsGroupInbox(name) &&
-        Scalar(db,"SELECT 1 FROM inbox_group_account WHERE account=$p0 AND role=$p1",name,name==VipInbox?"vip":"support")!=null;
+        Scalar(db,"SELECT 1 FROM inbox_group_account WHERE account=$p0 AND role=$p1",name,VipSeat(name)?"vip":"support")!=null;
 
     private const string GroupDraftSchema="""
         CREATE TABLE group_chat_draft(account TEXT NOT NULL REFERENCES inbox_group_account,group_id TEXT NOT NULL,

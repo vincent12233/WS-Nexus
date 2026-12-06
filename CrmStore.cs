@@ -98,6 +98,7 @@ internal sealed partial class CrmStore
                 if(version<25)Run(target,GroupSpeechSchema);
                 if(version<26)Run(target,RegistrySchema);
             });
+            if(version<27){using var deviceGate=LockWorkspace();UpgradeDeviceSeats(db);}
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
         }

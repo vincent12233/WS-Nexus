@@ -42,18 +42,34 @@ public sealed partial class GroupInboxDesk : UserControl
         if(account==name && device!=null)return;
         ClosePane();
         account=name;
-        string design=name==CrmStore.VipInbox?"VipChat":"SupportChat";
+        string design=CrmStore.VipSeat(name)?"VipChat":"SupportChat";
         RoleIcon.Design=WelcomeIcon.Design=design;
         RoleTile.Style=WelcomeTile.Style=ModuleMark.ToneStyle(design,"Tile");
-        Heading.Text=name==CrmStore.VipInbox?"VIP 群账号":"客服群账号";
+        Heading.Text=name;
         try{
             CrmStore.Current.EnsureGroupInbox(name);
+            var role=CrmStore.VipSeat(name)?CrmStore.VipInbox:CrmStore.SupportInbox;
+            if(CrmStore.Current.Preference("ws.group.seat/"+role,role)!=name)CrmStore.Current.SavePreference("ws.group.seat/"+role,name);
             device=WsDeviceSession.ForGroupInbox(name);
             device.Changed+=DeviceChanged;
             device.GroupTextChanged+=MessageChanged;
             rendering=true;FindGroup.Text=filters.GetValueOrDefault(account,"");rendering=false;
             RefreshRooms();
         }catch(Exception ex){Pair.IsEnabled=Refresh.IsEnabled=false;Warn(ex.Message);}
+    }
+    private async void SwitchSeat(object sender,RoutedEventArgs args){
+        string original=account;
+        if(device==null || original.Length==0)return;
+        try{
+            var role=CrmStore.VipSeat(original)?CrmStore.VipInbox:CrmStore.SupportInbox;
+            var store=CrmStore.Current;
+            var picker=new ComboBox{Header="已保存的账号",ItemsSource=store.GroupSeats(role),SelectedItem=original,HorizontalAlignment=HorizontalAlignment.Stretch};
+            var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="切换"+role,Content=picker,PrimaryButtonText="切换",SecondaryButtonText="新增账号并扫码",CloseButtonText="取消"};
+            var choice=await dialog.ShowAsync();
+            if(account!=original || choice==ContentDialogResult.None)return;
+            if(choice==ContentDialogResult.Secondary){Open(store.NewDeviceSeat(role));device?.ConnectInbox();}
+            else if(picker.SelectedItem is string saved){Open(saved);}
+        }catch(Exception ex){Warn(ex.Message);}
     }
     internal void ClosePane(){
         lookup?.Cancel();
@@ -203,13 +219,13 @@ public sealed partial class GroupInboxDesk : UserControl
         bool online=device.State=="online", qr=device.Image!=null;
         Status.Text=device.State switch{"online"=>string.Join(" · ",new[]{"已连接",device.DirectoryStatus,device.ArchiveStatus}.Where(s=>s.Length>0)),"starting" or "connecting"=>"正在连接",
             "paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","reconnecting"=>"正在重新连接","busy"=>"此账号已在另一窗口使用","idle"=>"未连接",
-            "identity-conflict"=>"此 WhatsApp 号已绑定另一收件箱，已停止收录","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","runtime-missing"=>"缺少本地连接组件","session-error"=>"登录信息失效，请重新关联设备","store-error"=>"无法读取本机登录信息","restricted"=>"当前账号无连接权限","replaced"=>"连接已被其他设备替代",_=>"连接已断开，可点恢复连接"};
+            "identity-conflict"=>"登录号码与现有绑定冲突。换新号码请点「切换账号 → 新增账号并扫码」。","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","runtime-missing"=>"缺少本地连接组件","session-error"=>"登录信息失效，请重新关联设备","store-error"=>"无法读取本机登录信息","restricted"=>"当前账号无连接权限","replaced"=>"连接已被其他设备替代",_=>"连接已断开，可点恢复连接"};
         Pair.Content=device.Busy?"断开连接":device.HasSavedSession()?"恢复连接":"扫码登录";
         Pair.IsEnabled=true;Refresh.IsEnabled=online;
         WelcomeTitle.Text=qr?"关联群账号":!online && rooms.Length==0?"连接"+Heading.Text:"选择要查看的群";
         WelcomeText.Text=qr?"在手机 WhatsApp 的「关联设备」中扫描此码。":
             !online && rooms.Length==0?"登录此专席账号后，这里会显示它已加入的群。":
-            account==CrmStore.VipInbox?"选择一个群，再开启 VIP 群同步。已关联的在群客户会进入客户运营中心的 VIP 名单。":"选择客服群，查看并回复群消息。";
+            CrmStore.VipSeat(account)?"选择一个群，再开启 VIP 群同步。已关联的在群客户会进入客户运营中心的 VIP 名单。":"选择客服群，查看并回复群消息。";
         Welcome.Visibility=room==null || qr?Visibility.Visible:Visibility.Collapsed;
         Conversation.Visibility=room!=null && !qr?Visibility.Visible:Visibility.Collapsed;
         QrImage.Visibility=qr?Visibility.Visible:Visibility.Collapsed;
@@ -219,7 +235,7 @@ public sealed partial class GroupInboxDesk : UserControl
         SendContext.Text="发送身份 · "+Heading.Text+"   /   "+room.Name;
         bool enabled=room.Token.Length>0;
         RoomScope.Text=room.Id+" · "+(enabled?device.GroupWatchStatus(room.Id):"尚未启用");
-        Watch.Content=enabled?"停止此群同步":account==CrmStore.VipInbox?"启用 VIP 群同步":"启用客服群聊";
+        Watch.Content=enabled?"停止此群同步":CrmStore.VipSeat(account)?"启用 VIP 群同步":"启用客服群聊";
         Watch.IsEnabled=!changingWatch && online;
         Draft.IsEnabled=enabled;UpdateSend();
     }

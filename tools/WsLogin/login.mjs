@@ -18,7 +18,7 @@ import {readRoster,membershipNotice,liveGroupSpeech} from './members.mjs';
 console.log=console.info=console.debug=(...args)=>console.error(...args);
 const input=createInterface({input:process.stdin,terminal:false});
 const emit=(state,fields={})=>{
-    const source=(privateMode || groupChat)?inboxIdentity(auth?.state.creds.me,socket?.user):undefined;
+    const source=inboxIdentity(auth?.state.creds.me,socket?.user);
     return process.stdout.write('WSN1 '+JSON.stringify({state,...fields,sourceIdentity:source})+'\n');
 };
 let groupChat=false,allGroups=false,pinnedGroup='',mediaEnabled=false,privateMode=false,accountHistory=false,discover=false,scopes=[],control,targetTitle,watchSelection=new Map(),socket,timer,auth,stopped=false,revision=0,retries=0;

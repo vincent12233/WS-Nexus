@@ -12,7 +12,7 @@ namespace WSNexus;
 
 internal sealed partial class CrmStore
 {
-    internal const int CurrentVersion=26;
+    internal const int CurrentVersion=27;
     private const string GovernanceSchema="""
         CREATE TABLE customer_ops(customer_id INTEGER PRIMARY KEY REFERENCES customer,origin TEXT NOT NULL DEFAULT '历史主档',
             owner TEXT NOT NULL DEFAULT '',stage TEXT NOT NULL DEFAULT '',qualification TEXT NOT NULL DEFAULT '');
@@ -113,6 +113,7 @@ internal sealed partial class CrmStore
         if(version>=24)Run(expected,CustomerListsSchema);
         if(version>=25)Run(expected,GroupSpeechSchema);
         if(version>=26)Run(expected,RegistrySchema);
+        if(version>=27)UpgradeDeviceSeats(expected);
         static string[] Definitions(SqliteConnection source)
         {
             using var cmd=Command(source,"SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name");
@@ -190,6 +191,7 @@ internal sealed partial class CrmStore
                 if(version<24)Run(staged,CustomerListsSchema);
                 if(version<25)Run(staged,GroupSpeechSchema);
                 if(version<26)Run(staged,RegistrySchema);
+                if(version<27)UpgradeDeviceSeats(staged);
             Run(staged,"UPDATE workspace_origin SET id=$p0,kind=$p1 WHERE singleton=1",WorkspaceId,WorkspaceKind);
             if(portable)Run(staged,"UPDATE account SET folder=''; DELETE FROM feed_state;");
             ValidateBackup(staged);

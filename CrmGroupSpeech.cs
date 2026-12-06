@@ -18,7 +18,7 @@ internal sealed partial class CrmStore
 
     internal bool ReceiveGroupSpeech(MemberScopePin pin,string source,DeviceMember author,string body,DateTimeOffset at)
     {
-        if(pin.Account!=SpeechMonitorAccount || string.IsNullOrEmpty(pin.WatchToken) || source.Length is 0 or >160 ||
+        if(IsGroupInbox(pin.Account) || string.IsNullOrEmpty(pin.WatchToken) || source.Length is 0 or >160 ||
             !RealGroupId(pin.Group) || string.IsNullOrWhiteSpace(body) || body.Length>65536)return false;
         string? number=null;
         if(Regex.IsMatch(author.Identity,@"\A[1-9][0-9]{6,14}@s\.whatsapp\.net\z"))
@@ -29,7 +29,7 @@ internal sealed partial class CrmStore
         number??=author.Phone.Length==0?null:author.Phone;
         long seq=0;
         Write(db=>{
-            if(!WatchStillActive(db,pin))return;
+            if(!MonitorSeat(db,pin.Account) || !WatchStillActive(db,pin))return;
             // Resolve an LID only within this account. Ambiguous or excluded identities never acquire a speech record.
             var mapped=Scalar(db,"SELECT phone FROM identity_map WHERE account=$p0 AND identity=$p1",pin.Account,author.Identity) as string;
             if(mapped!=null && number!=null && number!=mapped)return;

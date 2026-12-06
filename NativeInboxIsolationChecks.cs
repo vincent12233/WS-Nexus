@@ -66,6 +66,17 @@ public sealed partial class AppShell
             await AwaitCenterState(()=>groupMessages.Items.Count==1 && groupMessages.Items[0].ToString()!.Contains("群消息 "+a),"打开独立群历史");
             Check(((TextBox)groups.FindName("Draft")).Text=="草稿 "+a && ((DropDownButton)desk.FindName("PrivateRecordsMenu")).Visibility==Visibility.Collapsed,"群草稿归属准确，群聊没有私聊记录入口 "+a);
         }
+        foreach(var role in seats){
+            var second=store.NewDeviceSeat(role);
+            store.ReceiveGroupDirectory(second,DateTimeOffset.UtcNow,[new(group,"合成新号群")]);
+            store.SetGroupWatch(second,group,true);
+            store.StoreGroupText(second,group,store.GroupWatches(second).Single()[1],"same",member,"第二账号 "+second,now,false,true);
+            store.SaveGroupDraft(second,group,"新草稿 "+second);
+            desk.OpenPeer(role,group);desk.OpenPeer(second,group);
+            await AwaitCenterState(()=>groupMessages.Items.Count==1 && groupMessages.Items[0].ToString()!.Contains("第二账号 "+second),"通知定位同角色第二账号");
+            Check(((TextBox)groups.FindName("Draft")).Text=="新草稿 "+second && store.CurrentGroupSeat(role)==second,"同一群号换账号后显示对应消息与草稿 "+role);
+            desk.OpenPeer(role,group);
+        }
         desk.OpenPeer(assistant,phone);desk.OpenPeer(seats[0],group);desk.OpenPeer(third,phone);
         await AwaitCenterState(()=>lanes.SelectedIndex==3 && PrivateItems(third),"快速切换后显示三方账号的消息");
         Check(((TextBox)desk.FindName("Draft")).Text=="草稿 "+third && !timeline.Items.OfType<PrivateDesk.Bubble>().Any(b=>b.Body.Contains("苏州")),"同一联系人在助理与三方中的正文及草稿隔离");
@@ -90,6 +101,16 @@ public sealed partial class AppShell
         Check(accountPicker.Items.Cast<string>().SequenceEqual(new[]{third}),"三方记录页只列三方账号");
         Operations.ShowPrivateDesk();
         Check(lanes.SelectedIndex==3,"从三方历史返回对应收件箱");
+        var monitor=store.NewDeviceSeat("群组监控");
+        store.SavePreference("ws.groups.scope/"+monitor,JsonSerializer.Serialize(new WsDeviceSession.GroupScope("all")));
+        store.ReceiveMonitorDirectory(monitor,DateTimeOffset.UtcNow,[new(group,"新监控号的群")]);
+        NavigateModule("群组监控");
+        GroupDesk.SelectAccount(monitor);await GroupDesk.ContentReady;
+        var monitorGroups=(ListView)GroupDesk.FindName("Groups");
+        Check(monitorGroups.Items.OfType<GroupChoice>().Single().Title=="新监控号的群","群组监控切换账号显示新号目录");
+        store.ReceiveMonitorDirectory(monitor,DateTimeOffset.UtcNow.AddSeconds(1),[]);
+        await AwaitCenterState(()=>monitorGroups.Items.Count==0,"空目录会清空旧群");
+        Check(monitorGroups.SelectedItem==null,"新号没有群时清空已选群");
         File.WriteAllText(Path.Combine(docs,"inbox-isolation.json"),JsonSerializer.Serialize(checks));
     }
 }

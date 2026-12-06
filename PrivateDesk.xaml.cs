@@ -282,7 +282,8 @@ public sealed partial class PrivateDesk : UserControl
     internal void OpenPeer(string account,string peer){
         if(!CrmStore.Current.CanOpenInboxPeer(account,peer))return;
         if(CrmStore.IsGroupInbox(account)){
-            InboxMode.SelectedIndex=account==CrmStore.VipInbox?2:1;
+            InboxMode.SelectedIndex=CrmStore.VipSeat(account)?2:1;
+            GroupDesk.Open(account);
             GroupDesk.OpenPeer(peer);
         }else{
             InboxMode.SelectedIndex=CrmStore.Current.IsThirdParty(account)?3:0;Search.Text="";CategoryFilter.SelectedIndex=0;InboxView.SelectedIndex=0;
@@ -301,8 +302,8 @@ public sealed partial class PrivateDesk : UserControl
         var third=CrmStore.Current.AssistantAccounts().Where(a=>a.ThirdParty).Select(a=>a.Key).ToHashSet();
         Set(0,PrivateUnread,counts.Where(c=>!CrmStore.IsGroupInbox(c.Account) && !third.Contains(c.Account)).Sum(c=>c.Count));
         Set(3,ThirdUnread,counts.Where(c=>third.Contains(c.Account)).Sum(c=>c.Count));
-        Set(1,SupportUnread,counts.Where(c=>c.Account==CrmStore.SupportInbox).Sum(c=>c.Count));
-        Set(2,VipUnread,counts.Where(c=>c.Account==CrmStore.VipInbox).Sum(c=>c.Count));
+        Set(1,SupportUnread,counts.Where(c=>CrmStore.IsGroupInbox(c.Account) && !CrmStore.VipSeat(c.Account)).Sum(c=>c.Count));
+        Set(2,VipUnread,counts.Where(c=>CrmStore.VipSeat(c.Account)).Sum(c=>c.Count));
         if(!active)return;
         if(IsGroupLane)GroupDesk.RefreshUnread();
         else DataChanged("","");
@@ -333,7 +334,7 @@ public sealed partial class PrivateDesk : UserControl
         PrivateBody.Visibility=PrivateAccountBar.Visibility=PrivateConnectionBar.Visibility=PrivateTools.Visibility=
             groups?Visibility.Collapsed:Visibility.Visible;
         GroupDesk.Visibility=groups?Visibility.Visible:Visibility.Collapsed;
-        if(groups)GroupDesk.Open(InboxMode.SelectedIndex==1?CrmStore.SupportInbox:CrmStore.VipInbox);
+        if(groups)GroupDesk.Open(CrmStore.Current.CurrentGroupSeat(InboxMode.SelectedIndex==1?CrmStore.SupportInbox:CrmStore.VipInbox));
         else {GroupDesk.ClosePane();ReadVisible();}
     }
     internal void Leave()
@@ -529,7 +530,7 @@ public sealed partial class PrivateDesk : UserControl
         var device=WsDeviceSession.ForPrivate(Account);
         var state=device.State switch{
             "online"=>"已连接","paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
-            "identity-conflict"=>"此 WhatsApp 号已绑定另一收件箱，已停止收录","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
+            "identity-conflict"=>"登录号码与已有账号绑定冲突。请切回原账号，或为新号码添加独立账号。","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
             "store-error"=>"无法打开本地加密会话","replaced"=>"连接被另一设备会话替代","session-error"=>"登录会话异常","failed"=>"连接中断",_=>"未连接"};
         Connection.Text=Assistant(Account)+" · "+state;
         AutoDiscover.IsEnabled=Account.Length>0 && !CrmStore.DemoMode;

@@ -3,6 +3,8 @@ using WSNexus;
 string[] modes;
 try { modes=CrmQaWorkspace.Bind(args); } catch { return 64; }
 if(modes is ["--verify-cold-chat",var expected])return BackgroundInboxChecks.ColdRead(expected);
+if(modes is ["--device-upgrade-check"])return DeviceSwitchChecks.Upgrade();
+if(modes is ["--device-switch-check"])return DeviceSwitchChecks.Run();
 if(modes is ["--provider-check"])return await ProviderChecks.Run();
 if(modes is ["--table-transfer-check"])return TableTransferChecks.Run();
 if(modes is ["--verify-background-chat"])return BackgroundInboxChecks.BackgroundReceive();

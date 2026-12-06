@@ -5,13 +5,14 @@ import {BufferJSON,initAuthCreds,proto} from '@whiskeysockets/baileys';
 
 // Linked-device suffixes differ between sessions of the same WhatsApp account.
 export function inboxIdentity(...selfContacts) {
+    const numbers=new Set();
     for(const contact of selfContacts){
         for(const jid of [contact?.id,contact?.phoneNumber]){
             const match=typeof jid==='string' && /^([1-9]\d{6,14})(?::\d+)?@(?:s\.whatsapp\.net|c\.us)$/.exec(jid);
-            if(match)return createHash('sha256').update('WSNexus/inbox/1/'+match[1]).digest('hex');
+            if(match)numbers.add(match[1]);
         }
     }
-    return '';
+    return numbers.size===1?createHash('sha256').update('WSNexus/inbox/1/'+[...numbers][0]).digest('hex'):'';
 }
 
 // The native host holds an exclusive writer lock and supplies a Windows-user-protected key over stdin.

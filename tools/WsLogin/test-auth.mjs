@@ -5,7 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
-const {openAuth}=await import(pathToFileURL(path.resolve(process.argv[2],'auth.mjs')));
+const {openAuth,inboxIdentity}=await import(pathToFileURL(path.resolve(process.argv[2],'auth.mjs')));
+const phone={id:'12025550101:2@s.whatsapp.net'};
+assert.equal(inboxIdentity(phone),inboxIdentity({id:'12025550101:9@s.whatsapp.net'}));
+assert.equal(inboxIdentity(phone,{id:'12025550102@s.whatsapp.net'}),'');
+assert.equal(inboxIdentity({id:'1001@lid'}),'');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'WSNexus-SyntheticAuth-'));
 try{
     const key=randomBytes(32);

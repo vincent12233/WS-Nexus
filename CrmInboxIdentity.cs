@@ -19,6 +19,9 @@ internal sealed partial class CrmStore
             if(Scalar(db,"SELECT 1 FROM preference WHERE substr(name,1,length($p0))=$p0 AND name<>$p1 AND value=$p2 LIMIT 1",
                 InboxSourcePrefix,key,source)!=null)return;
             string? saved=Scalar(db,"SELECT value FROM preference WHERE name=$p0",key) as string;
+            string binding="ws.device.binding/"+account;
+            if((saved!=null && saved!=source) || (Scalar(db,"SELECT value FROM preference WHERE name=$p0",binding) is string original && original!=source))return;
+            Run(db,"INSERT OR IGNORE INTO preference VALUES($p0,$p1)",binding,source);
             if(saved!=source){
                 Run(db,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",key,source);
                 Audit(db,"关联收件账号身份",account);
