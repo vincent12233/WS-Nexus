@@ -12,6 +12,7 @@ public sealed partial class OperationsPage
 {
     internal Func<string,Task<string?>> MasterCsvDestination { get; set; } = WorkspaceFiles.PickTableDestination;
     private string? sourceFilter,requestedSource;
+    private DirectoryScope? distributionScope;
     internal CustomerCenter? ReportDirectory=>DirectoryHost.Content as CustomerCenter;
     internal event Action<CustomerCenter,string,string>? DirectoryConversationRequested;
     private void CloseReportDirectory()
@@ -32,6 +33,10 @@ public sealed partial class OperationsPage
         int CustomerId()=>ReportDirectory?.DetailCustomerId??throw new ArgumentException("请先点击客户行。");
         ActionButton("打开客户",Symbol.Contact,()=>Done(()=>ListProfileRequested?.Invoke(CustomerId(),scope.Dimension=="首次来源"?"返回来源名单":"返回分类名单")));
         ActionButton("安排跟进",Symbol.Calendar,()=>WorkspaceForms.NewTask(this,CustomerId(),fixedCustomer:true));
+        if(scope.Dimension=="城市"){
+            ActionButton("返回客户分布",Symbol.Back,()=>Done(()=>{CloseReportDirectory();distributionScope=null;Render();SelectSourceRow(scope.Bucket);}));
+            return;
+        }
         if(scope.Dimension!="首次来源"){
             ActionButton("返回分类",Symbol.Back,()=>Done(()=>{CloseReportDirectory();selectedSegment=null;Render();SelectSourceRow(scope.Bucket);}));
             return;
@@ -79,8 +84,9 @@ public sealed partial class OperationsPage
         else
         {
             Summary.Text = "按主档城市统计人数";
-            foreach (var r in Store.Query("SELECT COALESCE(NULLIF(city,''),'待补城市'),COUNT(*),SUM(active),SUM(vip) FROM reporting_customer GROUP BY 1 ORDER BY 2 DESC,1"))
+            foreach (var r in Store.Query("SELECT COALESCE(NULLIF(city,''),'未登记'),COUNT(*),SUM(active),SUM(vip) FROM reporting_customer GROUP BY 1 ORDER BY 2 DESC,1"))
                 rows.Add(new(r[0],r[0]+"  ·  "+r[1]+" 人","热聊 "+r[2]+" 人   VIP "+r[3]+" 人"));
+            if(rows.Count>0)ActionButton("查看本市客户",Symbol.People,()=>Done(()=>distributionScope=new("城市",Selected().Key)));
         }
         ActionButton("导出统计",Symbol.Save,()=>WorkspaceFiles.Export(tab,["项目","统计"],rows.Select(r=>new[]{r.Title,r.Detail}).ToArray()));
     }

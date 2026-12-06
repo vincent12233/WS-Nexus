@@ -162,6 +162,17 @@ public sealed partial class AppShell
         Check(!((Button)desk.FindName("Send")).IsEnabled && timeline.Items.Count==2,"常用回复只写入草稿");
         view.SelectedIndex=0;
         await NextPaint();
+        // 自动补档失败后同一会话仍可重试：失败释放去重键，重新打开会话会再发起一次分析。
+        store.SavePreference("model","qa-missing-"+Guid.NewGuid().ToString("N"));
+        var dialogue=(TextBlock)desk.FindName("DialogueState");
+        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
+        await AwaitCenterState(()=>dialogue.Text.Contains("自动补档未完成"),"自动补档失败提示可重试");
+        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==a);
+        await AwaitCenterState(()=>threads.SelectedItem is CrmStore.DeskThread {Account: var owner} && owner==a,"切换到另一账号");
+        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
+        dialogue.Text="";
+        await AwaitCenterState(()=>dialogue.Text.Contains("自动补档未完成"),"重新打开同一会话再次自动补档");
+        Check(true,"同一会话失败后可再次分析并如实报告");
         await CaptureCenter(Path.Combine(docs,"私聊工作台.png"));
         File.WriteAllText(Path.Combine(docs,"private-desk.json"),JsonSerializer.Serialize(checks));
     }

@@ -96,8 +96,17 @@ public sealed partial class AppShell
         }
         Customers.Navigate(Section.Deposit);await Customers.DirectoryReady;
         var ledgerRows=(ListView)Customers.FindName("RowList");
-        int LedgerIndex(int id)=>ledgerRows.Items.OfType<Grid>().Select((g,i)=>(g,i))
-            .First(p=>((DirectoryRow)p.g.Tag).Customer.Id==id).i;
+        // The ready task can finish before the row container is populated on a busy UI thread; wait for the
+        // acceptance customer itself so the ledger assertions below always act on the intended list.
+        await AwaitCenterState(()=>ledgerRows.Items.OfType<Grid>().Any(g=>g.Tag is DirectoryRow r && r.Customer.Id==owner),"入金名单包含验收客户");
+        int LedgerIndex(int id){
+            var rows=ledgerRows.Items.OfType<Grid>().Select((g,i)=>(Grid:g,Index:i,Row:g.Tag as DirectoryRow)).ToArray();
+            var hit=rows.FirstOrDefault(p=>p.Row?.Customer.Id==id);
+            if(hit.Row==null)throw new InvalidOperationException($"台账名单找不到客户 {id}：共 {ledgerRows.Items.Count} 行（"+
+                string.Join("、",rows.Select(p=>p.Row==null?"非客户行":p.Row.Customer.Id+":"+p.Row.Customer.Name))+"），搜索 "+
+                ((TextBox)Customers.FindName("SearchBox")).Text+"，分类 "+Customers.CurrentCategory);
+            return hit.Index;
+        }
         await ClickDirectoryRow(ledgerRows,LedgerIndex(owner));await Customers.RecordsReady;
         Check(area.SelectedIndex==4 && VisibleText().Contains("入金甲"),"从入金名单打开客户进入入金台账");
         Customers.Navigate(Section.Stock);await Customers.DirectoryReady;

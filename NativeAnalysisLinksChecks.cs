@@ -115,6 +115,30 @@ public sealed partial class AppShell
         await Press("清除筛选");
         Check(list.Items.OfType<ActivityItem>().Any(r=>r.Title=="EUR"),"清除筛选恢复其他币种");
         await CaptureCenter(Path.Combine(docs,"分币种汇总.png"));
+        var plain=Customer("+12025550175","分析丙");
+        var personA=store.FindCustomer(a)!;store.SaveCustomer(personA,personA with{City="合成市甲"});
+        var personB=store.FindCustomer(b)!;store.SaveCustomer(personB,personB with{City="合成市乙"});
+        OpenCenterPage(CenterPage.Find("数据分析","客户分布"));await NextPaint();await Ready();
+        Check(!list.Items.OfType<ActivityItem>().Any(x=>x.Title=="待补城市") && list.Items.OfType<ActivityItem>().Any(x=>x.Key=="未登记" && x.Title.StartsWith("未登记")),
+            "客户分布未登记城市与分类视图同名");
+        list.SelectedItem=list.Items.OfType<ActivityItem>().Single(x=>x.Key=="合成市甲");await Press("查看本市客户");
+        await AwaitCenterState(()=>Operations.ReportDirectory is{} directory && directory.ReportScope==new DirectoryScope("城市","合成市甲"),"客户分布下钻打开本市名单");
+        var report=Operations.ReportDirectory!;await report.DirectoryReady;
+        var residents=(ListView)report.FindName("RowList");
+        Check(residents.Items.Count>0 && residents.Items.OfType<Grid>().All(g=>((DirectoryRow)g.Tag).Customer.City=="合成市甲") &&
+            residents.Items.OfType<Grid>().Any(g=>((DirectoryRow)g.Tag).Customer.Id==a) && residents.Items.OfType<Grid>().All(g=>((DirectoryRow)g.Tag).Customer.Id!=b),
+            "客户分布下钻只列本市客户");
+        await CaptureCenter(Path.Combine(docs,"城市名单.png"));
+        await Press("返回客户分布");
+        Check(Operations.ActiveTab=="客户分布" && Operations.ReportDirectory==null && (list.SelectedItem as ActivityItem)?.Key=="合成市甲" &&
+            list.Items.OfType<ActivityItem>().Any(x=>x.Key=="合成市乙"),"返回客户分布保留所选城市并退出名单");
+        list.SelectedItem=list.Items.OfType<ActivityItem>().Single(x=>x.Key=="未登记");await Press("查看本市客户");
+        await AwaitCenterState(()=>Operations.ReportDirectory is{} unregistered && unregistered.ReportScope==new DirectoryScope("城市","未登记"),"未登记城市下钻");
+        report=Operations.ReportDirectory!;await report.DirectoryReady;residents=(ListView)report.FindName("RowList");
+        Check(residents.Items.Count>0 && residents.Items.OfType<Grid>().All(g=>string.IsNullOrEmpty(((DirectoryRow)g.Tag).Customer.City)) &&
+            residents.Items.OfType<Grid>().Any(g=>((DirectoryRow)g.Tag).Customer.Id==plain),"未登记城市名单只列缺城市的主档");
+        await Press("返回客户分布");
+        Check((list.SelectedItem as ActivityItem)?.Key=="未登记" && list.Items.OfType<ActivityItem>().Any(x=>x.Key=="合成市乙"),"未登记返回保留所选城市");
         File.WriteAllText(Path.Combine(docs,"analysis-links.json"),JsonSerializer.Serialize(results));
     }
 }

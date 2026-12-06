@@ -88,7 +88,7 @@ public sealed partial class OperationsPage : UserControl
         ClearReviewLinks();LeaveWorkspace();analysisLevel=null;analysisKey=null;
         center=title??"";
         adminAccount=requestedAdminAccount;
-        module=name;inboxPage=0;sourceFilter=requestedSource;selectedSegment=null;
+        module=name;inboxPage=0;sourceFilter=requestedSource;selectedSegment=null;distributionScope=null;
         feedAccount=name=="采集任务"?requestedFeedAccount:null;
         reviewScope=name=="AI 智能中心"?requestedReview:null;
         chatTaskScope=name=="跟进任务"?requestedChatTasks:null;
@@ -151,7 +151,7 @@ public sealed partial class OperationsPage : UserControl
                     return;
                 }
                 if(module!="采集任务")adminAccount=null;
-                ClearReviewLinks();LeaveWorkspace();overviewDetail=null;analysisLevel=null;analysisKey=null;resetTaskCursor=true;taskView=taskView with{Page=0};taskScope=default;sourceFilter=null;selectedSegment=null;tab=value;lastTab[module]=value;
+                ClearReviewLinks();LeaveWorkspace();overviewDetail=null;analysisLevel=null;analysisKey=null;resetTaskCursor=true;taskView=taskView with{Page=0};taskScope=default;sourceFilter=null;selectedSegment=null;distributionScope=null;tab=value;lastTab[module]=value;
                 foreach(var other in Tabs.Children.Cast<ToggleButton>().Where(other=>other!=b))other.IsChecked=false;
                 Render();
                 PageChanged?.Invoke();
@@ -261,7 +261,7 @@ public sealed partial class OperationsPage : UserControl
         InboxFilter.Visibility=inbox?Visibility.Visible:Visibility.Collapsed;
         Items.ItemTemplate=inbox?(DataTemplate)Resources["InboxConversation"]:defaultRecordTemplate;
         RefreshCenter();
-        var listScope=module=="来源管理" && tab=="来源明细"?new DirectoryScope("首次来源",sourceFilter):module=="分类视图"?selectedSegment:null;
+        var listScope=module=="来源管理" && tab=="来源明细"?new DirectoryScope("首次来源",sourceFilter):module=="分类视图"?selectedSegment:module=="数据分析" && tab=="客户分布"?distributionScope:null;
         FrameworkElement content=(module,tab) switch {
             ("系统管理" or "系统设置","工作区设置")=>Preferences,
             ("今日工作台","待办总览")=>QueueBoard,

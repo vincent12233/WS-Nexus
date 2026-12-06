@@ -37,9 +37,9 @@ public sealed partial class PrivateDesk
         dialogueCancel?.Cancel();
         var cancel=new System.Threading.CancellationTokenSource();
         dialogueCancel=cancel;
-        _=AnalyzeDialogueAutomatically(thread,through,cancel);
+        _=AnalyzeDialogueAutomatically(thread,through,key,cancel);
     }
-    private async Task AnalyzeDialogueAutomatically(CrmStore.DeskThread thread,long through,System.Threading.CancellationTokenSource cancel)
+    private async Task AnalyzeDialogueAutomatically(CrmStore.DeskThread thread,long through,string key,System.Threading.CancellationTokenSource cancel)
     {
         try{
             await Task.Delay(1500,cancel.Token);
@@ -58,7 +58,13 @@ public sealed partial class PrivateDesk
             DialogueState.Text=n>0?$"已自动生成 {n} 条待审核补档建议。":"";
         }
         catch(OperationCanceledException){}
-        catch(Exception){if(Showing(thread))DialogueState.Text="本次自动补档未完成，下一条消息到达时会再试。";}
+        catch(Exception){
+            // Release the dedupe key so reopening the conversation or the next message retries this tail.
+            // Only when no newer pass has claimed the key meanwhile, so a reply arriving during the failure
+            // keeps its own analysis instead of being repeated.
+            if(dialogueKey==key)dialogueKey="";
+            if(Showing(thread))DialogueState.Text="本次自动补档未完成，重新打开会话或收到新消息时会再试。";
+        }
     }
 
     // The whole conversation goes to the configured model; only the customer's own answers become suggestions.
