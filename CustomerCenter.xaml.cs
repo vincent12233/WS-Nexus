@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -108,7 +109,7 @@ public sealed partial class CustomerCenter : UserControl
         ReportScope=scope;
         InitializeComponent();
         if(scope!=null){
-            DirectoryHeading.Visibility=NavigationPanel.Visibility=Visibility.Collapsed;
+            DirectoryHeading.Visibility=NavigationPanel.Visibility=PulseBand.Visibility=Visibility.Collapsed;
             CategoryActions.Visibility=NewCustomerButton.Visibility=NewEntryButton.Visibility=Visibility.Collapsed;
         }
         Loaded+=(_,_)=>CrmStore.Current.GroupDirectoryChanged+=VipMembershipChanged;
@@ -277,6 +278,37 @@ public sealed partial class CustomerCenter : UserControl
         if(width>=SideBySideWidth && editing==null && RowList.Items.FirstOrDefault() is Grid { Tag:DirectoryRow first })
             OpenCustomer(first.Customer,first.Entry);
         CopyNumbers.Content = width < 580 ? "复制" : "复制所选号码";
+        ArrangePulse(width);
+    }
+
+    private bool pulseStacked;
+    private void ArrangePulse(double width)
+    {
+        bool stacked=width<660;
+        if(stacked==pulseStacked)return;
+        pulseStacked=stacked;
+        PulseBand.ColumnDefinitions.Clear();
+        PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
+        if(!stacked)PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
+        PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
+        if(!stacked)PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
+        (FrameworkElement card,int column,int row)[] layout=stacked
+            ? [(PulseNewCard,0,0),(PulseTaskCard,1,0),(PulseDepositCard,0,1),(PulseRelationCard,1,1)]
+            : [(PulseNewCard,0,0),(PulseTaskCard,1,0),(PulseDepositCard,2,0),(PulseRelationCard,3,0)];
+        foreach(var (card,column,row) in layout){Grid.SetColumn(card,column);Grid.SetRow(card,row);}
+    }
+
+    internal void RefreshPulse()
+    {
+        try
+        {
+            var pulse=CrmStore.Current.CustomerPulse(DateTime.Today);
+            PulseNewValue.Text=pulse.NewThisWeek.ToString(CultureInfo.InvariantCulture);
+            PulseTaskValue.Text=pulse.PendingTasks.ToString(CultureInfo.InvariantCulture);
+            PulseDepositValue.Text=pulse.DepositText;
+            PulseRelationValue.Text=pulse.LiveRelations.ToString(CultureInfo.InvariantCulture);
+        }
+        catch(Exception){PulseNewValue.Text=PulseTaskValue.Text=PulseDepositValue.Text=PulseRelationValue.Text="—";}
     }
 
     private const double SideBySideWidth=760;
@@ -793,6 +825,7 @@ public sealed partial class CustomerCenter : UserControl
     }
     internal void RefreshDirectory()
     {
+        RefreshPulse();
         totals=directoryReader.DirectoryCounts();
         currentKey=null;
         if (editing is int current && DetailAvatar.Tag is int shown && current == shown)

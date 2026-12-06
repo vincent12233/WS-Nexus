@@ -74,6 +74,8 @@ internal sealed partial class CrmStore
             if(version<27){using var deviceGate=LockWorkspace();UpgradeDeviceSeats(db);}
             // Device seats stamp v27 themselves, so the group translation table is added afterwards.
             if(version<28)Write(target=>Run(target,GroupOutputSchema));
+            // The creation marker is appended after v28 so existing databases keep their data untouched.
+            if(version<29)Write(target=>Run(target,CustomerBirthSchema));
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
             resetGeneration=ReadResetGeneration(db);
@@ -142,6 +144,12 @@ internal sealed partial class CrmStore
     private static void Audit(SqliteConnection db,string action,string detail) =>
         Run(db,"INSERT INTO audit(at,action,detail) VALUES($p0,$p1,$p2)",Now,action,detail);
 
+    private const string CustomerBirthSchema="""
+        CREATE TABLE IF NOT EXISTS customer_created(customer_id INTEGER PRIMARY KEY REFERENCES customer,at TEXT NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS mark_customer_created AFTER INSERT ON customer BEGIN
+            INSERT OR IGNORE INTO customer_created(customer_id,at) VALUES(NEW.id,strftime('%Y-%m-%d %H:%M:%S','now','localtime'));
+        END;
+        """;
     private const string Schema="""
         CREATE TABLE customer(id INTEGER PRIMARY KEY,name TEXT NOT NULL,raw TEXT NOT NULL,phone TEXT NOT NULL UNIQUE,
             profession TEXT,city TEXT,age INTEGER CHECK(age BETWEEN 0 AND 120),investor INTEGER,years INTEGER CHECK(years>=0),

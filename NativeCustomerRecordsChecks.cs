@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -37,6 +37,28 @@ public sealed partial class AppShell
         store.SetCustomerFlag(owner,Section.Active,true);store.SetCustomerFlag(owner,Section.Vip,true);
         store.AddTask(owner,"确认报名资料",day);store.AddTask(other,"乙专属回访",day);
         NavigateModule("客户运营中心");Customers.OpenMaster(owner);await Customers.DirectoryReady;
+        var pulseNew=(TextBlock)Customers.FindName("PulseNewValue");
+        var pulseTask=(TextBlock)Customers.FindName("PulseTaskValue");
+        var pulseDeposit=(TextBlock)Customers.FindName("PulseDepositValue");
+        var pulseRelation=(TextBlock)Customers.FindName("PulseRelationValue");
+        string weekStart=CrmStore.WeekStart(DateTime.Today).ToString("yyyy-MM-dd");
+        string[] PulseRow()=>store.Query("""
+            SELECT
+              (SELECT COUNT(*) FROM customer_created WHERE at>=substr($p0,1,10)),
+              (SELECT COUNT(*) FROM task WHERE done=0),
+              (SELECT COUNT(*) FROM member WHERE present=1)
+            """,weekStart)[0];
+        var pulse=PulseRow();
+        var depositParts=store.Query("SELECT IFNULL(currency,'CNY'),SUM(amount_minor) FROM entry WHERE kind=6 AND day>=substr($p0,1,10) GROUP BY 1 ORDER BY 1",weekStart);
+        string depositText=depositParts.Length==0?"¥0":string.Join(" · ",depositParts.Select(part
+            =>(part[0]=="CNY"?"¥":part[0]+" ")+(long.Parse(part[1])/100m).ToString("N0")));
+        Check(pulseNew.Text==pulse[0]&&pulseTask.Text==pulse[1]&&pulseRelation.Text==pulse[2]
+            &&pulseDeposit.Text==depositText,
+            "主档画像与建档、跟进、入金、在群事实一致");
+        Check(int.Parse(pulse[0])>=2,"新建客户同时写入建档时间");
+        int pulseBefore=int.Parse(pulse[0]);
+        AddClient("+12025550198","画像合成丙");Customers.RefreshDirectory();await Customers.DirectoryReady;
+        Check(int.Parse(pulseNew.Text)==pulseBefore+1,"新建客户后本周新增即时更新");
         var area=(ComboBox)Customers.FindName("RecordArea");
         var items=(StackPanel)Customers.FindName("RecordItems");
         var add=(Button)Customers.FindName("RecordAdd");
