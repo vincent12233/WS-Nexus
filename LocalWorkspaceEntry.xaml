@@ -55,6 +55,7 @@
                         <TextBlock Text="正在打开本地工作区…" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                     <InfoBar x:Name="Problem" Severity="Error" Title="工作区打开失败" IsClosable="False"/>
+                    <Button Content="检查更新" Click="CheckDesktopUpdate"/>
                 </StackPanel>
             </Border>
         </Grid>

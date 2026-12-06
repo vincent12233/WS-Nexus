@@ -1,5 +1,13 @@
 # WS Nexus
 
+## Windows 桌面发行与更新
+
+安装包统一命名为 `WS Nexus.exe`。双击桌面快捷方式后，可在工作区入口或「设置 → 关于软件」检查更新。运行中的客户端会在启动后及每四小时检查一次，有新版时由用户决定何时下载安装、何时重启。
+
+本机使用 `D:\WS-Nexus-Releases\stable.json` 指向已发布的签名版本。其他电脑可在「检查更新 → 私有仓库访问设置」保存仅有 WS-Nexus 仓库 Contents 读取权限的 GitHub 令牌。令牌使用 Windows 当前用户 DPAPI 加密。
+
+后续发行时递增 `WS-Nexus.csproj` 的三段式 Version，执行 Release x64 自包含发布（WindowsAppSDKSelfContained=true），然后用 `packaging/New-ExeInstaller.ps1` 打包到以版本号命名的目录。将对应源码提交推送到私有仓库后，运行 `packaging/Publish-DesktopRelease.ps1 -PackageDirectory <版本目录> -SourceCommit <GitHub提交SHA> -Notes <更新说明>`。维护者在发布进程中提供 GH_TOKEN，签名私钥留在本机证书库。脚本校验远端文件后一并更新 GitHub 正式发行版和本机更新索引。请为签名密钥轮换预留一个由旧密钥签署的客户端过渡版本。
+
 ## 查看当前图标与界面
 
 直接启动 Release x64 的 WSNexus.exe，在「打开工作区」中选择「本地工作区」。初始入口主题为 Chromatic Pro，成功进入后会沿用上次选择。客户主档、侧栏、工具栏及通知所用的矢量资源和可编辑稿见 [设计系统入口](DESIGN_SYSTEM.md)。

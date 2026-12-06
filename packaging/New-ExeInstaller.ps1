@@ -5,19 +5,22 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [Parameter(Mandatory)][string]$CertificateThumbprint,
     [Parameter(Mandatory)][string]$MakeNsis,
-    [ValidatePattern('^[0-9A-Za-z.-]+$')][string]$Release='1.0.3-P16.2',
-    [version]$FileVersion='1.0.3.2',
     [string]$NodeExecutable=(Join-Path $env:ProgramFiles 'nodejs/node.exe'),
     [string]$NodeLicense
 )
 $ErrorActionPreference='Stop'
 $payload=(Resolve-Path -LiteralPath $PublishDirectory).Path
+$v=[Reflection.AssemblyName]::GetAssemblyName((Join-Path $payload 'WSNexus.dll')).Version
+$Release=$v.ToString(3)
+$FileVersion=$v.ToString(4)
 $output=[IO.Directory]::CreateDirectory($OutputDirectory).FullName
 if($output -eq $payload -or $output.StartsWith($payload+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)){
     throw 'The output directory must be outside the publish directory.'
 }
 $cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint"
 if(!$cert.HasPrivateKey -or $cert.NotAfter -le [datetime]::Now){throw 'A current code-signing private key is required.'}
+$pinned=[Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadCertificateFromFile((Join-Path $PSScriptRoot '../Assets/ReleaseSigner.cer'))
+if($pinned.Thumbprint -ne $cert.Thumbprint){throw 'Signing identity differs from the update public key.'}
 function Sign-File([string]$Path){
     $null=Set-AuthenticodeSignature -LiteralPath $Path -Certificate $cert -HashAlgorithm SHA256
     $signature=Get-AuthenticodeSignature -LiteralPath $Path
@@ -39,7 +42,7 @@ else{
 }
 if(!(Select-String -LiteralPath $licenseDest -SimpleMatch 'Permission is hereby granted' -Quiet)){throw 'Invalid Node.js license.'}
 Sign-File (Join-Path $payload 'WSNexus.exe')
-$setup=Join-Path $output "WS-Nexus-$Release-win-x64-Setup.exe"
+$setup=Join-Path $output 'WS Nexus.exe'
 $temp=[IO.Path]::GetTempFileName()
 try{
     $files=@(Get-ChildItem -LiteralPath $payload -File -Recurse -Force)
@@ -56,6 +59,12 @@ try{
     if($LASTEXITCODE -ne 0){throw 'EXE installer compilation failed.'}
     Sign-File $setup
     $digest=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+    $size=(Get-Item -LiteralPath $setup).Length
+    $digest=$digest.ToLowerInvariant()
+    $message=[Text.Encoding]::ASCII.GetBytes("WSNexus/update/v1`nwin-x64`n$Release`n$size`n$digest`n")
+    $key=[Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
+    try{$proof=$key.SignData($message,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pss)}finally{$key.Dispose()}
+    @{version=$Release;size=$size;sha256=$digest;signature=[Convert]::ToBase64String($proof)}|ConvertTo-Json|Set-Content (Join-Path $output 'update.json') -Encoding utf8NoBOM
     "$digest  $([IO.Path]::GetFileName($setup))"|Set-Content -LiteralPath "$setup.sha256" -Encoding ascii
     Export-Certificate -Cert $cert -FilePath (Join-Path $output 'WS-Nexus-Publisher.cer') -Force|Out-Null
     $setup

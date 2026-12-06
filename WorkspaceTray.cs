@@ -16,6 +16,7 @@ internal sealed class WorkspaceTray : IDisposable
     private readonly SubclassProc callback;
     private readonly uint explorerStarted=RegisterWindowMessage("TaskbarCreated");
     private bool installed,exiting,modern;
+    internal void AllowExit()=>exiting=true;
     private TrayData data;
 
     internal WorkspaceTray(Window window)

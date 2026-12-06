@@ -19,7 +19,7 @@ public sealed partial class WorkspaceSettings : UserControl
         new("本地数据与备份","本地存储 数据备份 SQLCipher 数据目录 恢复 校验 加密","数据中心","加密备份"),
         new("隐私与安全","排除号码 授权","系统管理","排除号码"),
         new("操作记录","审计 历史","系统管理","操作记录"),
-        new("关于软件","版本 平台 开发状态") ];
+        new("关于软件","版本 平台 软件更新 检查更新") ];
     private bool synchronizing, initialized;
     internal string SessionApiKey {get;private set;}="";
     internal event Action<int?,int?>? AppearanceRequested;
@@ -92,6 +92,7 @@ public sealed partial class WorkspaceSettings : UserControl
         if(Title==null)return;
         var group=Groups.SelectedItem as Group;
         var name=group?.Name;
+        CheckUpdateButton.Visibility=name=="关于软件"?Visibility.Visible:Visibility.Collapsed;
         Title.Text=name??"未找到匹配的设置";
         Feedback.Text="";
         Appearance.Visibility=name=="外观与导航" ? Visibility.Visible:Visibility.Collapsed;
@@ -108,7 +109,7 @@ public sealed partial class WorkspaceSettings : UserControl
             "本地数据与备份"=>(CrmStore.DemoMode?"演示工作区":"本地工作区")+Environment.NewLine+CrmStore.Current.DatabasePath,
             "账号管理"=>"维护普通与专用账号及各自的数据来源。",
             "来源管理"=>"查看客户首次建档的来源记录。","隐私与安全"=>"维护排除号码，限制后续成员与私聊处理。",
-            "操作记录"=>"按时间查看本地资料变更与业务操作。","关于软件"=>"WS Nexus "+System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(App).Assembly)?.InformationalVersion.Split('+')[0]+"\nWinUI 3 / .NET 10 · Windows x64\n本地工作区，真实通信未接入。",_=>""};
+            "操作记录"=>"按时间查看本地资料变更与业务操作。","关于软件"=>"WS Nexus "+DesktopReleaseFeed.Current+"\nWinUI 3 / .NET 10 · Windows x64",_=>""};
         OpenAction.Visibility=group?.Module.Length>0?Visibility.Visible:Visibility.Collapsed;
         OpenAction.Content=name=="本地数据与备份"?"管理加密备份":"打开"+group?.Name;
     }
@@ -116,6 +117,7 @@ public sealed partial class WorkspaceSettings : UserControl
     {
         if(Groups.SelectedItem is Group g && g.Module.Length>0)NavigateRequested?.Invoke(g.Module,g.Tab);
     }
+    private async void CheckDesktopUpdate(object sender,RoutedEventArgs args)=>await DesktopUpdateDialog.Show(XamlRoot);
     private void SaveStartup(object sender,RoutedEventArgs e)
     {
         if(StartupPage.SelectedItem is not string page)return;

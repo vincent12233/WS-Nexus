@@ -7,12 +7,24 @@ namespace WSNexus;
 public partial class App : Application
 {
     private Window? mainWindow;
+    private WorkspaceTray? workspaceTray;
     private Microsoft.Windows.AppLifecycle.AppInstance? workspaceInstance;
 
     private void AttachWorkspace(Window window)
     {
-        _=new WorkspaceTray(window);
+        workspaceTray=new WorkspaceTray(window);
         WsDeviceSession.ResumeWorkspaceConnections();
+    }
+    internal void RestartUpdated(Version version)
+    {
+        if(mainWindow==null || version<=DesktopReleaseFeed.Current)return;
+        var exe=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Programs","WSNexus",version.ToString(),"WSNexus.exe");
+        if(mainWindow.Content is AppShell shell)shell.SaveInboxBeforeExit();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe,"--after-update "+Environment.ProcessId){UseShellExecute=false});
+        workspaceTray?.AllowExit();
+        mainWindow.Close();
+        Exit();
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr handle);
@@ -41,6 +53,13 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var inputs=Environment.GetCommandLineArgs()[1..];
+        if(inputs.Length==2 && inputs[0]=="--after-update" && int.TryParse(inputs[1],out int old) && old>0 && old!=Environment.ProcessId){
+            try{
+                using var prior=System.Diagnostics.Process.GetProcessById(old);
+                if(prior.ProcessName=="WSNexus")await prior.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+            }catch(ArgumentException){}catch(TimeoutException){}
+            inputs=[];
+        }
         WindowsNotices? notifications=null;
         System.Collections.Generic.IDictionary<string,string>? cold=null;
         bool coldDemo=false;
@@ -123,6 +142,7 @@ public partial class App : Application
         WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(mainWindow);
         mainWindow.AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory,"Assets","WSNexus.ico"));
         mainWindow.Closed+=(_,_)=>WsDeviceSession.StopAll();
+        if(interactive && !CrmQaWorkspace.Required)DesktopUpdateDialog.Watch(mainWindow);
         ConfigureWindowBounds(mainWindow);
         mainWindow.AppWindow.Changed+=(_,change)=>{if(change.DidPositionChange && mainWindow!=null)ConfigureWindowBounds(mainWindow);};
         string mode=inputs.Length==0?"":inputs[0];

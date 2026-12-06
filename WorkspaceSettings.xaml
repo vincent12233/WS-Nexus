@@ -51,6 +51,7 @@
         </StackPanel>
         <StackPanel x:Name="ActionGroup" Spacing="10"><TextBlock x:Name="Description" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><Button x:Name="OpenAction" Click="Visit"/></StackPanel>
         <TextBlock x:Name="Feedback" TextWrapping="Wrap" a:AutomationProperties.LiveSetting="Polite"/>
+        <Button x:Name="CheckUpdateButton" Content="检查更新" Visibility="Collapsed" Click="CheckDesktopUpdate"/>
       </StackPanel></ScrollViewer>
     </Border>
   </Grid>

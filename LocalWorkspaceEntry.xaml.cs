@@ -22,6 +22,7 @@ public sealed partial class LocalWorkspaceEntry : UserControl
         selectedByUser = false;
     }
 
+    private async void CheckDesktopUpdate(object sender,RoutedEventArgs args)=>await DesktopUpdateDialog.Show(XamlRoot);
     private void PickTheme(object sender, RoutedEventArgs args)
     {
         selectedByUser = true;

@@ -3,8 +3,8 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>WSNexus</RootNamespace>
     <AssemblyName>WSNexus</AssemblyName>
-    <Version>1.0.3</Version>
-    <InformationalVersion>1.0.3-P16</InformationalVersion>
+    <Version>1.0.4</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
     <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
     <WindowsSdkPackageVersion>10.0.22621.57</WindowsSdkPackageVersion>
     <ApplicationIcon>Assets/WSNexus.ico</ApplicationIcon>
@@ -21,6 +21,7 @@
     <None Update="Assets/WSNexus.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets/Fluent-System-Icons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets/DemoAvatars/*.png" LogicalName="WSNexus.Demo.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets/ReleaseSigner.cer" LogicalName="WSNexus.ReleaseSigner" />
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
