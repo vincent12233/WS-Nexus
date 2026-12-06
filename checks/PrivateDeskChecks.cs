@@ -52,6 +52,63 @@ internal static class PrivateDeskChecks
         store.DropPendingReads(a,many,new[]{"k2"});
         Test(store.PendingReads(a,many).Length==0 && store.PendingReadPeers(a).All(p=>p!=many),
             "an empty queue removes the pending receipt");
+        // Closing and reopening the application must keep the unconfirmed receipts on disk.
+        store.AddPendingReads(a,q,new[]{"restart-1","restart-2"});
+        var reopened=new CrmStore(CrmQaWorkspace.Data,false);
+        var persisted=reopened.PendingReads(a,q);
+        Test(persisted.Contains("restart-1") && persisted.Contains("restart-2"),
+            "queued receipts survive closing and reopening the application");
+        reopened.DropPendingReads(a,q,persisted);
+        // 250 receipts leave in three batches; the local queue only shrinks after each confirmation.
+        store.AddPendingReads(a,many,Enumerable.Range(0,250).Select(i=>"r"+i).ToArray());
+        var sent=new List<int>();
+        int remaining=CrmStore.DrainReadQueue(
+            ()=>store.PendingReads(a,many),
+            batch=>{sent.Add(batch.Length);return Task.FromResult(true);},
+            batch=>store.DropPendingReads(a,many,batch),
+            ()=>true).GetAwaiter().GetResult();
+        Test(sent.SequenceEqual(new[]{100,100,50}) && remaining==0 && store.PendingReads(a,many).Length==0,
+            "250 unread receipts are sent as 100, 100 and 50 and the queue ends empty");
+        // The second batch is not confirmed, so only the first hundred may be removed.
+        store.AddPendingReads(a,many,Enumerable.Range(0,250).Select(i=>"f"+i).ToArray());
+        int attempts=0;
+        int left=CrmStore.DrainReadQueue(
+            ()=>store.PendingReads(a,many),
+            batch=>{attempts++;return Task.FromResult(attempts<2);},
+            batch=>store.DropPendingReads(a,many,batch),
+            ()=>true).GetAwaiter().GetResult();
+        Test(attempts==2 && left==150 && store.PendingReads(a,many).Length==150 && store.PendingReads(a,many)[0]=="f100",
+            "a failed middle batch removes only the confirmed batch and keeps the rest queued");
+        store.DropPendingReads(a,many,store.PendingReads(a,many));
+        // A lost confirmation must never drop the batch it belonged to.
+        store.AddPendingReads(a,many,new[]{"lost1","lost2"});
+        int unconfirmed=CrmStore.DrainReadQueue(
+            ()=>store.PendingReads(a,many),
+            _=>Task.FromResult(false),
+            batch=>store.DropPendingReads(a,many,batch),
+            ()=>true).GetAwaiter().GetResult();
+        Test(unconfirmed==2 && store.PendingReads(a,many).SequenceEqual(new[]{"lost1","lost2"}),
+            "a batch without confirmation is never removed from the queue");
+        store.DropPendingReads(a,many,new[]{"lost1","lost2"});
+        // The same contact under two accounts must keep two independent receipt queues.
+        store.AddPendingReads(a,p,new[]{"A-only"});
+        store.AddPendingReads(b,p,new[]{"B-only"});
+        Test(store.PendingReads(a,p).SequenceEqual(new[]{"A-only"}) && store.PendingReads(b,p).SequenceEqual(new[]{"B-only"}),
+            "the same contact under two accounts keeps separate receipt queues");
+        store.DropPendingReads(a,p,new[]{"A-only"});
+        Test(store.PendingReads(b,p).SequenceEqual(new[]{"B-only"}),
+            "clearing one account's receipt leaves the other account untouched");
+        store.DropPendingReads(b,p,new[]{"B-only"});
+        // A message received after the read snapshot keeps its own unread state.
+        const string live="+12025550126";
+        store.AcceptPrivateText(a,live,"old","读到这里",false,t,true);
+        var liveSeen=store.UnreadCounts().Single(u=>u.Account==a && u.Peer==live);
+        store.ReadPrivateThrough(a,live,liveSeen.Through);
+        store.AcceptPrivateText(a,live,"after","阅读时新到",false,t+5,true);
+        Test(store.UnreadCounts().Single(u=>u.Account==a && u.Peer==live) is {Count:1} &&
+             store.PendingReads(a,live).SequenceEqual(new[]{"old"}),
+            "a message that arrives after the read snapshot keeps its unread state");
+        store.DropPendingReads(a,live,new[]{"old"});
         Test(store.AcceptPrivateText(a,q,"reply","我已经收到",true,t+1)==1 &&
              store.PrivateThreads().Single(x=>x.Account==a && x.Phone==q) is {Outgoing:true,NeedsReply:false,Summary:"我已经收到"},
             "rail marks the latest message as sent by the assistant");

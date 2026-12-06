@@ -156,29 +156,27 @@ internal sealed partial class WsDeviceSession
         if(!isPrivate || phone.Length==0)return;
         await readGate.WaitAsync();
         try{
-            while(true){
-                if(State!="online" || connectionId==null)return;
-                string[] pending;
-                try{pending=CrmStore.Current.PendingReads(owner,phone);}
-                catch(Microsoft.Data.Sqlite.SqliteException){return;}
-                catch(InvalidOperationException){return;}
-                if(pending.Length==0)return;
-                var batch=pending.Take(100).ToArray();
-                string token=Guid.NewGuid().ToString("N").ToUpperInvariant();
-                var ack=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                reads[token]=ack;
-                try{
-                    await Command(new{action="read",phone,ids=batch,id=token});
-                    if(!await ack.Task.WaitAsync(TimeSpan.FromSeconds(30)))return;
-                }
-                catch(InvalidOperationException){return;}
-                catch(IOException){return;}
-                catch(TimeoutException){return;}
-                finally{reads.Remove(token);}
-                try{CrmStore.Current.DropPendingReads(owner,phone,batch);}
-                catch(Microsoft.Data.Sqlite.SqliteException){return;}
-                catch(InvalidOperationException){return;}
+            try{
+                await CrmStore.DrainReadQueue(
+                    ()=>CrmStore.Current.PendingReads(owner,phone),
+                    async batch=>{
+                        string token=Guid.NewGuid().ToString("N").ToUpperInvariant();
+                        var ack=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                        reads[token]=ack;
+                        try{
+                            await Command(new{action="read",phone,ids=batch,id=token});
+                            return await ack.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                        }
+                        catch(InvalidOperationException){return false;}
+                        catch(IOException){return false;}
+                        catch(TimeoutException){return false;}
+                        finally{reads.Remove(token);}
+                    },
+                    batch=>CrmStore.Current.DropPendingReads(owner,phone,batch),
+                    ()=>State=="online" && connectionId!=null);
             }
+            catch(Microsoft.Data.Sqlite.SqliteException){/* The queue stays in the local database for the next attempt. */}
+            catch(InvalidOperationException){/* The workspace changed while receipts were being drained. */}
         }
         finally{readGate.Release();}
     }

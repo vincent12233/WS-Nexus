@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 
 namespace WSNexus;
@@ -102,6 +103,19 @@ internal sealed partial class CrmStore
         string prefix=ReadPendingPrefix+Convert.ToHexString(Encoding.UTF8.GetBytes(account))+"/";
         return Query("SELECT name FROM preference WHERE substr(name,1,$p0)=$p1 AND value<>'[]'",prefix.Length,prefix)
             .Select(r=>r[0].Substring(prefix.Length)).Where(peer=>peer.Length>0).ToArray();
+    }
+    // Sends queued receipts in batches of at most 100 and drops each batch only after send confirms the bridge
+    // accepted it. A failed or unconfirmed batch stops the drain and leaves everything unsent in the queue.
+    internal static async Task<int> DrainReadQueue(Func<string[]> pending,Func<string[],Task<bool>> send,Action<string[]> drop,Func<bool> online)
+    {
+        while(online()){
+            var ids=pending();
+            if(ids.Length==0)return 0;
+            var batch=ids.Take(100).ToArray();
+            if(!await send(batch))return pending().Length;
+            drop(batch);
+        }
+        return pending().Length;
     }
     internal string InboxPeerLabel(string account,string peer){
         if(IsGroupInbox(account))return Query("SELECT title FROM group_title WHERE account=$p0 AND group_id=$p1",account,peer).FirstOrDefault()?[0]??"群聊";
