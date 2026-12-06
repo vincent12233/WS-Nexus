@@ -1,6 +1,6 @@
 <UserControl x:Class="WSNexus.GroupInboxDesk"
  xmlns:local="using:WSNexus" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
- <UserControl.Resources><local:UnreadVisibility x:Key="UnreadVisibility"/></UserControl.Resources>
+ <UserControl.Resources><local:UnreadVisibility x:Key="UnreadVisibility"/><local:FlagVisibility x:Key="FlagVisibility"/></UserControl.Resources>
  <Grid Background="{ThemeResource NexusCanvasBrush}" RowSpacing="1">
   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Grid BorderThickness="0,1,0,0" BorderBrush="{ThemeResource NexusDividerBrush}" ColumnSpacing="1">
@@ -23,7 +23,7 @@
      <ListView.ItemTemplate><DataTemplate><Grid ColumnSpacing="8">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Border Padding="6" CornerRadius="8" VerticalAlignment="Center" Background="{ThemeResource NexusCanvasBrush}"><local:ModuleMark Design="GroupWatch" Width="20" Height="20"/></Border>
-      <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Name}"/><TextBlock Text="{Binding SyncLabel}" Style="{StaticResource WorkspaceCaption}"/></StackPanel>
+      <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Name}"/><StackPanel Orientation="Horizontal" Spacing="4"><FontIcon Glyph="&#xE7BA;" FontSize="11" Foreground="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Center" Visibility="{Binding SendWarning,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="发送结果待处理"/><TextBlock Text="{Binding SyncLabel}" Style="{StaticResource WorkspaceCaption}"/></StackPanel></StackPanel>
       <InfoBadge Grid.Column="2" VerticalAlignment="Center" Value="{Binding Unread}" Visibility="{Binding Unread,Converter={StaticResource UnreadVisibility}}"/>
      </Grid></DataTemplate></ListView.ItemTemplate>
     </ListView>
@@ -60,7 +60,7 @@
        <StackPanel HorizontalAlignment="{Binding Alignment}" MaxWidth="640" Spacing="3">
         <TextBlock Text="{Binding Caption}" Style="{StaticResource WorkspaceCaption}"/>
         <Border Padding="12,8" CornerRadius="10" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Background="{Binding Surface}">
-         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></Border>
+         <StackPanel Spacing="4"><TextBlock Text="{Binding Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><local:InlineChatTranslation/></StackPanel></Border>
        </StackPanel>
       </DataTemplate></ListView.ItemTemplate>
      </ListView>
@@ -69,13 +69,13 @@
      <Grid Grid.Row="2" Background="{ThemeResource NexusSurfaceBrush}" Padding="16,12" ColumnSpacing="10">
       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-      <TextBlock x:Name="SendContext" Grid.ColumnSpan="2" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/>
+      <StackPanel Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,0,0,5"><Border x:Name="SeatDot" Width="8" Height="8" CornerRadius="4" VerticalAlignment="Center"/><TextBlock x:Name="SendContext" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/></StackPanel>
       <TextBox Grid.Row="1" x:Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="写群消息…  Enter 发送，Shift+Enter 换行" AutomationProperties.Name="群消息草稿" MaxLength="16000" TextChanged="DraftChanged"/>
       <Button Grid.Row="1" Grid.Column="1" x:Name="Send" AutomationProperties.Name="发送" Click="SendClick" Style="{StaticResource AccentButtonStyle}"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock Text="发送"/></StackPanel></Button>
      </Grid>
     </Grid>
    </Grid>
   </Grid>
-  <InfoBar Grid.Row="1" x:Name="Feedback" Severity="Warning" IsOpen="False"/>
+  <InfoBar Grid.Row="1" x:Name="Feedback" Severity="Warning" IsOpen="False" Closed="SendNoticeClosed"/>
  </Grid>
 </UserControl>

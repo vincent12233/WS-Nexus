@@ -9,13 +9,14 @@ namespace WSNexus;
 
 public sealed partial class InlineChatTranslation : UserControl
 {
-    private sealed record Message(string Account,string Phone,long Id);
+    private sealed record Message(string Account,string Peer,string Author,string Id,bool Group,string Translation);
     private Message? message;
     private CancellationTokenSource? pending;
 
     // Raised with the account, peer and message id once a translation is stored, so lists re-read it and a
-    // recycled bubble keeps showing the saved text.
+    // recycled bubble keeps showing the saved text. Group translations have no numeric message id.
     internal static event Action<string,string,long>? Saved;
+    internal static event Action<string,string>? GroupSaved;
 
     public static readonly DependencyProperty ShowActionProperty=DependencyProperty.Register(nameof(ShowAction),typeof(bool),
         typeof(InlineChatTranslation),new PropertyMetadata(true,(d,_)=>((InlineChatTranslation)d).BindMessage()));
@@ -41,8 +42,9 @@ public sealed partial class InlineChatTranslation : UserControl
     private void BindMessage()
     {
         (Message? key,string translation)=DataContext switch{
-            PrivateDesk.Bubble {Kind:"",Body.Length:>0} b=>(new Message(b.Account,b.Phone,b.MessageId),b.Translation),
-            CrmStore.DeskThread {HasDraft:false,PreviewMessageId:>0} t=>(new Message(t.Account,t.Phone,t.PreviewMessageId),t.Translation),
+            PrivateDesk.Bubble {Kind:"",Body.Length:>0} b=>(new Message(b.Account,b.Phone,"",b.MessageId.ToString(),false,b.Translation),b.Translation),
+            CrmStore.DeskThread {HasDraft:false,PreviewMessageId:>0} t=>(new Message(t.Account,t.Phone,"",t.PreviewMessageId.ToString(),false,t.Translation),t.Translation),
+            GroupInboxDesk.Line {Text.Length:>0} l=>(new Message(l.Account,l.GroupId,l.Author,l.Id,true,l.Translation),l.Translation),
             _=>((Message?)null,"")
         };
         if(key!=message){Reset();message=key;}
@@ -81,16 +83,19 @@ public sealed partial class InlineChatTranslation : UserControl
         ShowStatus("正在翻译…");
         try{
             var store=CrmStore.Current;
-            var (source,language)=await Task.Run(()=>(store.PrivateTranslationSource(key.Account,key.Phone,key.Id),
+            var (source,language)=await Task.Run(()=>(
+                key.Group?store.GroupTranslationSource(key.Account,key.Peer,key.Id,key.Author):store.PrivateTranslationSource(key.Account,key.Peer,long.Parse(key.Id)),
                 store.Preference("chat.translate.in/"+key.Account,"简体中文")),request.Token);
             request.Token.ThrowIfCancellationRequested();
             var (model,answer)=await WorkspaceLanguageService.TranslateChatText(store,source,language,request.Token);
             request.Token.ThrowIfCancellationRequested();
-            await Task.Run(()=>store.SaveOutput(key.Id,"翻译",language,model,answer,source),CancellationToken.None);
+            if(key.Group)await Task.Run(()=>store.SaveGroupTranslation(key.Account,key.Peer,key.Id,key.Author,language,model,answer,source),CancellationToken.None);
+            else await Task.Run(()=>store.SaveOutput(long.Parse(key.Id),"翻译",language,model,answer,source),CancellationToken.None);
             if(message!=key)return;
             ShowResult(language+" · "+answer,key);
             ShowStatus("");
-            Saved?.Invoke(key.Account,key.Phone,key.Id);
+            if(key.Group)GroupSaved?.Invoke(key.Account,key.Peer);
+            else Saved?.Invoke(key.Account,key.Peer,long.Parse(key.Id));
         }catch(OperationCanceledException) when(request.IsCancellationRequested){}
         catch(Exception ex){
             if(!request.IsCancellationRequested)ShowStatus(ex switch{

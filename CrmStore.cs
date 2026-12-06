@@ -72,6 +72,8 @@ internal sealed partial class CrmStore
             }
             if(version<CurrentVersion)Write(target=>UpgradeThrough26(target,version,seedCustomers));
             if(version<27){using var deviceGate=LockWorkspace();UpgradeDeviceSeats(db);}
+            // Device seats stamp v27 themselves, so the group translation table is added afterwards.
+            if(version<28)Write(target=>Run(target,GroupOutputSchema));
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
             resetGeneration=ReadResetGeneration(db);

@@ -11,12 +11,25 @@ public sealed partial class GroupInboxDesk : UserControl
 {
     private sealed record Room(string Id,string Name,string Token,int Unread,long Through,bool HasDraft){
         public string SyncLabel=>(HasDraft?"草稿 · ":"")+(Token.Length>0?"同步已开启":"尚未启用");
+        public bool SendWarning{get;init;}
         public override string ToString()=>Unread>0?$"{Name}，{Unread} 条未读，{SyncLabel}":$"{Name}，{SyncLabel}";
     }
-    private sealed record Line(string Caption,string Text,HorizontalAlignment Alignment){
+    // One rendered group message. InlineChatTranslation binds to this, so the translated text stays under the
+    // original after scrolling, switching groups or reopening the desk.
+    public sealed record Line{
+        public string Account{get;init;}="";public string GroupId{get;init;}="";public string Author{get;init;}="";
+        public string Id{get;init;}="";public string Caption{get;init;}="";public string Text{get;init;}="";
+        public string Translation{get;init;}="";public HorizontalAlignment Alignment{get;init;}
         public Microsoft.UI.Xaml.Media.Brush Surface=>(Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
             Alignment==HorizontalAlignment.Right?"NexusSelectedSurfaceBrush":"NexusSurfaceBrush"];
     }
+    // A group message that may not have reached WhatsApp. It belongs to the group, not the visible pane, so the
+    // row keeps its marker and the notice follows the user back to that group.
+    private sealed record SendIssue(string Name,string Body,string? Key,bool Unsent);
+    private readonly Dictionary<(string,string),SendIssue> issues=new();
+    // Test seams: a native check drives sends without a connected device.
+    internal static Func<string,string,string,Task<string>>? SendOverride;
+    internal static bool? OnlineOverride;
     private sealed record HistoryView(string Group,string Query,CrmStore.GroupCursor? Page,CrmStore.GroupCursor?[] Previous);
     private readonly Dictionary<string,HistoryView> historyByAccount=new();
     private readonly Dictionary<string,string> selected=new(), filters=new();
@@ -45,6 +58,8 @@ public sealed partial class GroupInboxDesk : UserControl
         string design=CrmStore.VipSeat(name)?"VipChat":"SupportChat";
         RoleIcon.Design=WelcomeIcon.Design=design;
         RoleTile.Style=WelcomeTile.Style=ModuleMark.ToneStyle(design,"Tile");
+        AccountTone.RegisterMore([name]);
+        SeatDot.Background=AccountTone.For(name);
         Heading.Text=name;
         try{
             CrmStore.Current.EnsureGroupInbox(name);
@@ -103,7 +118,8 @@ public sealed partial class GroupInboxDesk : UserControl
     private void Warn(string value){Feedback.Message=value;Feedback.IsOpen=true;}
     private void DeviceChanged(){if(device==null)return;try{RefreshRooms();}catch(Exception e){Warn(e.Message);}}
     private void RefreshRooms(){
-        var next=CrmStore.Current.InboxGroups(account).Select(x=>new Room(x[0],x[1],x[2],int.Parse(x[3]),long.Parse(x[4]),x[5]=="1")).ToArray();
+        var next=CrmStore.Current.InboxGroups(account)
+            .Select(x=>new Room(x[0],x[1],x[2],int.Parse(x[3]),long.Parse(x[4]),x[5]=="1"){SendWarning=issues.ContainsKey((account,x[0]))}).ToArray();
         if(!rooms.SequenceEqual(next) || Rooms.ItemsSource==null){rooms=next;ApplyFilter();}
         RenderState();
     }
@@ -197,9 +213,10 @@ public sealed partial class GroupInboxDesk : UserControl
         Earlier.IsEnabled=page.Length>CrmStore.GroupPageSize;
         HistoryBar.Visibility=before!=null || Earlier.IsEnabled?Visibility.Visible:Visibility.Collapsed;
         Latest.Visibility=Later.Visibility=before!=null?Visibility.Visible:Visibility.Collapsed;
-        var lines=rows.Select(x=>new Line(
-            x[0].Split('@')[0]+" · "+DateTimeOffset.FromUnixTimeSeconds(long.Parse(x[2])).LocalDateTime.ToString("MM-dd HH:mm"),
-            x[1],x[3]=="1"?HorizontalAlignment.Right:HorizontalAlignment.Left)).ToArray();
+        var lines=rows.Select(x=>new Line{
+            Account=owner,GroupId=target.Id,Author=x[0],Id=x[4],Translation=x[5],
+            Caption=x[0].Split('@')[0]+" · "+DateTimeOffset.FromUnixTimeSeconds(long.Parse(x[2])).LocalDateTime.ToString("MM-dd HH:mm"),
+            Text=x[1],Alignment=x[3]=="1"?HorizontalAlignment.Right:HorizontalAlignment.Left}).ToArray();
         var previous=Messages.ItemsSource as Line[];
         bool sameRoom=displayedRoom==(account,room.Id);
         if(!sameRoom || previous==null || !previous.SequenceEqual(lines)){
@@ -215,6 +232,8 @@ public sealed partial class GroupInboxDesk : UserControl
         readViewport.Rendered(owner,target.Id,query.Length==0 && cursor==null && lines.Length>0?target.Through:0);
     }
     private void RenderState(){
+        // The send notice follows the visible group even when no device session is attached.
+        ShowSendNotice();
         if(device==null)return;
         bool online=device.State=="online", qr=device.Image!=null;
         Status.Text=device.State switch{"online"=>string.Join(" · ",new[]{"已连接",device.DirectoryStatus,device.ArchiveStatus}.Where(s=>s.Length>0)),"starting" or "connecting"=>"正在连接",
@@ -249,8 +268,8 @@ public sealed partial class GroupInboxDesk : UserControl
         if(room==null || restoringDraft || rendering)return;
         dirtyDrafts[(account,room.Id)]=Draft.Text;saveDrafts.Stop();saveDrafts.Start();
     }
-    private void UpdateSend()=>Send.IsEnabled=device?.State=="online" && room is {Token.Length:>0} &&
-        !string.IsNullOrWhiteSpace(Draft.Text) && !pending.Contains((account,room.Id));
+    private void UpdateSend()=>Send.IsEnabled=OnlineOverride==true || (OnlineOverride==null && device?.State=="online") &&
+        room is {Token.Length:>0} && !string.IsNullOrWhiteSpace(Draft.Text) && !pending.Contains((account,room.Id));
     private void PairClick(object sender,RoutedEventArgs args){
         try{if(device?.Busy==true)device.PauseInbox();else device?.ConnectInbox();}catch(Exception e){Warn(e.Message);}
     }
@@ -268,22 +287,72 @@ public sealed partial class GroupInboxDesk : UserControl
     private async void SendClick(object sender,RoutedEventArgs args)=>await SendDraft();
     private async Task SendDraft(){
         var target=room;var session=device;
-        if(target==null || session==null || !Send.IsEnabled)return;
+        if(target==null || !Send.IsEnabled || (session==null && SendOverride==null))return;
         var key=(account,target.Id);var text=Draft.Text;
         FlushGroupDrafts();pending.Add(key);UpdateSend();
         try{
-            await session.SendGroupText(target.Id,target.Token,text);
+            string sent=SendOverride!=null?await SendOverride(key.account,key.Id,text)
+                :await session!.SendGroupText(target.Id,target.Token,text);
+            issues.Remove(key);
             if(key==(account,room?.Id)){if(Draft.Text==text)Draft.Text="";}
             else if(dirtyDrafts.GetValueOrDefault(key)==text)dirtyDrafts.Remove(key);
             CrmStore.Current.ClearSentGroupDraft(key.account,key.Id,text);
-            if(device!=null)DeviceChanged();
+            if(device!=null)DeviceChanged();else RefreshRooms();
         }catch(Exception ex){
             // Report even after the user moved to another group, naming the group the text was meant for.
+            string? sentId=ex is SendUnconfirmedException unconfirmed?unconfirmed.MessageKey:null;
+            bool unsent=ex is SendNotDeliveredException or InvalidOperationException;
+            issues[key]=new(target.Name,text,sentId,unsent);
             string where=key==(account,room?.Id)?"":"「"+target.Name+"」";
             Warn(ex switch{
                 SendNotDeliveredException or InvalidOperationException=>where+"消息未发出，草稿已保留，可直接重新发送。",
                 _=>where+"发送结果未确认，草稿已保留。请先核对群消息，避免重复发送。"});
         }
-        finally{pending.Remove(key);UpdateSend();}
+        finally{pending.Remove(key);UpdateSend();if(room!=null)ShowSendNotice();}
+    }
+    internal bool RowWarning(string jid)=>issues.ContainsKey((account,jid));
+    // Closing the notice acknowledges the issue for the visible group; the row marker goes with it.
+    private void SendNoticeClosed(InfoBar sender,InfoBarClosedEventArgs args){
+        sendNoticeShown=false;
+        if(room==null)return;
+        if(issues.Remove((account,room.Id))){Feedback.ActionButton=null;RefreshRooms();}
+    }
+    private bool sendNoticeShown;
+    internal void ShowSendNotice(){
+        if(room==null || !issues.TryGetValue((account,room.Id),out var issue)){
+            // The notice belongs to the group on screen; switching groups must not leave it behind.
+            if(sendNoticeShown){sendNoticeShown=false;Feedback.ActionButton=null;Feedback.IsOpen=false;Feedback.Message="";}
+            return;
+        }
+        sendNoticeShown=true;
+        Feedback.Severity=issue.Unsent?InfoBarSeverity.Warning:InfoBarSeverity.Informational;
+        Feedback.Message=issue.Unsent?"「"+issue.Name+"」消息未发出，草稿已保留。":"「"+issue.Name+"」发送结果未确认，请先核对群消息。";
+        var action=new Button{Content=issue.Unsent?"重新发送":"我已核对"};
+        action.Click+=(_,_)=>{if(issue.Unsent)RetryGroupSend(issue);else VerifyGroupSend(issue);};
+        Feedback.ActionButton=action;
+        Feedback.IsOpen=true;
+    }
+    private async void RetryGroupSend(SendIssue issue){
+        if(room==null || issues.GetValueOrDefault((account,room.Id))!=issue)return;
+        if(Draft.Text!=issue.Body)Draft.Text=issue.Body;
+        await SendDraft();
+        if(room!=null && !issues.ContainsKey((account,room.Id)))Feedback.Message="已重新发送。";
+    }
+    private async void VerifyGroupSend(SendIssue issue){
+        if(room==null || issue.Key==null)return;
+        var key=(account,room.Id);
+        bool found=false;
+        try{found=await Task.Run(()=>CrmStore.Current.GroupMessageSent(key.account,key.Id,issue.Key!));}
+        catch(Exception){Warn("暂时无法读取群消息，请稍后再核对。");return;}
+        if(room?.Id!=key.Id || account!=key.account)return;
+        if(found){
+            issues.Remove(key);
+            if(Draft.Text==issue.Body){Draft.Text="";try{CrmStore.Current.ClearSentGroupDraft(key.account,key.Id,issue.Body);}catch(Exception){}}
+            sendNoticeShown=false;
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message="已在群消息中核对到刚才的内容，无需重新发送。";
+        }
+        else Feedback.Message="仍未在群消息中找到刚才的内容，可以重新发送。";
+        if(Feedback.ActionButton!=null)Feedback.ActionButton=null;
+        RefreshRooms();
     }
 }

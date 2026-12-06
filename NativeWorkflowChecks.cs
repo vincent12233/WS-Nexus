@@ -52,6 +52,7 @@ public sealed partial class AppShell
         if(Environment.GetCommandLineArgs().Contains("--monitor-login-check")){await CheckMonitorLogin(docs);return;}
     if(Environment.GetCommandLineArgs().Contains("--inbox-isolation-check")){await CheckInboxIsolation(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--workbench-check")){await CheckWorkbench(docs);return;}
+        if(Environment.GetCommandLineArgs().Contains("--group-workbench-check")){await CheckGroupWorkbench(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--private-roles-check")){await CheckPrivateRoles(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-speech-check")){await CheckGroupSpeech(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-deposit-check")){await CheckGroupDeposits(docs);return;}
@@ -86,7 +87,8 @@ public sealed partial class AppShell
             string details=OpenDialog() is ContentDialog active?string.Join(" / ",Under<TextBlock>((DependencyObject)active.Content).Select(x=>x.Text).Where(x=>x.Length>0)):"";
             throw new TimeoutException(label+" / "+((InfoBar)Operations.FindName("Feedback")).Message+" / "+details);
         }
-        ContentDialog? OpenDialog()=>VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
+        // The window's XamlRoot is briefly null while a dialog closes or the page swaps; treat that as "no dialog".
+        ContentDialog? OpenDialog()=>XamlRoot==null?null:VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
             .SelectMany(p=>Under<ContentDialog>(p.Child))
             .FirstOrDefault(d=>Under<Button>(d).Any(b=>b.IsLoaded && Equals(b.Content,d.PrimaryButtonText)));
         async Task CheckImportAccount(string from,string to,bool confirm,string fixtureId)

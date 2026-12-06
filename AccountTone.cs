@@ -23,6 +23,15 @@ public sealed partial class AccountTone : IValueConverter
     // unless there are more accounts than palette entries.
     internal static void Register(IEnumerable<string> accounts)=>order=accounts.ToArray();
 
+    // Appends accounts without recolouring the ones already registered, so opening another desk keeps every
+    // existing identity colour stable.
+    internal static void RegisterMore(IEnumerable<string> accounts){
+        var list=order.ToList();
+        foreach(var account in accounts)
+            if(account.Length>0 && !list.Contains(account))list.Add(account);
+        order=list.ToArray();
+    }
+
     internal static SolidColorBrush For(string account)
     {
         int index=Array.IndexOf(order,account);

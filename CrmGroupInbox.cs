@@ -53,6 +53,13 @@ internal sealed partial class CrmStore
             body TEXT NOT NULL CHECK(length(body)>0),PRIMARY KEY(account,group_id)) WITHOUT ROWID;
         PRAGMA user_version=22;
         """;
+    // Group messages live outside the private message table, so their translations are stored beside the text.
+    private const string GroupOutputSchema="""
+        CREATE TABLE inbox_group_output(account TEXT NOT NULL,group_id TEXT NOT NULL,id TEXT NOT NULL,author TEXT NOT NULL,
+            language TEXT NOT NULL,model TEXT NOT NULL,answer TEXT NOT NULL,source TEXT NOT NULL,
+            PRIMARY KEY(account,group_id,id,author)) WITHOUT ROWID;
+        PRAGMA user_version=28;
+        """;
     internal string GroupDraft(string account,string jid)=>
         Query("SELECT body FROM group_chat_draft WHERE account=$p0 AND group_id=$p1",account,jid).FirstOrDefault()?[0]??"";
     internal void SaveGroupDraft(string account,string jid,string body)=>Write(db=>{
@@ -75,20 +82,37 @@ internal sealed partial class CrmStore
     internal sealed record GroupCursor(long At,string Id,string Author);
     internal const int GroupPageSize=200;
     internal string[][] RecentGroupTexts(string account,string jid,GroupCursor? before=null,string term="",System.Threading.CancellationToken token=default){
-        const string query="SELECT author,body,at,outgoing,id FROM inbox_group_text WHERE account=$p0 AND group_id=$p1";
-        const string order=" ORDER BY at DESC,id DESC,author DESC LIMIT 201";
+        const string query="""
+            SELECT t.author,t.body,t.at,t.outgoing,t.id,
+                COALESCE((SELECT language||' · '||answer FROM inbox_group_output o
+                          WHERE o.account=t.account AND o.group_id=t.group_id AND o.id=t.id AND o.author=t.author),'')
+            FROM inbox_group_text t WHERE t.account=$p0 AND t.group_id=$p1
+            """;
+        const string order=" ORDER BY t.at DESC,t.id DESC,t.author DESC LIMIT 201";
         var sql=query;
         var args=new System.Collections.Generic.List<object?>{account,jid};
         if(before!=null){
-            sql+=" AND (at,id,author)<($p2,$p3,$p4)";
+            sql+=" AND (t.at,t.id,t.author)<($p2,$p3,$p4)";
             args.AddRange([before.At,before.Id,before.Author]);
         }
         if(term.Length>0){
-            sql+=" AND instr(lower(body),lower($p"+args.Count+"))>0";
+            sql+=" AND instr(lower(t.body),lower($p"+args.Count+"))>0";
             args.Add(term);
         }
         return Query(token,sql+order,args.ToArray());
     }
+    internal bool GroupMessageSent(string account,string jid,string id)=>Query(
+        "SELECT 1 FROM inbox_group_text WHERE account=$p0 AND group_id=$p1 AND id=$p2 AND outgoing=1",account,jid,id).Length>0;
+    internal string GroupTranslationSource(string account,string jid,string id,string author)=>
+        Query("SELECT body FROM inbox_group_text WHERE account=$p0 AND group_id=$p1 AND id=$p2 AND author=$p3 AND body<>''",
+            account,jid,id,author).FirstOrDefault()?[0] ?? throw new InvalidOperationException("这条群消息已不可用。");
+    internal void SaveGroupTranslation(string account,string jid,string id,string author,string language,string model,string answer,string source)=>Write(db=>{
+        if(!BoundGroupInbox(db,account))throw new InvalidOperationException("群聊范围无效。");
+        if(!Equals(Scalar(db,"SELECT body FROM inbox_group_text WHERE account=$p0 AND group_id=$p1 AND id=$p2 AND author=$p3",
+            account,jid,id,author),source))throw new InvalidOperationException("原文已变更，请重新翻译。");
+        Run(db,"INSERT OR REPLACE INTO inbox_group_output VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7)",
+            account,jid,id,author,language,model,answer,source);
+    });
     internal bool StoreGroupText(string account,string jid,string token,string id,string author,string body,long at,bool outgoing,bool notify=false){
         bool accepted=false,unread=false;
         Write(db=>{

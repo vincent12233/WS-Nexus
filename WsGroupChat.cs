@@ -10,12 +10,14 @@ internal sealed partial class WsDeviceSession
 {
     private readonly Dictionary<string,string> groupTargets=new();
     internal event Action<string>? GroupTextChanged;
-    internal Task SendGroupText(string jid,string token,string body){
+    // Returns the message id so the desk can verify an unconfirmed send against the stored echo.
+    internal async Task<string> SendGroupText(string jid,string token,string body){
         if(!GroupInbox || State!="online" || string.IsNullOrWhiteSpace(body) || body.Length>16000 ||
             CrmStore.Current.CurrentWatch(jid,token,owner)==null)throw new InvalidOperationException("请连接账号，并启用当前群聊。");
         var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
         groupTargets.Add(id,jid);
-        return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="group-send",connectionId=connection,jid,token,id,text=body}],()=>groupTargets.Remove(id));
+        await Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="group-send",connectionId=connection,jid,token,id,text=body}],()=>groupTargets.Remove(id));
+        return id;
     }
     private async Task AcceptGroupPacket(string state,JsonElement p){
         string id=p.GetProperty("id").GetString()!;
