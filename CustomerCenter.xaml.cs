@@ -141,8 +141,11 @@ public sealed partial class CustomerCenter : UserControl
         RequestedTheme = WorkspaceAppearance.IsDark((ThemeId)theme) ? ElementTheme.Dark : ElementTheme.Light;
         CanvasRoot.Background = Brush(Colors.Canvas);
         Sheet.Background = DetailPane.Background = Brush(Colors.Surface);
-        HeaderBand.Background = Brush(Colors.Band);
-        Sheet.CornerRadius = new CornerRadius(Colors.Radius);
+        HeaderBand.Background = (ThemeId)theme == ThemeId.GradientTheme
+            ? (Brush)Application.Current.Resources["NexusNavigationBrush"]
+            : Brush(Colors.Band);
+        Sheet.CornerRadius = DetailPane.CornerRadius = new CornerRadius(Colors.Radius);
+        DetailHeader.CornerRadius = new CornerRadius(Math.Max(10, Colors.Radius - 2));
         Workspace.RowSpacing = 12;
         ArrangeWorkspace(ActualWidth);
         RefreshTabs();

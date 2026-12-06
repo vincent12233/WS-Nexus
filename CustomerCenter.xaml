@@ -93,11 +93,12 @@
             <Border x:Name="DetailPane" Grid.Column="1" Visibility="Collapsed" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
                 <Grid x:Name="DetailLayout" Padding="16" RowSpacing="12">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Border x:Name="DetailHeader" Background="{ThemeResource NexusHeroSoftBrush}" CornerRadius="12" Padding="12" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <Button x:Name="DetailPhotoButton" Click="ViewAvatar" Padding="0" Background="Transparent" BorderThickness="0" automation:AutomationProperties.Name="查看客户头像原图"><PersonPicture x:Name="DetailAvatar" Width="44" Height="44"/></Button>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock x:Name="DetailName" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="DetailName" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource NexusContentBrush}"/>
                             <TextBlock x:Name="DetailGroups" Style="{StaticResource ColumnTitle}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
@@ -105,6 +106,7 @@
                             <Button Click="CloseDetails" automation:AutomationProperties.Name="关闭客户详情"><PathIcon Width="14" Height="14" local:ModuleIcon.Design="ToolCancel"/></Button>
                         </StackPanel>
                     </Grid>
+                    </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="DetailBody" Spacing="12">
                             <Border x:Name="VisitOrigin" Visibility="Collapsed" Background="{ThemeResource NexusSelectedSurfaceBrush}"
