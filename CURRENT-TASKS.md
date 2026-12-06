@@ -79,6 +79,14 @@ V18 增加会话附件。图片、文档及语音保存在同一加密资料库�
 图标专项覆盖三套主题、九个中心入口和客户台账。专项入口为 `--ui-check --visual-check`、`--ui-check --sidebar-check` 和 `--ui-check --ux-paths`。操作计数采用原生按钮或行激活次数，选择器操作单独记录。
 
 
+## 外观 · Gradient Theme
+
+原 Midnight Intelligence 改名为 Gradient Theme，入口页、工作台设置、顶部风格条与偏好值同步更名；旧偏好值 `MidnightIntelligence` 仍解析到同一主题，升级后不丢外观选择。
+
+主题分浅色极光与内置深色两版：浅色使用 #F4F3F8 画布、玻璃顶栏与 #6A5CF6 强调色；月亮按钮在原主题内切换深色版，客户中心同时换用深色调色板绘制自绘面板，避免深色文字落在浅色表页上。Fluent Aurora 与 Chromatic Pro 仍为纯浅色主题。
+
+原生专项 `--ui-check --sidebar-check` 与 `--ui-check --visual-check` 在独立合成工作区通过，浅色与深色截图分别记为 docs/sidebar-gradient.png 和 docs/sidebar-dark.png。
+
 需求原文见 PRODUCT-REQUIREMENTS.md。历史版本的下一步只用于追溯。本文是 V5 唯一开发清单。
 
 ## 已实施的业务批次

@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace WSNexus;
 
-internal enum ThemeId { FluentAurora, ChromaticPro, MidnightIntelligence }
+internal enum ThemeId { FluentAurora, ChromaticPro, GradientTheme }
 internal enum NavigationLayout { Top, Left, Compact }
 
 public sealed partial class AppShell : UserControl
@@ -15,7 +15,6 @@ public sealed partial class AppShell : UserControl
     private readonly LocalFeed feed=new(CrmStore.Current,CrmStore.Current,CrmStore.Current);
     private int theme;
     private bool ready;
-    private int lastLightTheme = (int)ThemeId.ChromaticPro;
     private NavigationLayout navigationLayout;
     private static T ReadSetting<T>(string key, T fallback) where T : struct, Enum =>
         Enum.TryParse<T>(CrmStore.Current.Preference(key, fallback.ToString()), out var value) &&
@@ -29,6 +28,13 @@ public sealed partial class AppShell : UserControl
             _ => ReadSetting("shell.navigation", NavigationLayout.Top)
         };
         return ReadSetting("shell.navigation." + style, fallback);
+    }
+    // Preferences saved before the rename still resolve to the same slot.
+    private ThemeId ReadTheme()
+    {
+        var saved=CrmStore.Current.Preference("shell.theme",ThemeId.ChromaticPro.ToString());
+        if(saved=="MidnightIntelligence")return ThemeId.GradientTheme;
+        return Enum.TryParse<ThemeId>(saved,out var value)&&Enum.IsDefined(value)?value:ThemeId.ChromaticPro;
     }
     private sealed record SearchResult(string Label,string Route,int? CustomerId=null,CenterPage? Page=null)
     { public override string ToString()=>Label; }
@@ -72,9 +78,9 @@ public sealed partial class AppShell : UserControl
         Loaded += (_,_)=>feed.Start();
         Unloaded += (_,_)=>{feed.Stop(); GroupDesk.Leave(); Operations.LeaveWorkspace(); Customers.CloseAvatarViewer();};
         PrimaryNav.SelectedItem = CustomerDestination;
-        theme = (int)ReadSetting("shell.theme", ThemeId.ChromaticPro);
+        theme = (int)ReadTheme();
+        WorkspaceAppearance.Dark = CrmStore.Current.Preference("shell.appearance.dark","light")=="dark";
         navigationLayout = PreferredLayout((ThemeId)theme);
-        if (theme != (int)ThemeId.MidnightIntelligence) lastLightTheme = theme;
         LayoutPicker.SelectedIndex = (int)navigationLayout;
         StylePicker.SelectedIndex = theme;
         ready = true;
@@ -365,7 +371,20 @@ public sealed partial class AppShell : UserControl
     }
 
     private void OpenTool(object sender,RoutedEventArgs e)=>NavigateModule(((FrameworkElement)sender).Tag.ToString()!);
-    private void ToggleDark(object sender,RoutedEventArgs e)=>StylePicker.SelectedIndex=theme==2?lastLightTheme:2;
+    private void ToggleDark(object sender,RoutedEventArgs e)
+    {
+        if(theme==(int)ThemeId.GradientTheme)
+        {
+            WorkspaceAppearance.Dark=!WorkspaceAppearance.Dark;
+            CrmStore.Current.SavePreference("shell.appearance.dark",WorkspaceAppearance.Dark?"dark":"light");
+            ApplyTheme();
+            return;
+        }
+        // Gradient Theme carries the only dark variant; the moon opens it dark from a light-only theme.
+        WorkspaceAppearance.Dark=true;
+        CrmStore.Current.SavePreference("shell.appearance.dark","dark");
+        StylePicker.SelectedIndex=(int)ThemeId.GradientTheme;
+    }
     private void OpenOtherWorkspace(object sender, RoutedEventArgs e)
     {
         var executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法定位桌面程序。");
@@ -449,7 +468,6 @@ public sealed partial class AppShell : UserControl
         theme = StylePicker.SelectedIndex;
         navigationLayout = PreferredLayout((ThemeId)theme);
         LayoutPicker.SelectedIndex = (int)navigationLayout;
-        if (theme != (int)ThemeId.MidnightIntelligence) lastLightTheme = theme;
         ApplyTheme();
         CrmStore.Current.SavePreference("shell.theme", ((ThemeId)theme).ToString());
         WorkspaceAppearance.Remember((ThemeId)theme);
@@ -471,14 +489,15 @@ public sealed partial class AppShell : UserControl
         WorkspaceAppearance.Apply(this,(ThemeId)theme);
         var resources=Application.Current.Resources;
         var colors = CustomerCenter.Palettes[theme];
-        TopBar.Background=(Microsoft.UI.Xaml.Media.Brush)resources["NexusSurfaceBrush"];
-        ShellRoot.Background=(Microsoft.UI.Xaml.Media.Brush)resources["NexusCanvasBrush"];
+        TopBar.Background=(Microsoft.UI.Xaml.Media.Brush)resources["NexusGlassBrush"];
+        SideRail.Background=(Microsoft.UI.Xaml.Media.Brush)resources["NexusNavigationBrush"];
+        ShellRoot.Background=(Microsoft.UI.Xaml.Media.Brush)resources["NexusCanvasGradientBrush"];
         foreach (var button in StyleStrip.Children.OfType<Button>())
         {
             bool selected = int.Parse((string)button.Tag) == theme;
             button.FontWeight = selected ? FontWeights.Bold : FontWeights.Normal;
             button.Background = CustomerCenter.Brush(selected ? colors.Accent : colors.Surface);
-            button.Foreground = CustomerCenter.Brush(selected && theme==2 ? 0x162738u : selected || theme == 2 ? 0xFFFFFFu : 0x222D42u);
+            button.Foreground = CustomerCenter.Brush(selected ? 0xFFFFFFu : 0x222D42u);
             button.BorderThickness = new Thickness(1);
             button.Padding=new Thickness(7,2,7,2);button.MinHeight=24;button.FontSize=12;
         }

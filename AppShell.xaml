@@ -112,13 +112,13 @@
                 <StackPanel x:Name="StyleStrip" Orientation="Horizontal" Grid.Column="1" Spacing="4">
                     <Button Tag="0" Content="Fluent Aurora" Click="PickStyle"/>
                     <Button Tag="1" Content="Chromatic Pro" Click="PickStyle"/>
-                    <Button Tag="2" Content="Midnight Intelligence" Click="PickStyle"/>
+                    <Button Tag="2" Content="Gradient Theme" Click="PickStyle"/>
                 </StackPanel>
                 <ComboBox x:Name="StylePicker" Grid.Column="1" MinWidth="160" VerticalAlignment="Center"
                           automation:AutomationProperties.Name="界面风格" SelectionChanged="StyleChanged">
                     <ComboBoxItem Content="Fluent Aurora"/>
                     <ComboBoxItem Content="Chromatic Pro"/>
-                    <ComboBoxItem Content="Midnight Intelligence"/>
+                    <ComboBoxItem Content="Gradient Theme"/>
                 </ComboBox>
                 </Grid>
                 <local:GroupWorkspace Grid.Row="1" x:Name="GroupDesk" Visibility="Collapsed"/>

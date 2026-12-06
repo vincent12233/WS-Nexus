@@ -23,4 +23,17 @@
     <Setter Property="Foreground" Value="{ThemeResource NexusContentBrush}"/>
   </Style>
   <x:Double x:Key="RowHeight">56</x:Double>
+  <SolidColorBrush x:Key="NexusGlassBrush" Color="#F2FFFFFF"/>
+  <LinearGradientBrush x:Key="NexusCanvasGradientBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#F7F8FC" Offset="0"/><GradientStop Color="#F1F3F9" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusBrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#474BA4" Offset="0"/><GradientStop Color="#6A5CF6" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusHeroGradientBrush" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#474BA4" Offset="0"/><GradientStop Color="#7C6CFF" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusHeroSoftBrush" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#EDEEFB" Offset="0"/><GradientStop Color="#F4F1FB" Offset="1"/>
+  </LinearGradientBrush>
 </ResourceDictionary>

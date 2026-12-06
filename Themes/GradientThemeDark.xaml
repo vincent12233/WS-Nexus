@@ -1,0 +1,48 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Gradient Theme · dark variant, selected with the moon button. Same tokens as the light
+       dictionary so the shell and every page swap without reloading. -->
+  <SolidColorBrush x:Key="NexusCanvasBrush" Color="#0C0E17"/>
+  <SolidColorBrush x:Key="NexusSurfaceBrush" Color="#151825"/>
+  <SolidColorBrush x:Key="NexusNavigationBrush" Color="#111420"/>
+  <SolidColorBrush x:Key="NexusSelectedSurfaceBrush" Color="#262343"/>
+  <SolidColorBrush x:Key="NexusContentBrush" Color="#F2F0FA"/>
+  <SolidColorBrush x:Key="NexusSecondaryContentBrush" Color="#A7A3BD"/>
+  <SolidColorBrush x:Key="NexusDividerBrush" Color="#2B2D42"/>
+  <SolidColorBrush x:Key="NexusAccentBrush" Color="#9B8CFF"/>
+  <SolidColorBrush x:Key="NexusSuccessBrush" Color="#7BD3B0"/>
+  <SolidColorBrush x:Key="NexusSuccessSurfaceBrush" Color="#17302A"/>
+  <SolidColorBrush x:Key="NexusWarningBrush" Color="#EFC07A"/>
+  <SolidColorBrush x:Key="NexusWarningSurfaceBrush" Color="#35291A"/>
+  <SolidColorBrush x:Key="NexusErrorBrush" Color="#F08CA6"/>
+  <SolidColorBrush x:Key="NexusAccentSurfaceBrush" Color="#2B2650"/>
+  <SolidColorBrush x:Key="NexusSummarySurfaceBrush" Color="#2A2266"/>
+  <SolidColorBrush x:Key="NexusChartBrush" Color="#8E7DFF"/>
+  <SolidColorBrush x:Key="NexusGlassBrush" Color="#D9151825"/>
+  <LinearGradientBrush x:Key="NexusCanvasGradientBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#0B0D15" Offset="0"/>
+    <GradientStop Color="#141127" Offset="0.5"/>
+    <GradientStop Color="#19111F" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusBrandGradientBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#7C6CFF" Offset="0"/>
+    <GradientStop Color="#B07BF0" Offset="0.5"/>
+    <GradientStop Color="#F07FB0" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusHeroGradientBrush" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#6A5CF6" Offset="0"/>
+    <GradientStop Color="#A96BE8" Offset="0.45"/>
+    <GradientStop Color="#D9669B" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NexusHeroSoftBrush" StartPoint="0,0" EndPoint="1,0">
+    <GradientStop Color="#2A2450" Offset="0"/>
+    <GradientStop Color="#3A2440" Offset="1"/>
+  </LinearGradientBrush>
+  <Thickness x:Key="NexusPanelPadding">20</Thickness>
+  <CornerRadius x:Key="NexusPanelRadius">14</CornerRadius>
+  <Style x:Key="NexusPanelTitle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="17"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{ThemeResource NexusContentBrush}"/>
+  </Style>
+  <x:Double x:Key="RowHeight">44</x:Double>
+</ResourceDictionary>

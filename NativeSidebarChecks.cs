@@ -68,12 +68,20 @@ public sealed partial class AppShell
         await Customers.DirectoryReady;
         await CheckRenderedSidebar();
         await CaptureCenter(Path.Combine(docs,"sidebar.png"));
-        StylePicker.SelectedIndex=(int)ThemeId.MidnightIntelligence;
+        // Gradient Theme opens light; the moon button flips its dark variant in place.
+        StylePicker.SelectedIndex=(int)ThemeId.GradientTheme;
         LayoutPicker.SelectedIndex=(int)NavigationLayout.Left;
+        await NextPaint();
+        Check(ActualTheme==ElementTheme.Light,"Gradient Theme 默认浅色");
+        await CaptureCenter(Path.Combine(docs,"sidebar-gradient.png"));
+        ToggleDark(this,new RoutedEventArgs());
         await NextPaint();
         Check(ActualTheme==ElementTheme.Dark || ShellRoot.ActualTheme==ElementTheme.Dark,"深色侧栏使用原生主题前景");
         await CheckRenderedSidebar();
         await CaptureCenter(Path.Combine(docs,"sidebar-dark.png"));
+        ToggleDark(this,new RoutedEventArgs());
+        await NextPaint();
+        Check(ActualTheme==ElementTheme.Light,"再按一次回到浅色");
         File.WriteAllText(Path.Combine(docs,"sidebar.json"),JsonSerializer.Serialize(passed));
 
         async Task CheckRenderedSidebar()

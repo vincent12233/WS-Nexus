@@ -30,8 +30,12 @@ public sealed partial class CustomerCenter : UserControl
     ];
     internal sealed record Palette(uint Canvas, uint Surface, uint Band, uint Accent, uint Strong, double Radius, double RowHeight);
     internal static readonly Palette[] Palettes = Enum.GetValues<ThemeId>().Select(LoadPalette).ToArray();
+    // Gradient Theme draws its own surfaces, so the dark variant needs its own palette too;
+    // otherwise dark-theme text lands on the light sheets.
+    private static readonly Palette DarkPalette = LoadPalette("GradientThemeDark");
 
-    private static Palette LoadPalette(ThemeId themeId)
+    private static Palette LoadPalette(ThemeId themeId) => LoadPalette(themeId.ToString());
+    private static Palette LoadPalette(string themeId)
     {
         var tokens = new ResourceDictionary { Source = new Uri($"ms-appx:///Themes/{themeId}.xaml") };
         uint Rgb(string key)
@@ -83,7 +87,7 @@ public sealed partial class CustomerCenter : UserControl
     internal void LeaveDirectory(){directoryRequest?.Cancel();followUpRequest?.Cancel();recordsRequest?.Cancel();}
     private bool ready;
     private bool switching;
-    private Palette Colors => Palettes[theme];
+    private Palette Colors => WorkspaceAppearance.IsDark((ThemeId)theme) ? DarkPalette : Palettes[theme];
     private FilterState State => customList==null?states[(int)section]:listStates[customList];
     private bool Ledger => section >= Section.Stock;
     private bool ExtendedMaster => section == Section.Master && ExtendedColumns.IsChecked == true;
@@ -133,7 +137,7 @@ public sealed partial class CustomerCenter : UserControl
     internal void ApplyStyle(int selectedTheme)
     {
         theme = selectedTheme;
-        RequestedTheme = theme == 2 ? ElementTheme.Dark : ElementTheme.Light;
+        RequestedTheme = WorkspaceAppearance.IsDark((ThemeId)theme) ? ElementTheme.Dark : ElementTheme.Light;
         CanvasRoot.Background = Brush(Colors.Canvas);
         Sheet.Background = DetailPane.Background = Brush(Colors.Surface);
         HeaderBand.Background = Brush(Colors.Band);
@@ -567,7 +571,7 @@ public sealed partial class CustomerCenter : UserControl
             var cell = Label(values[i],13);
             cell.ContextFlyout=TableContextMenu;
             if (i == 0) cell.FontWeight = FontWeights.SemiBold;
-            if (theme == 2 && (ExtendedMaster ? i is 1 or 2 : i == 1 || (!Ledger && i == 0))) cell.FontFamily = new FontFamily("Consolas");
+            if (WorkspaceAppearance.Dark && (ExtendedMaster ? i is 1 or 2 : i == 1 || (!Ledger && i == 0))) cell.FontFamily = new FontFamily("Consolas");
             if(section==Section.Master && values[i].Length>0)ToolTipService.SetToolTip(cell,values[i]);
             AddCell(grid,cell,ExtendedMaster ? i : i+3);
         }
@@ -591,8 +595,8 @@ public sealed partial class CustomerCenter : UserControl
             Tag=category, Content=icon, IsChecked=enabled, Width=34, Height=32, MinWidth=0,
             Padding=new Thickness(0), VerticalAlignment=VerticalAlignment.Center
         };
-        var tint = Brush(theme==2 ? (vip ? 0x433B26u : 0x49342Du) : (vip ? 0xFFF3D2u : 0xFFF0E8u));
-        var hover = Brush(theme==2 ? (vip ? 0x554932u : 0x604038u) : (vip ? 0xFFE8A9u : 0xFFDDCCu));
+        var tint = Brush(WorkspaceAppearance.Dark ? (vip ? 0x433B26u : 0x49342Du) : (vip ? 0xFFF3D2u : 0xFFF0E8u));
+        var hover = Brush(WorkspaceAppearance.Dark ? (vip ? 0x554932u : 0x604038u) : (vip ? 0xFFE8A9u : 0xFFDDCCu));
         foreach (string state in new[]{"Checked","CheckedPointerOver","CheckedPressed"})
         {
             button.Resources["ToggleButtonBackground"+state] = state=="Checked" ? tint : hover;
@@ -601,7 +605,7 @@ public sealed partial class CustomerCenter : UserControl
         AutomationProperties.SetName(button,(customer.Name.Length>0 ? customer.Name : customer.Number) + " · " + label);
         void Paint(bool on)
         {
-            var color = Brush(on ? (vip ? (theme==2 ? 0xFFD569u : 0xAF7600u) : (theme==2 ? 0xFFA77Fu : 0xC94F24u)) : (theme==2 ? 0x9AA9B9u : 0x737E8Au));
+            var color = Brush(on ? (vip ? (WorkspaceAppearance.Dark ? 0xFFD569u : 0xAF7600u) : (WorkspaceAppearance.Dark ? 0xFFA77Fu : 0xC94F24u)) : (WorkspaceAppearance.Dark ? 0x9AA9B9u : 0x737E8Au));
             icon.Stroke = color;
             icon.Fill = on ? color : null;
             ToolTipService.SetToolTip(button,(on ? "取消" : "添加") + label);
@@ -659,7 +663,7 @@ public sealed partial class CustomerCenter : UserControl
     {
         if(section!=Section.Master)return;
         bool active=DetailsOpen && ((DirectoryRow)grid.Tag).Customer.Id==editing;
-        grid.Background=active?Brush(theme==2?0x263D50u:0xEAF3FAu):null;
+        grid.Background=active?Brush(WorkspaceAppearance.Dark?0x263D50u:0xEAF3FAu):null;
         int id=((DirectoryRow)grid.Tag).Customer.Id;
         var flags=FlagRows.Children.OfType<Grid>().FirstOrDefault(r=>Equals(r.Tag,id));
         if (flags!=null) flags.Background=grid.Background;

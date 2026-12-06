@@ -9,7 +9,7 @@
         <TextBlock x:Name="Title" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <StackPanel x:Name="Appearance" Spacing="9">
           <ComboBox x:Name="Themes" Header="工作台主题" HorizontalAlignment="Left" Width="210" SelectionChanged="SetAppearance">
-            <ComboBoxItem Content="Fluent Aurora"/><ComboBoxItem Content="Chromatic Pro"/><ComboBoxItem Content="Midnight Intelligence"/>
+            <ComboBoxItem Content="Fluent Aurora"/><ComboBoxItem Content="Chromatic Pro"/><ComboBoxItem Content="Gradient Theme"/>
           </ComboBox>
           <ComboBox x:Name="Modes" Header="导航布局" HorizontalAlignment="Left" Width="210" SelectionChanged="SetAppearance">
             <ComboBoxItem Content="顶部导航"/><ComboBoxItem Content="左侧导航"/><ComboBoxItem Content="紧凑图标"/>

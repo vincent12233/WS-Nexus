@@ -66,7 +66,7 @@ public sealed partial class AppShell
         string F(double n)=>n.ToString("0.##",CultureInfo.InvariantCulture);
         string? Color(Brush? b)=>b is SolidColorBrush s && s.Color.A>0?$"#{s.Color.R:X2}{s.Color.G:X2}{s.Color.B:X2}":null;
         var root=new XElement(ns+"svg",new XAttribute("width",F(ActualWidth)),new XAttribute("height",F(ActualHeight)),new XElement(ns+"title",title));
-        root.Add(new XElement(ns+"rect",new XAttribute("width","100%"),new XAttribute("height","100%"),new XAttribute("fill",theme==2?"#101926":"#f5f6f8")));
+        root.Add(new XElement(ns+"rect",new XAttribute("width","100%"),new XAttribute("height","100%"),new XAttribute("fill",WorkspaceAppearance.Dark?"#101926":"#f5f6f8")));
         var defs=new XElement(ns+"defs");root.Add(defs);int serial=0;
         void Add(DependencyObject node,XElement parent)
         {
@@ -94,7 +94,7 @@ public sealed partial class AppShell
             {
                 var label=new XElement(ns+"text",new XAttribute("x",F(p.X)),new XAttribute("y",F(p.Y+t.FontSize)),
                     new XAttribute("font-size",F(t.FontSize)),new XAttribute("font-family",t.FontFamily.Source),
-                    new XAttribute("font-weight",t.FontWeight.Weight),new XAttribute("fill",Color(t.Foreground)??(theme==2?"#fafafa":"#182334")));
+                    new XAttribute("font-weight",t.FontWeight.Weight),new XAttribute("fill",Color(t.Foreground)??(WorkspaceAppearance.Dark?"#fafafa":"#182334")));
                 int line=0;foreach(string value in t.Text.Split('\n'))label.Add(new XElement(ns+"tspan",new XAttribute("x",F(p.X)),new XAttribute("dy",line++==0?"0":F(t.FontSize*1.3)),value));
                 parent.Add(label);
             }

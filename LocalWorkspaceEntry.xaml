@@ -14,7 +14,7 @@
             <StackPanel x:Name="Appearance" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6" AutomationProperties.Name="入口主题">
                 <RadioButton GroupName="EntryTheme" Content="Fluent Aurora" Tag="FluentAurora" Checked="PickTheme"/>
                 <RadioButton GroupName="EntryTheme" Content="Chromatic Pro" Tag="ChromaticPro" Checked="PickTheme"/>
-                <RadioButton GroupName="EntryTheme" Content="Midnight Intelligence" Tag="MidnightIntelligence" Checked="PickTheme"/>
+                <RadioButton GroupName="EntryTheme" Content="Gradient Theme" Tag="GradientTheme" Checked="PickTheme"/>
             </StackPanel>
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
