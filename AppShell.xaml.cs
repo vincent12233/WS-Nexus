@@ -198,6 +198,20 @@ public sealed partial class AppShell : UserControl
             NavigateModule("客户运营中心");Customers.OpenMaster(owner);Customers.ShowFollowUpRecords();
         }
     }
+    internal void OpenDistributionDemo()
+    {
+        var store=CrmStore.Current;
+        foreach(var (phone,name,city) in new[]{("+12025550181","城市演示甲","上海"),("+12025550182","城市演示乙","上海"),("+12025550183","城市演示丙","深圳")})
+        {
+            store.AddCustomer(phone,name);
+            int id=int.Parse(store.Query("SELECT id FROM customer WHERE phone=$p0",phone).Single()[0]);
+            var profile=store.FindCustomer(id)!;
+            store.SaveCustomer(profile,profile with{City=city});
+            if(city=="上海")store.SetCustomerFlag(id,Section.Active,true);
+            else store.SetCustomerFlag(id,Section.Vip,true);
+        }
+        OpenCenterPage(CenterPage.Find("数据分析","客户分布"));
+    }
     internal void OpenReadingDemo()
     {
         const string account="专用 A",group="SG-01",message="DEMO-READ-02";
