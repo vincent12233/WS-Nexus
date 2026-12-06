@@ -1,0 +1,14 @@
+<UserControl x:Class="WSNexus.ModuleMark"
+    x:Name="MarkRoot"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Viewbox AutomationProperties.AccessibilityView="Raw">
+        <Canvas Width="24" Height="24">
+            <Path x:Name="Wash" Width="24" Height="24" Stretch="None" Fill="{Binding Foreground, ElementName=MarkRoot}" Opacity="0.14"/>
+            <Path x:Name="Outline" Width="24" Height="24" Stretch="None" Stroke="{Binding Foreground, ElementName=MarkRoot}" StrokeThickness="1.65"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            <Path x:Name="Detail" Width="24" Height="24" Stretch="None" Stroke="{Binding Foreground, ElementName=MarkRoot}" StrokeThickness="1.8"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+        </Canvas>
+    </Viewbox>
+</UserControl>

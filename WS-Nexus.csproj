@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>WSNexus</RootNamespace>
+    <AssemblyName>WSNexus</AssemblyName>
+    <Version>1.0.3</Version>
+    <InformationalVersion>1.0.3-P16</InformationalVersion>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <WindowsSdkPackageVersion>10.0.22621.57</WindowsSdkPackageVersion>
+    <ApplicationIcon>Assets/WSNexus.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>false</SelfContained>
+    <Nullable>enable</Nullable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);checks/**;tools/GroupBridge/**;tools/WsLogin/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Assets/WSNexus.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets/Fluent-System-Icons-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Assets/DemoAvatars/*.png" LogicalName="WSNexus.Demo.%(Filename)%(Extension)" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.4" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <PackageReference Include="ExcelDataReader" Version="3.8.0" />
+  </ItemGroup>
+  <Import Project="tools/WsLogin/WsLogin.targets" />
+</Project>

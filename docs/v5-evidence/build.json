@@ -1,0 +1,18 @@
+{
+  "spec": "V5.0",
+  "baseline": "df7acd53ef3bd016dad2ab641c1285de04b3c4c7",
+  "dotnetSdk": "10.0.404",
+  "configuration": "Release x64",
+  "warnings": 0,
+  "errors": 0,
+  "workflowChecks": 79,
+  "nativeAssertions": 43,
+  "installedNativeAssertions": 43,
+  "appSha256": "6EB2E26B7F591D92FAB0E2D0E94AE2415F09F53E5E4BD4C6ACBDEDE9DC0ECB20",
+  "assemblySha256": "2212F851E9CFFE4E4064DE0E94FF10CE3B2A52F58A99ADC73CFA21A50BCBA0C3",
+  "packageSha256": "DF61530CB5588EF8A05840AAB2B754F21CA2002C560AD5CD4538F2F53F4F6AB2",
+  "designSha256": "75C6B379A2004462ECCF92814484A5C96F0A46645EC675A8D689AEEDC03A819B",
+  "editableArtboards": 48,
+  "liveWhatsApp": "frozen",
+  "commercialRelease": "blocked"
+}

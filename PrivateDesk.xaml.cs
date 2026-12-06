@@ -1,0 +1,705 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+
+namespace WSNexus;
+
+public sealed partial class PrivateDesk : UserControl
+{
+    public sealed record Bubble(string Body,string Caption,HorizontalAlignment Alignment,string Day,string Account,string Phone,string Key,string Kind,string Name,string Mime)
+    {
+        public long MessageId {get;init;}
+        public bool Pinned {get;init;}
+        public string PinAction=>Pinned?"取消置顶":"置顶";
+        public string Translation {get;init;}="";
+        public Visibility ShowCopy=>Body.Length>0?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowAttachment=>Kind.Length==0?Visibility.Collapsed:Visibility.Visible;
+        public Visibility ShowDay=>Day.Length==0?Visibility.Collapsed:Visibility.Visible;
+        public Microsoft.UI.Xaml.Media.Brush Background=>(Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            Alignment==HorizontalAlignment.Right?"NexusSelectedSurfaceBrush":"NexusSurfaceBrush"];
+    }
+    private void DeskResized(object sender,SizeChangedEventArgs args)
+    {
+        ArrangeChannelBar(args.NewSize.Width);
+        ArrangeDesk();
+    }
+    private void ArrangeChannelBar(double width)
+    {
+        if(ChannelCommands==null || InboxMode==null)return;
+        bool compact=!IsGroupLane && width<1310;
+        Grid.SetRow(ChannelCommands,compact?1:0);
+        Grid.SetColumn(ChannelCommands,compact?0:2);
+        Grid.SetColumnSpan(ChannelCommands,compact?3:1);
+        ChannelCommands.Margin=new Thickness(0,compact?5:0,0,0);
+    }
+    private void CategoryGridLoaded(object sender,RoutedEventArgs args)=>SizeCategoryGrid();
+    private void CategoryGridResized(object sender,SizeChangedEventArgs args)=>SizeCategoryGrid();
+    private void SizeCategoryGrid()
+    {
+        if(CategoryFilter?.ItemsPanelRoot is not ItemsWrapGrid panel || CategoryFilter.ActualWidth<=0)return;
+        var width=CategoryFilter.ActualWidth;
+        var columns=width>=249?3:2;
+        panel.ItemWidth=Math.Floor(width/columns);
+    }
+
+    private void SearchChanged(object sender,TextChangedEventArgs args)
+    {
+        if(active && !updating)RefreshThreads(current==null?null:(current.Account,current.Phone));
+    }
+    private void InboxViewChanged(object sender,SelectionChangedEventArgs args)
+    {
+        if(active && !updating)RefreshThreads(current==null?null:(current.Account,current.Phone));
+    }
+    private void NewChatClick(object sender,RoutedEventArgs e)
+    {
+        NewPanel.Visibility=NewPanel.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+        if(NewPanel.Visibility==Visibility.Visible)Peer.Focus(FocusState.Programmatic);
+    }
+    private void StartContact(object sender,RoutedEventArgs args)
+    {
+        NewPanel.Visibility=Visibility.Visible;
+        Peer.Focus(FocusState.Programmatic);
+    }
+
+    private void InviteFriend(object sender,RoutedEventArgs args)=>
+        CopyChatText("来 WhatsApp 和我聊天：https://www.whatsapp.com/download","邀请文字和下载链接已复制，可分享给好友。");
+
+    private async void SyncClick(object sender,RoutedEventArgs e)=>await SyncAccount();
+    private async Task SyncAccount()
+    {
+        if(Account.Length==0 || CrmStore.DemoMode)return;
+        var owner=Account;
+        if(!CrmStore.Current.AccountHistory(owner) || !CrmStore.Current.AutoPrivate(owner)){
+            var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="同步 "+Assistant(owner)+" 的一对一会话？",
+                Content="将设备提供的一对一会话和可用文字历史保存到本机，此后每次连接会自动同步，并持续接收新私聊。",
+                PrimaryButtonText="开启自动同步",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
+            if(await dialog.ShowAsync()!=ContentDialogResult.Primary || Account!=owner)return;
+        }
+        try{await WsDeviceSession.ForPrivate(owner).SyncDirectory();if(active && Account==owner){AutoDiscover.IsChecked=true;RenderControls();}}
+        catch(Exception ex){if(active && Account==owner)Error(ex.Message);}
+    }
+    private async void WelcomeClick(object sender,RoutedEventArgs e)
+    {
+        if(Account.Length==0){await EditAssistant(null);return;}
+        if(WsDeviceSession.ForPrivate(Account).State=="online")await SyncAccount();
+        else StartLogin();
+    }
+    private CrmStore.DeskThread? current;
+    private bool conversationDismissed;
+    private bool updating,active;
+    private int limit=80;
+    private string findQuery="";
+    private int renderVersion;
+    private void FindClick(object sender,RoutedEventArgs args)
+    {
+        if(!active || updating)return;
+        bool open=FindToggle.IsChecked==true;
+        FindBar.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+        if(open){FindTerm.Focus(FocusState.Programmatic);return;}
+        FindTerm.Text="";ApplyFind();
+    }
+    private void FindKeyDown(object sender,Microsoft.UI.Xaml.Input.KeyRoutedEventArgs args)
+    {
+        if(args.Key==Windows.System.VirtualKey.Enter){args.Handled=true;ApplyFind();}
+    }
+    private void RunFindClick(object sender,RoutedEventArgs args)=>ApplyFind();
+    private void ApplyFind(){
+        var query=FindTerm.Text.Trim();
+        if(query!=findQuery)Timeline.ItemsSource=null;
+        findQuery=query;limit=80;RenderTimeline();
+    }
+
+    private readonly DispatcherTimer refreshTimer=new(){Interval=TimeSpan.FromMilliseconds(160)};
+    private byte[]? currentQr;
+    private readonly Dictionary<(string Account,string Phone),string> drafts=new();
+    private readonly DispatcherTimer saveTimer=new(){Interval=TimeSpan.FromMilliseconds(650)};
+    internal void SaveBeforeClose(){
+        FlushDrafts();
+        GroupDesk.ShutDown();
+    }
+    private void FlushDrafts()
+    {
+        saveTimer.Stop();
+        bool changed=drafts.Count>0;
+        foreach(var pair in drafts.ToArray()){
+            try{CrmStore.Current.SaveDraft(pair.Key.Account,pair.Key.Phone,pair.Value);drafts.Remove(pair.Key);}
+            catch(Exception){Error("此账号的草稿未保存。");}
+        }
+        if(active && changed)RefreshThreads(current==null?null:(current.Account,current.Phone),false);
+    }
+    private readonly HashSet<(string,string)> sending=new();
+    internal event Action? Back;
+    internal event Action<CenterPage,string>? RecordsRequested;
+    internal void SetBackLabel(string label)
+    {
+        ToolTipService.SetToolTip(InboxBack,label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(InboxBack,label);
+    }
+    private bool ThirdPrivate=>InboxMode.SelectedIndex==3;
+    private bool IsGroupLane=>InboxMode.SelectedIndex is 1 or 2;
+    private string LastPrivateOwner=>ThirdPrivate?"inbox.third.last":"inbox.assistant.last";
+    private string PrivateRole=>ThirdPrivate?"三方":"助理";
+    private string Account=>(Accounts.SelectedItem as CrmStore.AssistantAccount)?.Key??"";
+    private Dictionary<string,string> assistantNames=new();
+    private string Assistant(string key)=>assistantNames.GetValueOrDefault(key,key);
+    private void LoadAssistants(string owner)
+    {
+        var choices=CrmStore.Current.AssistantAccounts().Where(a=>a.ThirdParty==ThirdPrivate).ToArray();
+        assistantNames=choices.ToDictionary(x=>x.Key,x=>x.Label);
+        Accounts.ItemsSource=choices;
+        Accounts.SelectedItem=choices.FirstOrDefault(x=>x.Key==owner)??choices.FirstOrDefault();
+    }
+
+    private async void AddAssistant(object sender,RoutedEventArgs args)=>await EditAssistant(null);
+    private async void RenameAssistant(object sender,RoutedEventArgs args)
+    {
+        if(Account.Length>0)await EditAssistant(Account);
+    }
+    private async Task EditAssistant(string? existing)
+    {
+        var field=new TextBox{Header=PrivateRole+"名称",MaxLength=48,Text=existing==null?"":Assistant(existing)};
+        var selected=existing;
+        var thread=current;
+        if(!await WorkspaceForms.Form(this,existing==null?"添加"+PrivateRole+"账号":"设置账号名称",existing==null?"创建账号":"保存姓名",()=>{
+            if(!active || (existing!=null && existing!=Account))throw new InvalidOperationException("当前账号已变更。");
+            selected=CrmStore.Current.SaveAssistantName(existing,field.Text,ThirdPrivate);
+        },field) || !active || selected==null)return;
+        updating=true;
+        try{LoadAssistants(selected);}finally{updating=false;}
+        RememberAssistant();
+        RefreshThreads(existing!=null && thread!=null?(thread.Account,thread.Phone):null);
+        RefreshProfile();RenderControls();
+        if(existing==null)StartLogin();
+    }
+    private async void RemoveAssistant(object sender,RoutedEventArgs args)
+    {
+        var owner=Account;
+        if(!active || owner.Length==0)return;
+        var label=Assistant(owner);
+        var dialog=new ContentDialog{
+            XamlRoot=XamlRoot,RequestedTheme=ActualTheme,Title="移除"+PrivateRole+"账号「"+label+"」？",
+            Content="将断开此账号并从工作台移除。聊天记录和草稿保存在本机，可在系统管理的账号管理中重新启用。",
+            PrimaryButtonText="移除账号",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close
+        };
+        if(await dialog.ShowAsync()!=ContentDialogResult.Primary || !active || Account!=owner)return;
+        if(sending.Any(k=>k.Item1==owner)){Error("此账号正在发送消息，请在发送结束后移除。");return;}
+        try{
+            if(current?.Account==owner)RememberDraft();
+            var pending=drafts.Where(d=>d.Key.Account==owner).ToArray();
+            foreach(var draft in pending)CrmStore.Current.SaveDraft(owner,draft.Key.Phone,draft.Value);
+            CrmStore.Current.SetAccountEnabled(owner,false);
+            foreach(var draft in pending)drafts.Remove(draft.Key);
+            current=null;StopChatTranslation();
+            WsDeviceSession.ForPrivate(owner).Stop();
+            updating=true;
+            try{LoadAssistants("");}finally{updating=false;}
+            RememberAssistant();RefreshThreads(null);RenderControls();
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message="已移除账号「"+label+"」。";Feedback.ShowBriefly();
+        }catch(Exception ex){Error("移除账号时遇到问题："+ex.Message);}
+    }
+
+    private readonly DispatcherTimer categoryTimer=new(){Interval=TimeSpan.FromSeconds(2)};
+    private CrmStore.InboxChanges? categoryChanges;
+    public sealed class ChatCategory(string? key) : INotifyPropertyChanged
+    {
+        public string? Key { get; }=key;
+        public string Label=>Key??"不限";
+        public int Count { get; private set; }
+        public event PropertyChangedEventHandler? PropertyChanged;
+        internal void UpdateCount(int count)
+        {
+            if(Count==count)return;
+            Count=count;
+            PropertyChanged?.Invoke(this,new(nameof(Count)));
+        }
+        public override string ToString()=>$"{Label}，{Count} 个会话";
+    }
+
+    private readonly ChatCategory[] categoryOptions=[new(null),..CrmStore.ChatCategories.Select(key=>new ChatCategory(key))];
+    private bool categoryRefreshPending;
+
+    private readonly InboxReadViewport readViewport;
+    public PrivateDesk(){
+        InitializeComponent();
+        readViewport=new(Timeline,PrivateViewOwns,Error);
+        foreach(var page in CenterPage.All.Where(p=>p.Route=="普通 WS")){
+            var item=new MenuFlyoutItem{Text=page.Tab};
+            item.Click+=(_,_)=>{if(active && !IsGroupLane && Account.Length>0)RecordsRequested?.Invoke(page,Account);};
+            RecordMenu.Items.Add(item);
+        }
+        composer=new ChatComposerKeys(Draft,SendDraft);
+        CategoryFilter.ItemsSource=categoryOptions;
+        CategoryFilter.SelectedIndex=0;
+        categoryTimer.Tick+=(_,_)=>{
+            if(!active || updating || categoryChanges==null)return;
+            try{
+                categoryRefreshPending |= categoryChanges.HasChanges();
+                if(categoryRefreshPending){
+                    RefreshProfile();
+                    RefreshThreads(current==null?null:(current.Account,current.Phone),false,true);
+                    categoryRefreshPending=false;
+                }
+            }catch(Microsoft.Data.Sqlite.SqliteException ex) when(ex.SqliteErrorCode is 5 or 6){ /* Refresh after the writer releases its lock. */ }
+        };
+        saveTimer.Tick+=(_,_)=>FlushDrafts();Unloaded+=(_,_)=>Leave();
+        refreshTimer.Tick+=(_,_)=>{refreshTimer.Stop();if(active)RefreshThreads(current==null?null:(current.Account,current.Phone));};
+    }
+    internal void Enter(string account,(string Account,string Phone)? selected=null,bool useSourceAccount=false)
+    {
+        if(!active){
+            ReadDeskLayout();
+            WsDeviceSession.PrivateStateChanged+=RenderControls;
+            WsDeviceSession.PrivateStateChanged+=QueueRowPortraits;
+            WsDeviceSession.PrivateDataChanged+=DataChanged;
+            active=true;
+            categoryChanges=new(CrmStore.Current);categoryTimer.Start();
+        }
+        updating=true;
+        if(selected!=null || useSourceAccount)InboxMode.SelectedIndex=CrmStore.Current.IsThirdParty(selected?.Account??account)?3:0;
+        LoadAssistants(selected?.Account??(useSourceAccount?account:CrmStore.Current.Preference(LastPrivateOwner,account)));
+        updating=false;
+        ChatAreaChanged?.Invoke(true);
+
+        PresentInbox();RefreshThreads(selected);
+        RenderControls();RefreshProfile();QueueRowPortraits();
+    }
+    internal string InboxTitle=>InboxMode.SelectedIndex switch{1=>"客服群聊",2=>"VIP 群聊",3=>"三方私聊",_=>"助理私聊"};
+    private bool PrivateViewOwns(string account,string peer)=>active && App.ChatWindowActive && !IsGroupLane &&
+        current?.Account==account && current?.Phone==peer && findQuery.Length==0 && PinsView.IsChecked!=true;
+    internal bool IsReading(string account,string peer)=>IsGroupLane
+        ?active && GroupDesk.IsReading(account,peer):PrivateViewOwns(account,peer) && readViewport.AtEnd;
+    internal void ReadVisible(){
+        if(!active || !App.ChatWindowActive)return;
+        if(IsGroupLane)GroupDesk.ReadVisible();
+        else if(current is {Through:>0})RenderTimeline();
+    }
+    internal void OpenPeer(string account,string peer){
+        if(!CrmStore.Current.CanOpenInboxPeer(account,peer))return;
+        if(CrmStore.IsGroupInbox(account)){
+            InboxMode.SelectedIndex=account==CrmStore.VipInbox?2:1;
+            GroupDesk.OpenPeer(peer);
+        }else{
+            InboxMode.SelectedIndex=CrmStore.Current.IsThirdParty(account)?3:0;Search.Text="";CategoryFilter.SelectedIndex=0;InboxView.SelectedIndex=0;
+            findQuery=FindTerm.Text="";FindToggle.IsChecked=false;FindBar.Visibility=Visibility.Collapsed;
+            PinsView.IsChecked=false;limit=80;Timeline.ItemsSource=null;
+            RefreshThreads((account,peer));
+            if(Threads.SelectedItem!=null)Threads.ScrollIntoView(Threads.SelectedItem);
+        }
+    }
+    internal void UpdateUnread(CrmStore.UnreadCount[] counts){
+        void Set(int channel,InfoBadge badge,int count){
+            badge.Value=count;badge.Visibility=count>0?Visibility.Visible:Visibility.Collapsed;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText((ListBoxItem)InboxMode.Items[channel],
+                count>0?$"{count} 条未读消息":"没有未读消息");
+        }
+        var third=CrmStore.Current.AssistantAccounts().Where(a=>a.ThirdParty).Select(a=>a.Key).ToHashSet();
+        Set(0,PrivateUnread,counts.Where(c=>!CrmStore.IsGroupInbox(c.Account) && !third.Contains(c.Account)).Sum(c=>c.Count));
+        Set(3,ThirdUnread,counts.Where(c=>third.Contains(c.Account)).Sum(c=>c.Count));
+        Set(1,SupportUnread,counts.Where(c=>c.Account==CrmStore.SupportInbox).Sum(c=>c.Count));
+        Set(2,VipUnread,counts.Where(c=>c.Account==CrmStore.VipInbox).Sum(c=>c.Count));
+        if(!active)return;
+        if(IsGroupLane)GroupDesk.RefreshUnread();
+        else DataChanged("","");
+    }
+    private void SwitchChannel(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args){
+        if(!active || composer.Composing || GroupDesk.Composing)return;
+        InboxMode.SelectedIndex=(int)sender.Key-(int)Windows.System.VirtualKey.Number1;
+        args.Handled=true;
+    }
+    private void InboxModeChanged(object sender,SelectionChangedEventArgs args){
+        if(!active || updating || GroupDesk==null)return;
+        RememberDraft();
+        Peer.Text="";NewPanel.Visibility=Visibility.Collapsed;
+        SetThread(null);
+        updating=true;
+        try{LoadAssistants(CrmStore.Current.Preference(LastPrivateOwner,""));}finally{updating=false;}
+        PresentInbox();
+        if(!IsGroupLane)RefreshThreads(null);
+        ChatAreaChanged?.Invoke(true);
+    }
+    private void PresentInbox(){
+        ArrangeChannelBar(Shell.ActualWidth);
+        bool groups=IsGroupLane;
+        PrivateRecordsMenu.Visibility=groups?Visibility.Collapsed:Visibility.Visible;
+        AddPrivateOwner.Content="添加"+PrivateRole;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AddPrivateOwner,"添加"+PrivateRole+"账号");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Accounts,"当前"+PrivateRole+"账号");
+        PrivateBody.Visibility=PrivateAccountBar.Visibility=PrivateConnectionBar.Visibility=PrivateTools.Visibility=
+            groups?Visibility.Collapsed:Visibility.Visible;
+        GroupDesk.Visibility=groups?Visibility.Visible:Visibility.Collapsed;
+        if(groups)GroupDesk.Open(InboxMode.SelectedIndex==1?CrmStore.SupportInbox:CrmStore.VipInbox);
+        else {GroupDesk.ClosePane();ReadVisible();}
+    }
+    internal void Leave()
+    {
+        if(!active)return;
+        GroupDesk.ClosePane();
+        ChatAreaChanged?.Invoke(false);
+        StopChatTranslation();
+        profileGeneration++;profileOwner=profilePhone=null;contactOriginal=null;portraitViewer?.Close();
+        categoryTimer.Stop();categoryChanges?.Dispose();categoryChanges=null;
+        RememberDraft();active=false;renderVersion++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;
+        WsDeviceSession.PrivateStateChanged-=QueueRowPortraits;
+        ResetRowPortraits();
+        currentQr=null;Qr.Source=null;Pairing.Visibility=Visibility.Collapsed;
+    }
+    private void BackClick(object sender,RoutedEventArgs e)=>Back?.Invoke();
+    private void EscapeChat(Microsoft.UI.Xaml.Input.KeyboardAccelerator sender,Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if(!active || Visibility!=Visibility.Visible || composer.Composing || GroupDesk.Composing || XamlRoot==null)return;
+        if(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)
+            .Any(p=>p.IsOpen && p.Child is not ToolTip))return;
+        args.Handled=true;
+        if(IsGroupLane){GroupDesk.Deselect();return;}
+        if(current==null)return;
+        conversationDismissed=true;
+        updating=true;
+        try{Threads.SelectedItem=null;}finally{updating=false;}
+        SetThread(null);
+        FlushDrafts();
+        Search.Focus(FocusState.Programmatic);
+    }
+    private void DataChanged(string account,string phone)
+    {
+        if(active && !IsGroupLane && (account.Length==0 || assistantNames.ContainsKey(account)) && !refreshTimer.IsEnabled)refreshTimer.Start();
+    }
+    private void RefreshThreads((string Account,string Phone)? select,bool refreshMessages=true,bool onlyWhenChanged=false)
+    {
+        if(IsGroupLane)return;
+        var list=CrmStore.Current.PrivateThreads(ThirdPrivate);
+        var search=Search.Text.Trim();
+        var scoped=list.Select(x=>x with {Assistant=Assistant(x.Account)}).Select(x=>drafts.TryGetValue((x.Account,x.Phone),out var pending)?x with {DraftPreview=pending}:x)
+            .Where(x=>InboxView.SelectedIndex switch{1=>x.NeedsReply,2=>x.HasDraft,_=>true})
+            .Where(x=>search.Length==0 || x.Title.Contains(search,StringComparison.CurrentCultureIgnoreCase) ||
+                x.Phone.Contains(search,StringComparison.Ordinal) || x.Assistant.Contains(search,StringComparison.CurrentCultureIgnoreCase));
+        var category=(CategoryFilter.SelectedItem as ChatCategory)?.Key;
+        var counts=new Dictionary<string,int>(StringComparer.Ordinal);
+        var matches=new List<CrmStore.DeskThread>();
+        int total=0;
+        foreach(var thread in scoped){
+            total++;
+            bool include=category==null;
+            foreach(var label in thread.Categories){
+                counts[label]=counts.GetValueOrDefault(label)+1;
+                if(label==category)include=true;
+            }
+            if(include)matches.Add(thread);
+        }
+        foreach(var option in categoryOptions)
+            option.UpdateCount(option.Key is null?total:counts.GetValueOrDefault(option.Key));
+        var visible=matches.ToArray();
+        var existing=Threads.ItemsSource as System.Collections.ObjectModel.ObservableCollection<CrmStore.DeskThread>;
+        if(onlyWhenChanged && existing!=null && existing.SequenceEqual(visible))return;
+        ThreadCount.Text=visible.Length.ToString();
+        EmptyRail.Text=category!=null?$"当前筛选下没有「{category}」会话":search.Length>0?"没有匹配的会话":InboxView.SelectedIndex switch{1=>"没有待回复的会话",2=>"没有已保存的草稿",_=>"暂无会话"};
+        EmptyRail.Visibility=visible.Length==0?Visibility.Visible:Visibility.Collapsed;
+        updating=true;
+        if(existing!=null && existing.Count==visible.Length &&
+            existing.Select(x=>(x.Account,x.Phone)).SequenceEqual(visible.Select(x=>(x.Account,x.Phone)))){
+            for(int i=0;i<visible.Length;i++){
+                if(existing[i]!=visible[i])existing[i]=visible[i];
+                else visible[i]=existing[i];
+            }
+        }else Threads.ItemsSource=new System.Collections.ObjectModel.ObservableCollection<CrmStore.DeskThread>(visible);
+        Threads.SelectedItem=select is {} key?visible.FirstOrDefault(x=>x.Account==key.Account && x.Phone==key.Phone):
+            conversationDismissed?null:visible.FirstOrDefault(x=>x.Account==Account);
+        updating=false;
+        var selected=Threads.SelectedItem as CrmStore.DeskThread;
+        bool previewTranslated=current!=null && selected!=null && current.PreviewMessageId==selected.PreviewMessageId &&
+            current.Translation!=selected.Translation;
+        SetThread(selected,refreshMessages || previewTranslated);
+    }
+    private void AccountSelected(object sender,SelectionChangedEventArgs e)
+    {
+        if(active && !updating){
+            RememberAssistant();
+            Feedback.IsOpen=false;RefreshThreads(null);
+        }
+    }
+    private void RememberAssistant()
+    {
+        if(Account.Length==0)return;
+        try{CrmStore.Current.SavePreference(LastPrivateOwner,Account);}
+        catch(Microsoft.Data.Sqlite.SqliteException){Error("当前助理已切换，下次打开时可能需要重新选择。");}
+    }
+    private void ThreadSelected(object sender,SelectionChangedEventArgs e)
+    {
+        if(active && !updating)SetThread(Threads.SelectedItem as CrmStore.DeskThread);
+    }
+    private void SetThread(CrmStore.DeskThread? item,bool refreshMessages=true)
+    {
+        if(item!=null && (IsGroupLane || !assistantNames.ContainsKey(item.Account)))return;
+        if(item!=null)conversationDismissed=false;
+        bool same=current!=null && item!=null && current.Account==item.Account && current.Phone==item.Phone;
+
+        if(!same && current!=null)RememberDraft();
+        updating=true;current=item;
+        if(!same){
+            StopChatTranslation();PinsView.IsChecked=false;PinsView.Visibility=Visibility.Collapsed;
+            limit=80;findQuery="";FindTerm.Text="";FindToggle.IsChecked=false;FindBar.Visibility=Visibility.Collapsed;
+            Draft.Text=item==null?"":drafts.TryGetValue((item.Account,item.Phone),out var draft)?draft:
+                CrmStore.Current.Query("SELECT body FROM draft WHERE account=$p0 AND phone=$p1",item.Account,item.Phone).FirstOrDefault()?[0]??"";
+        }
+        if(item!=null && Account!=item.Account){
+            Accounts.SelectedItem=Accounts.Items.OfType<CrmStore.AssistantAccount>().FirstOrDefault(a=>a.Key==item.Account);
+            RememberAssistant();
+        }
+        CustomerLabels.Text=item?.CategoryLabel??"";
+        CustomerLabels.Visibility=CustomerLabels.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
+        updating=false;AutoDiscover.IsChecked=Account.Length>0 && CrmStore.Current.AutoPrivate(Account);
+        if(!same || profileOwner!=item?.Account || profilePhone!=item?.Phone)RefreshProfile();
+        if(!same)Timeline.ItemsSource=null;
+        if(!same || refreshMessages)RenderTimeline();
+        RenderControls();
+    }
+    private async void RenderTimeline()
+    {
+        int version=++renderVersion;
+        MatchStatus.Visibility=Visibility.Collapsed;
+        if(current==null){Timeline.ItemsSource=null;Title.Text="选择或打开一个会话";ComposerOwner.Text=HeaderPhone.Text="";HeaderPhone.Visibility=Visibility.Collapsed;Older.IsEnabled=false;return;}
+        var thread=current;
+        HeaderPhone.Text=thread.Phone;
+        HeaderPhone.Visibility=thread.Title==thread.Phone?Visibility.Collapsed:Visibility.Visible;
+        Title.Text=thread.Title;ChatPhoto.Initials=thread.Initial;ChatPhoto.DisplayName=thread.Title;
+        ComposerOwner.Text="发送"+PrivateRole+" · "+thread.Assistant+"     /     "+thread.Phone;
+        bool searching=findQuery.Length>0;
+        var query=findQuery;int count=limit+1;bool pinsOnly=PinsView.IsChecked==true;
+        try{
+            var pins=await Task.Run(()=>CrmStore.Current.PrivatePinSummary(thread.Account,thread.Phone));
+            if(!active || version!=renderVersion)return;
+            if(pins.Count==0){pinsOnly=false;PinsView.IsChecked=false;}
+            PinsView.Visibility=pins.Count>0?Visibility.Visible:Visibility.Collapsed;
+            PinsView.Content=pinsOnly?$"返回全部消息  ·  已置顶 {pins.Count} 条":$"已置顶 {pins.Count} 条  ·  {pins.Preview}";
+        }catch(Exception){if(active && version==renderVersion)Error("暂时无法读取置顶消息。");return;}
+        CrmStore.DeskMessage[] rows;
+        if(searching){
+            EmptyTimeline.Visibility=Older.Visibility=Visibility.Collapsed;
+            MatchStatus.Text="正在查找…";MatchStatus.Visibility=Visibility.Visible;
+            try{rows=await Task.Run(()=>CrmStore.Current.FindPrivateMessages(thread.Account,thread.Phone,query,count,pinsOnly));}
+            catch(Exception){if(active && version==renderVersion)MatchStatus.Text="查找失败，请重试。";return;}
+            if(!active || version!=renderVersion)return;
+            MatchStatus.Text="匹配记录 · "+Math.Min(rows.Length,limit)+(rows.Length>limit?"＋":"");
+        }else{
+            try{rows=await Task.Run(()=>CrmStore.Current.PrivateTimeline(thread.Account,thread.Phone,count,pinsOnly));}
+            catch(Exception){if(active && version==renderVersion)Error("读取本地聊天记录失败。");return;}
+            if(!active || version!=renderVersion)return;
+        }
+        Older.Content=searching?"更多匹配记录":"更早记录";
+        EmptyTimeline.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
+        EmptyTimelineLabel.Text=searching?"没有找到包含此关键词的消息":"此会话暂无本地文字";
+        Older.IsEnabled=rows.Length>limit;Older.Visibility=Older.IsEnabled?Visibility.Visible:Visibility.Collapsed;
+        DateTime? lastDate=null;
+        var bubbles=rows.TakeLast(limit).Select(row=>{
+            var at=DateTimeOffset.Parse(row.At).LocalDateTime;
+            var day=lastDate==at.Date?"":at.Date==DateTime.Today?"今天":at.ToString("yyyy-MM-dd");
+            lastDate=at.Date;
+            bool outgoing=row.Direction=="发件";
+            return new Bubble(row.Body,(outgoing?"我":"对方")+" · "+at.ToString("HH:mm"),
+                outgoing?HorizontalAlignment.Right:HorizontalAlignment.Left,day,thread.Account,thread.Phone,row.Key,row.Kind,row.Name,row.Mime){MessageId=row.Id,Pinned=row.Pinned,Translation=row.Translation};
+        }).ToArray();
+        bool followLatest=Timeline.ItemsSource==null;
+        if(Timeline.ItemsSource is System.Collections.ObjectModel.ObservableCollection<Bubble> previous){
+            if(previous.SequenceEqual(bubbles)){
+                readViewport.Rendered(thread.Account,thread.Phone,!searching && !pinsOnly && bubbles.Length>0?thread.Through:0);
+                return;
+            }
+            bool newTail=previous.Count==0 || (bubbles.Length>0 && previous[^1].MessageId!=bubbles[^1].MessageId);
+            var scroller=newTail?CustomerCenter.FindScroll(Timeline):null;
+            followLatest=previous.Count==0 || (newTail && !searching && !pinsOnly && scroller!=null &&
+                scroller.ScrollableHeight-scroller.VerticalOffset<=2);
+            int overlap=Math.Min(previous.Count,bubbles.Length);
+            for(int i=0;i<overlap;i++)
+                if(previous[i]!=bubbles[i])previous[i]=bubbles[i];
+            while(previous.Count>bubbles.Length)previous.RemoveAt(previous.Count-1);
+            for(int i=overlap;i<bubbles.Length;i++)previous.Add(bubbles[i]);
+        }else Timeline.ItemsSource=new System.Collections.ObjectModel.ObservableCollection<Bubble>(bubbles);
+        readViewport.Rendered(thread.Account,thread.Phone,!searching && !pinsOnly && bubbles.Length>0?thread.Through:0);
+        if(followLatest && limit==80 && bubbles.Length>0)Timeline.ScrollIntoView(bubbles[^1]);
+    }
+    private async void RenderControls()
+    {
+        if(!active)return;
+        PrivateRecordsMenu.IsEnabled=!IsGroupLane && Account.Length>0;
+        var device=WsDeviceSession.ForPrivate(Account);
+        var state=device.State switch{
+            "online"=>"已连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
+            "identity-conflict"=>"此 WhatsApp 号已绑定另一收件箱，已停止收录","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
+            "store-error"=>"无法打开本地加密会话","replaced"=>"连接被另一设备会话替代","session-error"=>"登录会话异常","failed"=>"连接中断",_=>"未连接"};
+        Connection.Text=Assistant(Account)+" · "+state;
+        AutoDiscover.IsEnabled=Account.Length>0 && !CrmStore.DemoMode;
+        LoginButton.IsEnabled=Account.Length>0 && !device.Busy && !CrmStore.DemoMode;
+        Disconnect.IsEnabled=device.Busy;
+        ReceiveAttachments.IsEnabled=AutoDiscover.IsEnabled;
+        ReceiveAttachments.IsChecked=Account.Length>0 && CrmStore.Current.ReceiveMediaEnabled(Account);
+        bool ready=current!=null && Account==current.Account && device.State=="online";
+        Reconnect.Visibility=current!=null && !device.Busy && !CrmStore.DemoMode?Visibility.Visible:Visibility.Collapsed;
+        Reconnect.Content=device.HasSavedSession()?"恢复连接":"扫码登录";
+        Attach.IsEnabled=ready && !sending.Contains((Account,current!.Phone));
+        UpdateChatTools();
+        Send.IsEnabled=ready && !draftBlocked && translationRequest==null && !string.IsNullOrWhiteSpace(Draft.Text) && !sending.Contains((Account,current!.Phone));
+        Send.Content=draftBlocked?"含中文":current!=null && sending.Contains((Account,current.Phone))?"发送中…":"发送";
+        Draft.IsEnabled=current!=null;History.IsEnabled=ready;
+        var history=current==null?"":device.History(current.Phone);
+        HistoryState.Text=current!=null && current.Preview.Length>0 && history=="等待设备提供此会话的消息"
+            ?"一对一私聊 · 已有本地记录":history;
+        UpdateProfileConnection(device.State);
+        var qr=device.Image;
+        Pairing.Visibility=qr==null?Visibility.Collapsed:Visibility.Visible;
+        ChatArea.Visibility=qr==null && current!=null?Visibility.Visible:Visibility.Collapsed;
+        bool closed=qr==null && current==null && conversationDismissed && Account.Length>0;
+        ClosedConversation.Visibility=closed?Visibility.Visible:Visibility.Collapsed;
+        Welcome.Visibility=qr==null && current==null && !closed?Visibility.Visible:Visibility.Collapsed;
+        bool autoSync=AutoDiscover.IsChecked==true && CrmStore.Current.AccountHistory(Account);
+        SyncLabel.Text=autoSync?"立即同步":"开启会话自动同步";
+        SyncSummary.Text=device.DirectoryCounts;
+        SyncStatus.Text=string.Join(" · ",new[]{device.ArchiveStatus,device.ChatSyncStatus}.Where(s=>s.Length>0));
+        Dot.Opacity=device.State=="online"?1:.4;
+        SyncList.IsEnabled=!CrmStore.DemoMode && Account.Length>0;
+        WelcomeTitle.Text=device.State=="online"?Assistant(Account)+" 已连接":Assistant(Account)+" · "+state;
+        WelcomeHint.Text=device.State!="online"?"连接后，可在这里查看和回复此账号的私聊。":
+            device.ChatSyncStatus.Length>0?device.ChatSyncStatus:
+            Threads.Items.Count>0?"从左侧选择会话，查看消息或继续聊天。":"同步手机已有的一对一会话，或使用左侧的加号发起聊天。";
+        WelcomeAction.Content=device.State=="online"?SyncLabel.Text:device.HasSavedSession()?"恢复连接":"扫码登录";
+        WelcomeAction.IsEnabled=!CrmStore.DemoMode && Account.Length>0 && (device.State=="online" || !device.Busy);
+        RemoveAssistantButton.IsEnabled=Account.Length>0;
+        if(Account.Length==0){
+            Connection.Text="未选择账号";WelcomeTitle.Text="添加"+PrivateRole+"账号";WelcomeHint.Text="输入账号名称，登录后即可开始聊天。";
+            WelcomeAction.Content="添加"+PrivateRole;WelcomeAction.IsEnabled=true;
+        }
+        PairTitle.Text=Assistant(Account)+" · 扫码登录";
+        if(ReferenceEquals(currentQr,qr))return;
+        currentQr=qr;Qr.Source=null;
+        if(qr==null)return;
+        try{
+            using var bytes=new MemoryStream(qr);using var stream=bytes.AsRandomAccessStream();
+            var bitmap=new BitmapImage();await bitmap.SetSourceAsync(stream);
+            if(active && ReferenceEquals(currentQr,qr))Qr.Source=bitmap;
+        }catch{if(active && ReferenceEquals(currentQr,qr))Error("二维码显示失败，请重新登录。");}
+    }
+    internal void StartLogin(){if(Account.Length>0 && !CrmStore.DemoMode)WsDeviceSession.ForPrivate(Account).ConnectInbox();}
+    private void ConnectClick(object sender,RoutedEventArgs e)=>StartLogin();
+    private void DisconnectClick(object sender,RoutedEventArgs e)=>WsDeviceSession.ForPrivate(Account).PauseInbox();
+    private async void DiscoveryClick(object sender,RoutedEventArgs e)
+    {
+        bool enabled=AutoDiscover.IsChecked==true;var owner=Account;
+        if(enabled){
+            var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="自动收录 "+Assistant(owner)+" 的新私聊",
+                Content="此账号收到或发出的新一对一文字会话将自动进入本机加密消息库。",
+                PrimaryButtonText="启用",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
+            if(await dialog.ShowAsync()!=ContentDialogResult.Primary){AutoDiscover.IsChecked=false;RenderControls();return;}
+        }
+        try{await WsDeviceSession.ForPrivate(owner).SetDiscovery(enabled);}catch(Exception ex){Error(ex.Message);}
+        RenderControls();
+    }
+    private async void AddClick(object sender,RoutedEventArgs e)
+    {
+        try{
+            var owner=Account;var phone=CrmStore.Normalize(Peer.Text);
+            await WsDeviceSession.ForPrivate(owner).AddPeer(phone);
+            if(active && Account==owner){Peer.Text="";CategoryFilter.SelectedIndex=0;InboxView.SelectedIndex=0;NewPanel.Visibility=Visibility.Collapsed;Search.Text="";Feedback.IsOpen=false;RefreshThreads((owner,phone));}
+        }catch(Exception ex){Error(ex.Message);}
+    }
+    private void PhrasesClick(object sender,RoutedEventArgs args)
+    {
+        if(current is not {} thread)return;
+        var menu=new MenuFlyout();
+        var phrases=CrmStore.Current.ReplyPhrases(thread.Account);
+        var remove=new MenuFlyoutSubItem{Text="移除短语"};
+        foreach(var phrase in phrases){
+            var label=phrase.Body.ReplaceLineEndings(" ");
+            if(label.Length>40)label=label[..40]+"…";
+            var insert=new MenuFlyoutItem{Text=label};
+            ToolTipService.SetToolTip(insert,phrase.Body);
+            insert.Click+=(_,_)=>{
+                if(current?.Account!=thread.Account || current.Phone!=thread.Phone)return;
+                int start=Draft.SelectionStart;
+                Draft.SelectedText=phrase.Body;
+                Draft.SelectionStart=Math.Min(start+phrase.Body.Length,Draft.Text.Length);
+                Draft.SelectionLength=0;Draft.Focus(FocusState.Programmatic);
+            };
+            menu.Items.Add(insert);
+            var delete=new MenuFlyoutItem{Text=label};
+            delete.Click+=(_,_)=>{
+                if(current?.Account==thread.Account)CrmStore.Current.RemoveReplyPhrase(thread.Account,phrase.Key);
+            };
+            remove.Items.Add(delete);
+        }
+        if(phrases.Length>0){menu.Items.Add(new MenuFlyoutSeparator());menu.Items.Add(remove);}
+        var add=new MenuFlyoutItem{Text="新增常用回复…"};
+        add.Click+=async (_,_)=>{
+            if(current?.Account!=thread.Account)return;
+            var box=new TextBox{PlaceholderText="输入可重复使用的回复",MaxLength=1000,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinWidth=280};
+            var dialog=new ContentDialog{XamlRoot=XamlRoot,Title=thread.Assistant+" · 新增常用回复",Content=box,PrimaryButtonText="保存",CloseButtonText="取消",IsPrimaryButtonEnabled=false};
+            box.TextChanged+=(_,_)=>dialog.IsPrimaryButtonEnabled=!string.IsNullOrWhiteSpace(box.Text);
+            if(await dialog.ShowAsync()==ContentDialogResult.Primary && current?.Account==thread.Account){
+                try{CrmStore.Current.AddReplyPhrase(thread.Account,box.Text);}
+                catch(Exception ex){Error(ex.Message);}
+            }
+        };
+        menu.Items.Add(add);
+        Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.SetAttachedFlyout(Phrases,menu);
+        menu.ShowAt(Phrases);
+    }
+    private void RememberDraft()
+    {
+        if(current==null)return;
+        drafts[(current.Account,current.Phone)]=Draft.Text;
+        saveTimer.Stop();saveTimer.Start();
+    }
+    private void DraftChanged(object sender,TextChangedEventArgs e)
+    {
+        if(!active || updating || current==null)return;
+        RememberDraft();RenderControls();
+    }
+    private readonly ChatComposerKeys composer;
+    private async void SendClick(object sender,RoutedEventArgs e)=>await SendDraft();
+    private async Task SendDraft()
+    {
+        if(draftBlocked){Error("草稿含中文，当前助理已开启禁止发送中文。可以先翻译草稿。");return;}
+        if(!active || IsGroupLane || current==null || Account!=current.Account || !assistantNames.ContainsKey(Account) || !Send.IsEnabled)return;
+        var key=(current.Account,current.Phone);string body=Draft.Text;
+        if(!sending.Add(key))return;
+        Feedback.IsOpen=false;RenderControls();
+        try{
+            await WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body);
+            if(!drafts.TryGetValue(key,out var latest) || latest==body){
+                CrmStore.Current.ClearSentDraft(key.Account,key.Phone,body);
+                drafts.Remove(key);
+            }
+            if(current?.Account==key.Account && current.Phone==key.Phone && Draft.Text==body)Draft.Text="";
+        }catch(ArgumentException ex){if(current?.Account==key.Account && current.Phone==key.Phone)Error(ex.Message);}
+        catch(Exception){if(current?.Account==key.Account && current.Phone==key.Phone)Error(Assistant(key.Account)+" 的发送未获确认。草稿已保留，请恢复连接并核对记录后再发送。");}
+        finally{sending.Remove(key);RenderControls();}
+    }
+    private async void HistoryClick(object sender,RoutedEventArgs e)
+    {
+        try{if(current!=null)await WsDeviceSession.ForPrivate(Account).RequestHistory(current.Phone);}catch(Exception ex){Error(ex.Message);}
+    }
+    private void OlderClick(object sender,RoutedEventArgs e){limit+=80;RenderTimeline();}
+    private void CopyContactNumber(object sender,RoutedEventArgs e)
+    {
+        if(current!=null && active)CopyChatText(current.Phone,"号码已复制");
+    }
+    private void CopyBubble(object sender,RoutedEventArgs e)
+    {
+        if(sender is Button {DataContext:Bubble bubble} && active && current?.Account==bubble.Account && current.Phone==bubble.Phone)
+            CopyChatText(bubble.Body,"消息已复制");
+    }
+    private void CopyChatText(string value,string confirmation)
+    {
+        if(value.Length==0)return;
+        try{
+            var content=new Windows.ApplicationModel.DataTransfer.DataPackage();
+            content.SetText(value);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(content);
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=confirmation;Feedback.ShowBriefly();
+        }catch(Exception){Error("剪贴板暂不可用，请重试。");}
+    }
+    private void Error(string message){Feedback.Severity=InfoBarSeverity.Warning;Feedback.Message=message;Feedback.ShowBriefly();}
+}

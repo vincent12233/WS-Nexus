@@ -1,0 +1,150 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace WSNexus;
+
+public sealed partial class AppShell
+{
+    private async Task CheckPrivateCategory(string docs)
+    {
+        const string shared="+12025550131",filed="+12025550132";
+        var store=CrmStore.Current;
+        var now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        foreach(string account in new[]{"普通 A","普通 B"}){
+            store.AllowPrivatePeer(account,shared);
+            store.AcceptPrivateText(account,shared,"shared","合成私聊",false,now);
+        }
+        store.AddCustomer(filed,"已建档");
+        store.AllowPrivatePeer("普通 A",filed);
+        store.AcceptPrivateText("普通 A",filed,"filed","已有主档",true,now);
+
+        OpenPrivateInbox();
+        var desk=Operations.MessageInbox;
+        var filters=(GridView)desk.FindName("CategoryFilter");
+        var threads=(ListView)desk.FindName("Threads");
+        var option=filters.Items.Cast<PrivateDesk.ChatCategory>().Single(c=>c.Key=="未进群");
+        filters.SelectedItem=option;
+        await AwaitCenterState(()=>option.Count==2 && threads.Items.Count==2 &&
+            threads.Items.Cast<CrmStore.DeskThread>().All(t=>t.Phone==shared) &&
+            threads.Items.Cast<CrmStore.DeskThread>().Select(t=>t.Account).Distinct().Count()==2,"未建档的同号私聊分账号计数，排除已建档会话");
+        var search=(TextBox)desk.FindName("Search");
+        search.Text=filed;
+        await AwaitCenterState(()=>option.Count==0 && threads.Items.Count==0,"搜索和分类交集");
+        search.Text="";
+        await AwaitCenterState(()=>option.Count==2,"清除搜索恢复数量");
+
+        store.AddCustomer(shared,"刚建档");
+        await AwaitCenterState(()=>filters.SelectedItem==option && threads.Items.Count==0 && option.Count==0,"建档后原筛选自动移除两个会话");
+        filters.SelectedIndex=0;
+        await AwaitCenterState(()=>threads.Items.Count==3 && threads.Items.Cast<CrmStore.DeskThread>().All(t=>t.CustomerId>0),"全部会话和档案关联保留");
+        const string group="123456789@g.us",owner="专用 A",peer="+12025550133";
+        store.ReceiveTargetDirectory(owner,"合成分类群",group,"合成目录");
+        store.ChangeGroupExclusions(owner,[peer],true);
+        var pin=new CrmStore.MemberScopePin(owner,group,"合成分类群");
+        var person=new CrmStore.DeviceMember(peer[1..]+"@s.whatsapp.net",peer);
+        var at=DateTimeOffset.FromUnixTimeSeconds(now);
+        store.AllowPrivatePeer("普通 A",peer);
+        store.AcceptPrivateText("普通 A",peer,"roster","白名单私聊",false,now);
+        async Task ExpectGroup(string label,bool filedPeer=false)
+        {
+            var filter=filters.Items.Cast<PrivateDesk.ChatCategory>().Single(c=>c.Key==label);
+            filters.SelectedItem=filter;
+            await AwaitCenterState(()=>option.Count==(label=="未进群"?1:0) && filter.Count==1 &&
+                threads.Items.Cast<CrmStore.DeskThread>().SingleOrDefault() is { } row &&
+                row.Phone==peer && (row.CustomerId>0)==filedPeer && row.Categories.SequenceEqual(new[]{label}),
+                "私聊分类与群关系一致："+label);
+        }
+        await ExpectGroup("未进群");
+        store.ReceiveDeviceMember(pin,group,person,at,"join","进群");
+        await ExpectGroup("在群");
+        store.ReceiveDeviceMember(pin,group,person,at.AddSeconds(1),"leave","退群");
+        await ExpectGroup("退群");
+        store.ReceiveDeviceMember(pin,group,person,at.AddSeconds(2),"rejoin","进群");
+        await ExpectGroup("在群");
+        store.ReceiveDeviceMember(pin,group,person,at.AddSeconds(3),"remove","退群",removed:true);
+        await ExpectGroup("移除");
+        store.AddCustomer(peer,"补建主档");
+        await ExpectGroup("移除",true);
+        File.WriteAllText(Path.Combine(docs,"private-category.json"),JsonSerializer.Serialize(new {
+            passed=true,beforeFiling=2,afterFiling=0,groupSequence=new[]{"未进群","在群","退群","在群","移除"},keptAfterFiling=true}));
+    }
+
+    private async Task CheckPrivateDesk(string docs)
+    {
+        const string a="普通 A",b="普通 B",phone="+12025550121";
+        var store=CrmStore.Current;
+        store.AllowPrivatePeer(a,phone);store.AllowPrivatePeer(b,phone);
+        var t=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        foreach(var owner in new[]{a,b}){
+            store.EnableAccountHistory(owner);
+            store.AcceptPrivateHistory(owner,[new(phone,"林澈",t)],[]);
+        }
+        store.AcceptPrivateText(a,phone,"shared","A 的测试收件",false,t);
+        store.AcceptPrivateText(a,phone,"answer","A 的测试答复",true,t+1);
+        store.AcceptPrivateText(b,phone,"shared","B 的测试收件",false,t);
+        OpenCenterPage(CenterPage.Find("普通 WS","私聊记录"));
+        Invoke((Button)Operations.FindName("PrivateEntry"));
+        var desk=(PrivateDesk)Operations.FindName("LiveChats");
+        var threads=(ListView)desk.FindName("Threads");
+        var timeline=(ListView)desk.FindName("Timeline");
+        var accounts=(ComboBox)desk.FindName("Accounts");
+        var input=(TextBox)desk.FindName("Draft");
+        var checks=new List<string>();
+        void Check(bool ok,string name){if(!ok)throw new InvalidOperationException(name);checks.Add(name);}
+        await AwaitCenterState(()=>desk.Visibility==Microsoft.UI.Xaml.Visibility.Visible && threads.Items.Count==2,"统一私聊入口");
+        Check(threads.Items.Cast<CrmStore.DeskThread>().Select(x=>x.Account).Distinct().Count()==2,"同号联系人分列 A、B 两条会话");
+        await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="A 的测试答复"),"A 的聊天气泡实际绘制");
+        Check(timeline.Items.Cast<PrivateDesk.Bubble>().Select(x=>x.Alignment).SequenceEqual(new[]{HorizontalAlignment.Left,HorizontalAlignment.Right}),"收件和发件分别显示在左、右侧");
+        input.Text="A 的草稿";
+        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
+        await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="B 的测试收件"),"B 的聊天气泡实际绘制");
+        Check((string)accounts.SelectedItem==b && timeline.Items.Count==1 && input.Text=="","点击会话同时切换发送账号、记录和草稿");
+        accounts.SelectedItem=a;
+        Check(input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");
+        Check(!((Button)desk.FindName("Send")).IsEnabled,"未连接的账号不能发送");
+        var search=(TextBox)desk.FindName("Search");
+        search.Text="没有这个联系人";await NextPaint();
+        Check(threads.Items.Count==0 && ((Grid)desk.FindName("ChatArea")).Visibility==Microsoft.UI.Xaml.Visibility.Collapsed &&
+              ((StackPanel)desk.FindName("Welcome")).Visibility==Microsoft.UI.Xaml.Visibility.Visible,"空列表显示可操作状态并收起输入区");
+        search.Text="普通 A";await NextPaint();
+        Check(threads.Items.Count==1 && timeline.Items.Count==2,"搜索可按账号恢复正确会话");
+        search.Text="";await NextPaint();
+        var view=(ListView)desk.FindName("InboxView");
+        view.SelectedIndex=1;
+        Check(threads.Items.Count==1 && ((CrmStore.DeskThread)threads.Items[0]).Account==b,"待回复按同账号的最近来信筛选");
+        view.SelectedIndex=2;
+        Check(threads.Items.Count==1 && ((CrmStore.DeskThread)threads.Items[0]).Account==a,"草稿筛选只出现有草稿的账号会话");
+        threads.SelectedIndex=0;
+        var find=(Microsoft.UI.Xaml.Controls.Primitives.ToggleButton)desk.FindName("FindToggle");
+        var provider=(Microsoft.UI.Xaml.Automation.Provider.IToggleProvider)Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(find).GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Toggle);
+        provider.Toggle();
+        var term=(TextBox)desk.FindName("FindTerm");term.Text="答复";
+        Invoke((Button)desk.FindName("RunFind"));
+        await AwaitCenterState(()=>timeline.Items.Count==1 && timeline.Items.Cast<PrivateDesk.Bubble>().Single().Body=="A 的测试答复","本地搜索返回实际消息");
+        Check(input.Text=="A 的草稿","搜索历史保留草稿");
+        term.Text="B 的测试收件";Invoke((Button)desk.FindName("RunFind"));
+        await AwaitCenterState(()=>((TextBlock)desk.FindName("EmptyTimelineLabel")).Text.Contains("关键词"),"跨账号文字未进入结果");
+        Check(timeline.Items.Count==0,"无匹配记录显示空状态");
+        provider.Toggle();
+        Check(timeline.Items.Count==2,"退出搜索回到完整会话");
+        store.AddReplyPhrase(a,"稍后联系");
+        var phrases=(Button)desk.FindName("Phrases");Invoke(phrases);
+        var phraseMenu=(MenuFlyout)Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.GetAttachedFlyout(phrases);
+        await AwaitCenterState(()=>phraseMenu.IsOpen,"常用回复菜单");
+        var insert=(MenuFlyoutItem)phraseMenu.Items[0];
+        var invoke=(Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(insert).GetPattern(Microsoft.UI.Xaml.Automation.Peers.PatternInterface.Invoke);
+        invoke.Invoke();
+        await AwaitCenterState(()=>input.Text.Contains("稍后联系"),"短语进入当前草稿");
+        Check(!((Button)desk.FindName("Send")).IsEnabled && timeline.Items.Count==2,"常用回复只写入草稿");
+        view.SelectedIndex=0;
+        await NextPaint();
+        await CaptureCenter(Path.Combine(docs,"私聊工作台.png"));
+        File.WriteAllText(Path.Combine(docs,"private-desk.json"),JsonSerializer.Serialize(checks));
+    }
+}

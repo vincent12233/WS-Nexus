@@ -1,0 +1,19 @@
+bin/
+obj/
+.vs/
+*.user
+
+# Local customer workspaces, protected keys, backups and diagnostics
+DemoWorkspace/
+workspace.key*
+*.wsbackup
+*.db
+*.db-wal
+*.db-shm
+*.etl
+*.nettrace
+*.dmp
+.env
+.env.local
+/tools/GroupBridge/*.pem
+/tools/GroupBridge/*.crx

@@ -1,0 +1,923 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<svg width="1344" height="861" xmlns="http://www.w3.org/2000/svg">
+  <title>fluent-aurora · 客户运营中心</title>
+  <rect width="100%" height="100%" fill="#f5f6f8" />
+  <defs>
+    <clipPath id="clip17">
+      <rect x="0" y="53" width="320" height="808" />
+    </clipPath>
+    <clipPath id="clip24">
+      <rect x="0" y="97" width="320" height="756" />
+    </clipPath>
+    <clipPath id="clip156">
+      <rect x="375" y="243" width="312" height="19" />
+    </clipPath>
+    <clipPath id="clip168">
+      <rect x="346" y="283" width="973" height="559" />
+    </clipPath>
+    <clipPath id="clip176">
+      <rect x="346" y="317" width="973" height="525" />
+    </clipPath>
+  </defs>
+  <g id="ShellRoot-1">
+    <rect x="0" y="0" width="1344" height="861" fill="#F3F3F3" fill-opacity="1" />
+    <g id="TopBar-2">
+      <rect x="0" y="0" width="1344" height="53" fill="#FFFFFF" fill-opacity="1" rx="0" />
+      <g id="BrandTile-3">
+        <rect x="22" y="9" width="34" height="34" fill="#323C86" fill-opacity="1" rx="9" />
+        <text x="30" y="33" font-size="22" font-family="Segoe UI" font-weight="700" fill="#FFFFFF">
+          <tspan x="30" dy="0">N</tspan>
+        </text>
+      </g>
+      <text x="66" y="32" font-size="19" font-family="Segoe UI" font-weight="600" fill="#000000">
+        <tspan x="66" dy="0">WS Nexus</tspan>
+      </text>
+      <text x="164" y="31" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+        <tspan x="164" dy="0">演示工作区</tspan>
+      </text>
+      <g id="StyleStrip-4">
+        <g id="ContentPresenter-5">
+          <text x="942" y="29" font-size="14" font-family="Segoe UI" font-weight="700" fill="#FFFFFF">
+            <tspan x="942" dy="0">Fluent Aurora</tspan>
+          </text>
+        </g>
+        <g id="ContentPresenter-6">
+          <text x="1061" y="30" font-size="14" font-family="Segoe UI" font-weight="400" fill="#222D42">
+            <tspan x="1061" dy="0">Chromatic Pro</tspan>
+          </text>
+        </g>
+        <g id="ContentPresenter-7">
+          <text x="1178" y="30" font-size="14" font-family="Segoe UI" font-weight="400" fill="#222D42">
+            <tspan x="1178" dy="0">Midnight Intelligence</tspan>
+          </text>
+        </g>
+      </g>
+    </g>
+    <g id="PrimaryNav-8">
+      <g id="RootGrid-9">
+        <g id="PaneToggleButtonGrid-10">
+          <g id="ButtonHolderGrid-11">
+            <g id="TogglePaneButton-12">
+              <g id="LayoutRoot-13">
+                <g id="Icon-14" />
+                <g id="ContentPresenter-15" />
+              </g>
+            </g>
+          </g>
+        </g>
+        <g id="RootSplitView-16">
+          <g clip-path="url(#clip17)">
+            <g id="PaneRoot-18">
+              <g id="PaneContentGrid-19">
+                <g id="PaneHeaderContentBorder-20" />
+                <g id="ItemsContainerGrid-21">
+                  <g id="MenuItemsScrollViewer-22">
+                    <g id="Root-23">
+                      <g clip-path="url(#clip24)">
+                        <g id="ScrollContentPresenter-25">
+                          <g id="MenuItemsHost-26">
+                            <g id="NVIRootGrid-27">
+                              <g id="NavigationViewItemPresenter-28">
+                                <g id="LayoutRoot-29">
+                                  <g id="PresenterContentRootGrid-30">
+                                    <g id="ContentGrid-31">
+                                      <g id="IconColumn-32">
+                                        <g id="IconBox-33">
+                                          <g id="Icon-34">
+                                            <text x="16" y="129" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-35">
+                                        <text x="48" y="122" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">今日工作台</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-36">
+                              <g id="NavigationViewItemPresenter-37">
+                                <g id="LayoutRoot-38">
+                                  <g id="PresenterContentRootGrid-39">
+                                    <g id="ContentGrid-40">
+                                      <g id="IconColumn-41">
+                                        <g id="IconBox-42">
+                                          <g id="Icon-43">
+                                            <text x="16" y="169" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-44">
+                                        <text x="48" y="162" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">普通 WS</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-45">
+                              <g id="NavigationViewItemPresenter-46">
+                                <g id="LayoutRoot-47">
+                                  <g id="PresenterContentRootGrid-48">
+                                    <g id="ContentGrid-49">
+                                      <g id="IconColumn-50">
+                                        <g id="IconBox-51">
+                                          <g id="Icon-52">
+                                            <text x="16" y="209" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-53">
+                                        <text x="48" y="202" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">专用 WS</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="CustomerDestination-54">
+                              <g id="NVIRootGrid-55">
+                                <g id="NavigationViewItemPresenter-56">
+                                  <g id="LayoutRoot-57">
+                                    <rect x="4" y="219" width="312" height="36" fill="#000000" fill-opacity="0.04" />
+                                    <g id="PresenterContentRootGrid-58">
+                                      <g id="SelectionIndicator-59" />
+                                      <g id="ContentGrid-60">
+                                        <g id="IconColumn-61">
+                                          <g id="IconBox-62">
+                                            <g id="Icon-63">
+                                              <text x="16" y="249" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                                <tspan x="16" dy="0"></tspan>
+                                              </text>
+                                            </g>
+                                          </g>
+                                        </g>
+                                        <g id="ContentPresenter-64">
+                                          <text x="48" y="242" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="48" dy="0">客户运营中心</tspan>
+                                          </text>
+                                        </g>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-65">
+                              <g id="NavigationViewItemPresenter-66">
+                                <g id="LayoutRoot-67">
+                                  <g id="PresenterContentRootGrid-68">
+                                    <g id="ContentGrid-69">
+                                      <g id="IconColumn-70">
+                                        <g id="IconBox-71">
+                                          <g id="Icon-72">
+                                            <text x="16" y="289" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-73">
+                                        <text x="48" y="282" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">跟进任务</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-74">
+                              <g id="NavigationViewItemPresenter-75">
+                                <g id="LayoutRoot-76">
+                                  <g id="PresenterContentRootGrid-77">
+                                    <g id="ContentGrid-78">
+                                      <g id="IconColumn-79">
+                                        <g id="IconBox-80">
+                                          <g id="Icon-81">
+                                            <text x="16" y="329" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-82">
+                                        <text x="48" y="322" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">采集任务</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-83">
+                              <g id="NavigationViewItemPresenter-84">
+                                <g id="LayoutRoot-85">
+                                  <g id="PresenterContentRootGrid-86">
+                                    <g id="ContentGrid-87">
+                                      <g id="IconColumn-88">
+                                        <g id="IconBox-89">
+                                          <g id="Icon-90">
+                                            <text x="16" y="369" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-91">
+                                        <text x="48" y="362" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">通知</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-92">
+                              <g id="NavigationViewItemPresenter-93">
+                                <g id="LayoutRoot-94">
+                                  <g id="PresenterContentRootGrid-95">
+                                    <g id="ContentGrid-96">
+                                      <g id="IconColumn-97">
+                                        <g id="IconBox-98">
+                                          <g id="Icon-99">
+                                            <text x="16" y="409" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-100">
+                                        <text x="48" y="402" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">AI 智能中心</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-101">
+                              <g id="NavigationViewItemPresenter-102">
+                                <g id="LayoutRoot-103">
+                                  <g id="PresenterContentRootGrid-104">
+                                    <g id="ContentGrid-105">
+                                      <g id="IconColumn-106">
+                                        <g id="IconBox-107">
+                                          <g id="Icon-108">
+                                            <text x="16" y="449" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-109">
+                                        <text x="48" y="442" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">数据分析</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-110">
+                              <g id="NavigationViewItemPresenter-111">
+                                <g id="LayoutRoot-112">
+                                  <g id="PresenterContentRootGrid-113">
+                                    <g id="ContentGrid-114">
+                                      <g id="IconColumn-115">
+                                        <g id="IconBox-116">
+                                          <g id="Icon-117">
+                                            <text x="16" y="489" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-118">
+                                        <text x="48" y="482" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">数据中心</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="NVIRootGrid-119">
+                              <g id="NavigationViewItemPresenter-120">
+                                <g id="LayoutRoot-121">
+                                  <g id="PresenterContentRootGrid-122">
+                                    <g id="ContentGrid-123">
+                                      <g id="IconColumn-124">
+                                        <g id="IconBox-125">
+                                          <g id="Icon-126">
+                                            <text x="16" y="529" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                              <tspan x="16" dy="0"></tspan>
+                                            </text>
+                                          </g>
+                                        </g>
+                                      </g>
+                                      <g id="ContentPresenter-127">
+                                        <text x="48" y="522" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                          <tspan x="48" dy="0">系统管理</tspan>
+                                        </text>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+              <g id="HCPaneBorder-128" />
+            </g>
+          </g>
+          <g id="ContentRoot-129">
+            <g id="ContentGrid-130">
+              <rect x="320" y="53" width="1024" height="808" fill="#FFFFFF" fill-opacity="0.5" />
+              <g id="ContentPresenter-131">
+                <g id="Customers-132">
+                  <g id="CanvasRoot-133">
+                    <rect x="321" y="54" width="1023" height="807" fill="#F1F3FA" fill-opacity="1" />
+                    <g id="Drawer-134">
+                      <g id="ContentRoot-135">
+                        <g id="Workspace-136">
+                          <g id="PageHeading-137">
+                            <text x="345" y="100" font-size="28" font-family="Segoe UI" font-weight="600" fill="#000000">
+                              <tspan x="345" dy="0">客户运营中心</tspan>
+                            </text>
+                            <text x="529" y="95" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                              <tspan x="529" dy="0">本地加密资料库</tspan>
+                            </text>
+                          </g>
+                          <g id="NavigationPanel-138">
+                            <g id="CategoryTabs-139">
+                              <g id="ContentPresenter-140">
+                                <rect x="358" y="131" width="26" height="26" fill="#DCEAFF" fill-opacity="1" rx="6" />
+                                <text x="358" y="152" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#215CB1">
+                                  <tspan x="358" dy="0"></tspan>
+                                </text>
+                                <text x="391" y="149" font-size="14" font-family="Segoe UI" font-weight="700" fill="#FFFFFF">
+                                  <tspan x="391" dy="0">主档案</tspan>
+                                </text>
+                                <text x="454" y="148" font-size="12" font-family="Segoe UI" font-weight="400" fill="#FFFFFF">
+                                  <tspan x="454" dy="0">9</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-141">
+                                <rect x="499" y="132" width="26" height="26" fill="#FCE3D8" fill-opacity="1" rx="6" />
+                                <text x="499" y="153" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#A84423">
+                                  <tspan x="499" dy="0"></tspan>
+                                </text>
+                                <text x="532" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="532" dy="0">热聊</tspan>
+                                </text>
+                                <text x="595" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="595" dy="0">4</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-142">
+                                <rect x="640" y="132" width="26" height="26" fill="#FFE9AE" fill-opacity="1" rx="6" />
+                                <text x="640" y="150" font-size="16" font-family="Segoe UI Symbol" font-weight="400" fill="#885A09">
+                                  <tspan x="640" dy="0">♛</tspan>
+                                </text>
+                                <text x="673" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="673" dy="0">VIP</tspan>
+                                </text>
+                                <text x="736" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="736" dy="0">3</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-143">
+                                <rect x="781" y="132" width="26" height="26" fill="#EEE2FB" fill-opacity="1" rx="6" />
+                                <text x="781" y="153" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#7244A1">
+                                  <tspan x="781" dy="0"></tspan>
+                                </text>
+                                <text x="814" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="814" dy="0">跟票</tspan>
+                                </text>
+                                <text x="877" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="877" dy="0">2</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-144">
+                                <rect x="922" y="132" width="26" height="26" fill="#D4F1ED" fill-opacity="1" rx="6" />
+                                <text x="922" y="153" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#106E76">
+                                  <tspan x="922" dy="0"></tspan>
+                                </text>
+                                <text x="955" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="955" dy="0">报名</tspan>
+                                </text>
+                                <text x="1018" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="1018" dy="0">2</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-145">
+                                <rect x="1063" y="132" width="26" height="26" fill="#E2E4FE" fill-opacity="1" rx="6" />
+                                <text x="1063" y="153" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#4F52A3">
+                                  <tspan x="1063" dy="0"></tspan>
+                                </text>
+                                <text x="1096" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="1096" dy="0">开户</tspan>
+                                </text>
+                                <text x="1159" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="1159" dy="0">1</tspan>
+                                </text>
+                              </g>
+                              <g id="ContentPresenter-146">
+                                <rect x="1204" y="132" width="26" height="26" fill="#DAF2DD" fill-opacity="1" rx="6" />
+                                <text x="1204" y="153" font-size="16" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#247349">
+                                  <tspan x="1204" dy="0"></tspan>
+                                </text>
+                                <text x="1237" y="150" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="1237" dy="0">入金</tspan>
+                                </text>
+                                <text x="1300" y="149" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="1300" dy="0">1</tspan>
+                                </text>
+                              </g>
+                            </g>
+                          </g>
+                          <g id="Sheet-147">
+                            <rect x="345" y="180" width="975" height="663" fill="#FFFFFF" fill-opacity="1" rx="9" />
+                            <g id="SectionTitle-148">
+                              <text x="364" y="215" font-size="20" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                <tspan x="364" dy="0">客户主档案</tspan>
+                              </text>
+                            </g>
+                            <g id="CountText-149">
+                              <text x="477" y="215" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="477" dy="0">9 位客户</tspan>
+                              </text>
+                            </g>
+                            <g id="ContentPresenter-150">
+                              <text x="1147" y="215" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="1147" dy="0">新建主档</tspan>
+                              </text>
+                            </g>
+                            <g id="ContentPresenter-151">
+                              <text x="1233" y="215" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="1233" dy="0">业务登记</tspan>
+                              </text>
+                            </g>
+                            <g id="SearchBox-152">
+                              <g id="BorderElement-153">
+                                <rect x="364" y="237" width="330" height="32" fill="#FFFFFF" fill-opacity="0.7" rx="4" />
+                              </g>
+                              <g id="ContentElement-154">
+                                <g id="Root-155">
+                                  <g clip-path="url(#clip156)">
+                                    <g id="ScrollContentPresenter-157" />
+                                  </g>
+                                </g>
+                              </g>
+                              <g id="PlaceholderTextContentPresenter-158">
+                                <text x="365" y="252" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="365" dy="0">搜索姓名、号码、城市或职业</tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="InvestorFilter-159">
+                              <g id="LayoutRoot-160">
+                                <g id="Background-161">
+                                  <rect x="1067" y="237" width="118" height="32" fill="#FFFFFF" fill-opacity="0.7" rx="4" />
+                                </g>
+                                <g id="ContentPresenter-162">
+                                  <text x="1079" y="257" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                    <tspan x="1079" dy="0">全部身份</tspan>
+                                  </text>
+                                </g>
+                                <g id="DropDownGlyph-163" />
+                              </g>
+                            </g>
+                            <g id="CopyNumbers-164">
+                              <g id="ContentPresenter-165">
+                                <text x="1205" y="257" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="1205" dy="0">复制所选号码</tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="HorizontalTable-166">
+                              <g id="Root-167">
+                                <g clip-path="url(#clip168)">
+                                  <g id="ScrollContentPresenter-169">
+                                    <g id="TableGrid-170">
+                                      <g id="HeaderBand-171">
+                                        <rect x="346" y="283" width="973" height="34" fill="#EBEFF8" fill-opacity="1" rx="0" />
+                                        <g id="TableHead-172">
+                                          <text x="361" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="361" dy="0">选</tspan>
+                                          </text>
+                                          <text x="401" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="401" dy="0">#</tspan>
+                                          </text>
+                                          <text x="437" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="437" dy="0">头像</tspan>
+                                          </text>
+                                          <text x="489" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="489" dy="0">原始号码</tspan>
+                                          </text>
+                                          <text x="642" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="642" dy="0">标准号码</tspan>
+                                          </text>
+                                          <text x="770" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="770" dy="0">职业</tspan>
+                                          </text>
+                                          <text x="848" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="848" dy="0">所在城市</tspan>
+                                          </text>
+                                          <text x="928" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="928" dy="0">年龄</tspan>
+                                          </text>
+                                          <text x="976" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="976" dy="0">股民 / 投资年限</tspan>
+                                          </text>
+                                          <text x="1090" y="304" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                            <tspan x="1090" dy="0">备注</tspan>
+                                          </text>
+                                        </g>
+                                      </g>
+                                      <g id="RowList-173">
+                                        <g id="ScrollViewer-174">
+                                          <g id="Root-175">
+                                            <g clip-path="url(#clip176)">
+                                              <g id="ScrollContentPresenter-177">
+                                                <g id="Root-178">
+                                                  <g id="RootGrid-179">
+                                                    <g id="NormalRectangle-180" />
+                                                    <g id="CheckGlyph-181" />
+                                                  </g>
+                                                  <text x="401" y="347" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">01</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-182">
+                                                    <g id="InitialsTextBlock-183">
+                                                      <text x="446" y="351.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#215CB1">
+                                                        <tspan x="446" dy="0">林</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="347" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (415) 555-0101</tspan>
+                                                  </text>
+                                                  <text x="642" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+14155550101</tspan>
+                                                  </text>
+                                                  <text x="770" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">建筑师</tspan>
+                                                  </text>
+                                                  <text x="848" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">旧金山</tspan>
+                                                  </text>
+                                                  <text x="928" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">34</tspan>
+                                                  </text>
+                                                  <text x="976" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">是 · 6 年</tspan>
+                                                  </text>
+                                                  <text x="1090" y="347" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">偏好下午沟通</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-184">
+                                                  <g id="RootGrid-185">
+                                                    <g id="NormalRectangle-186" />
+                                                    <g id="CheckGlyph-187" />
+                                                  </g>
+                                                  <text x="401" y="399" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">02</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-188">
+                                                    <g id="InitialsTextBlock-189">
+                                                      <text x="446" y="403.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#A84423">
+                                                        <tspan x="446" dy="0">周</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="399" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (206) 555-0102</tspan>
+                                                  </text>
+                                                  <text x="642" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+12065550102</tspan>
+                                                  </text>
+                                                  <text x="770" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">产品经理</tspan>
+                                                  </text>
+                                                  <text x="848" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">西雅图</tspan>
+                                                  </text>
+                                                  <text x="928" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">29</tspan>
+                                                  </text>
+                                                  <text x="976" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">是 · 3 年</tspan>
+                                                  </text>
+                                                  <text x="1090" y="399" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">周五安排跟进</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-190">
+                                                  <g id="RootGrid-191">
+                                                    <g id="NormalRectangle-192" />
+                                                    <g id="CheckGlyph-193" />
+                                                  </g>
+                                                  <text x="401" y="451" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">03</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-194">
+                                                    <g id="InitialsTextBlock-195">
+                                                      <text x="446" y="455.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#885A09">
+                                                        <tspan x="446" dy="0">许</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="451" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (212) 555-0103</tspan>
+                                                  </text>
+                                                  <text x="642" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+12125550103</tspan>
+                                                  </text>
+                                                  <text x="770" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">工程师</tspan>
+                                                  </text>
+                                                  <text x="848" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">纽约</tspan>
+                                                  </text>
+                                                  <text x="928" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">42</tspan>
+                                                  </text>
+                                                  <text x="976" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">是 · 12 年</tspan>
+                                                  </text>
+                                                  <text x="1090" y="451" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">关注长期配置</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-196">
+                                                  <g id="RootGrid-197">
+                                                    <g id="NormalRectangle-198" />
+                                                    <g id="CheckGlyph-199" />
+                                                  </g>
+                                                  <text x="401" y="503" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">04</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-200">
+                                                    <g id="InitialsTextBlock-201">
+                                                      <text x="446" y="507.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#7244A1">
+                                                        <tspan x="446" dy="0">沈</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="503" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (617) 555-0104</tspan>
+                                                  </text>
+                                                  <text x="642" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+16175550104</tspan>
+                                                  </text>
+                                                  <text x="770" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">教师</tspan>
+                                                  </text>
+                                                  <text x="848" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">波士顿</tspan>
+                                                  </text>
+                                                  <text x="928" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">36</tspan>
+                                                  </text>
+                                                  <text x="976" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">否</tspan>
+                                                  </text>
+                                                  <text x="1090" y="503" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">首次联系</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-202">
+                                                  <g id="RootGrid-203">
+                                                    <g id="NormalRectangle-204" />
+                                                    <g id="CheckGlyph-205" />
+                                                  </g>
+                                                  <text x="401" y="555" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">05</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-206">
+                                                    <g id="InitialsTextBlock-207">
+                                                      <text x="446" y="559.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#106E76">
+                                                        <tspan x="446" dy="0">陆</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="555" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (312) 555-0105</tspan>
+                                                  </text>
+                                                  <text x="642" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+13125550105</tspan>
+                                                  </text>
+                                                  <text x="770" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">设计师</tspan>
+                                                  </text>
+                                                  <text x="848" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">芝加哥</tspan>
+                                                  </text>
+                                                  <text x="928" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">31</tspan>
+                                                  </text>
+                                                  <text x="976" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">未知</tspan>
+                                                  </text>
+                                                  <text x="1090" y="555" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">待补充投资经历</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-208">
+                                                  <g id="RootGrid-209">
+                                                    <g id="NormalRectangle-210" />
+                                                    <g id="CheckGlyph-211" />
+                                                  </g>
+                                                  <text x="401" y="607" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">06</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-212">
+                                                    <g id="InitialsTextBlock-213">
+                                                      <text x="446" y="611.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#4F52A3">
+                                                        <tspan x="446" dy="0">程</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="607" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (415) 555-0106</tspan>
+                                                  </text>
+                                                  <text x="642" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+14155550106</tspan>
+                                                  </text>
+                                                  <text x="770" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">—</tspan>
+                                                  </text>
+                                                  <text x="848" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">旧金山</tspan>
+                                                  </text>
+                                                  <text x="928" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">—</tspan>
+                                                  </text>
+                                                  <text x="976" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">未知</tspan>
+                                                  </text>
+                                                  <text x="1090" y="607" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">等待客户确认资料</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-214">
+                                                  <g id="RootGrid-215">
+                                                    <g id="NormalRectangle-216" />
+                                                    <g id="CheckGlyph-217" />
+                                                  </g>
+                                                  <text x="401" y="659" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">07</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-218">
+                                                    <g id="InitialsTextBlock-219">
+                                                      <text x="446" y="663.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#247349">
+                                                        <tspan x="446" dy="0">苏</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="659" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (206) 555-0107</tspan>
+                                                  </text>
+                                                  <text x="642" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+12065550107</tspan>
+                                                  </text>
+                                                  <text x="770" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">会计师</tspan>
+                                                  </text>
+                                                  <text x="848" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">西雅图</tspan>
+                                                  </text>
+                                                  <text x="928" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">38</tspan>
+                                                  </text>
+                                                  <text x="976" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">是 · 8 年</tspan>
+                                                  </text>
+                                                  <text x="1090" y="659" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">已确认报名</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-220">
+                                                  <g id="RootGrid-221">
+                                                    <g id="NormalRectangle-222" />
+                                                    <g id="CheckGlyph-223" />
+                                                  </g>
+                                                  <text x="401" y="711" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">08</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-224">
+                                                    <g id="InitialsTextBlock-225">
+                                                      <text x="446" y="715.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#215CB1">
+                                                        <tspan x="446" dy="0">江</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="711" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (512) 555-0108</tspan>
+                                                  </text>
+                                                  <text x="642" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+15125550108</tspan>
+                                                  </text>
+                                                  <text x="770" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">研究员</tspan>
+                                                  </text>
+                                                  <text x="848" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">奥斯汀</tspan>
+                                                  </text>
+                                                  <text x="928" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">27</tspan>
+                                                  </text>
+                                                  <text x="976" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">否</tspan>
+                                                  </text>
+                                                  <text x="1090" y="711" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">偏好文字沟通</tspan>
+                                                  </text>
+                                                </g>
+                                                <g id="Root-226">
+                                                  <g id="RootGrid-227">
+                                                    <g id="NormalRectangle-228" />
+                                                    <g id="CheckGlyph-229" />
+                                                  </g>
+                                                  <text x="401" y="763" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="401" dy="0">09</tspan>
+                                                  </text>
+                                                  <g id="RootGrid-230">
+                                                    <g id="InitialsTextBlock-231">
+                                                      <text x="446" y="767.44" font-size="13.44" font-family="Segoe UI" font-weight="600" fill="#A84423">
+                                                        <tspan x="446" dy="0">叶</tspan>
+                                                      </text>
+                                                    </g>
+                                                  </g>
+                                                  <text x="489" y="763" font-size="13" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                                    <tspan x="489" dy="0">+1 (212) 555-0109</tspan>
+                                                  </text>
+                                                  <text x="642" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="642" dy="0">+12125550109</tspan>
+                                                  </text>
+                                                  <text x="770" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="770" dy="0">编辑</tspan>
+                                                  </text>
+                                                  <text x="848" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="848" dy="0">纽约</tspan>
+                                                  </text>
+                                                  <text x="928" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="928" dy="0">33</tspan>
+                                                  </text>
+                                                  <text x="976" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="976" dy="0">是 · 4 年</tspan>
+                                                  </text>
+                                                  <text x="1090" y="763" font-size="13" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                                    <tspan x="1090" dy="0">下周回访</tspan>
+                                                  </text>
+                                                </g>
+                                              </g>
+                                            </g>
+                                          </g>
+                                        </g>
+                                      </g>
+                                    </g>
+                                  </g>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

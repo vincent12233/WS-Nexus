@@ -1,0 +1,66 @@
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Roster" xml:space="preserve">
+    <value>成员名册</value>
+  </data>
+  <data name="Events" xml:space="preserve">
+    <value>进退群</value>
+  </data>
+  <data name="Speech" xml:space="preserve"><value>群发言</value></data>
+  <data name="Reads" xml:space="preserve">
+    <value>指定阅读</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>搜索姓名、号码或记录</value>
+  </data>
+  <data name="GroupSearch" xml:space="preserve">
+    <value>搜索群名或编号</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>下一页</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>上一页</value>
+  </data>
+  <data name="Targets" xml:space="preserve">
+    <value>查看目标名单</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>返回追踪列表</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>重试选中事件</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>合成数据 · 本地演示工作区</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>本地群目录与成员事件 · 专用 WS · WhatsApp Web 未连接</value>
+  </data>
+  <data name="GroupSettings" xml:space="preserve"><value>群组设置</value></data>
+  <data name="RegisterEvent" xml:space="preserve"><value>登记成员事件</value></data>
+  <data name="RegisterTracking" xml:space="preserve"><value>登记追踪消息</value></data>
+  <data name="RegisterReceipt" xml:space="preserve"><value>登记回执</value></data>
+  <data name="MemberEvents" xml:space="preserve"><value>进退记录</value></data>
+  <data name="FindMember" xml:space="preserve"><value>定位成员</value></data>
+  <data name="ClearMember" xml:space="preserve"><value>清除成员筛选</value></data>
+  <data name="ReturnGroup" xml:space="preserve"><value>返回群组</value></data>
+  <data name="ViewReceipts" xml:space="preserve"><value>成员回执</value></data>
+  <data name="BackToReceipts" xml:space="preserve"><value>返回成员回执</value></data>
+  <data name="ReceiptCounts" xml:space="preserve"><value>已读 {0}　 确认未读 {1}　 未知 {2}　 不适用 {3}　 有效目标 {4}</value></data>
+  <data name="UnavailableTracking" xml:space="preserve"><value>追踪消息当前不可用</value></data>
+  <data name="BackToNotices" xml:space="preserve"><value>返回提醒列表</value></data>
+  <data name="ConfirmNotice" xml:space="preserve"><value>确认此提醒</value></data>
+  <data name="VerifyIdentity" xml:space="preserve"><value>核对成员号码</value></data>
+</root>

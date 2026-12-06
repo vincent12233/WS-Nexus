@@ -1,0 +1,34 @@
+<UserControl x:Class="WSNexus.BusinessTrendView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:automation="using:Microsoft.UI.Xaml.Automation">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Border VerticalAlignment="Top" Padding="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8"
+                BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+            <StackPanel Spacing="12">
+                <TextBlock Text="业务登记周 K 线" FontSize="21" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ComboBox x:Name="Period" SelectedIndex="1" SelectionChanged="FilterChanged" automation:AutomationProperties.Name="统计周期">
+                        <ComboBoxItem Content="近 4 周"/><ComboBoxItem Content="近 8 周"/><ComboBoxItem Content="近 12 周"/>
+                    </ComboBox>
+                    <ComboBox x:Name="Kind" SelectedIndex="0" SelectionChanged="FilterChanged" automation:AutomationProperties.Name="业务类型">
+                        <ComboBoxItem Content="全部业务"/><ComboBoxItem Content="跟票"/><ComboBoxItem Content="报名"/><ComboBoxItem Content="开户"/><ComboBoxItem Content="入金"/>
+                    </ComboBox>
+                </StackPanel>
+                <HyperlinkButton Padding="0" Click="OpenMetric" Tag="period"><TextBlock x:Name="RangeLabel" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"/></HyperlinkButton>
+                <TextBlock Text="空心上涨　实心下降　横线持平" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <Grid Height="212" x:Name="PlotArea">
+                    <Canvas x:Name="Plot" SizeChanged="PlotSizeChanged"/>
+                    <TextBlock x:Name="Empty" Visibility="Collapsed" Text="所选时段没有业务登记" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                </Grid>
+                <HyperlinkButton Padding="0" Click="OpenMetric" Tag="week"><TextBlock x:Name="WeekTitle" FontWeight="SemiBold" FontSize="16"/></HyperlinkButton>
+                <StackPanel x:Name="WeekValues" Orientation="Horizontal" Spacing="8"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="该周业务转化" Click="OpenWeeklyReport" Tag="业务转化"/>
+                    <Button x:Name="WeekDeposits" Content="该周入金汇总" Click="OpenWeeklyReport" Tag="入金汇总"/>
+                </StackPanel>
+                <TextBlock Text="单位为笔。开、收是当周首日与末日的登记数，高、低是单日最多与最少笔数。本周统计至今天。" TextWrapping="Wrap"
+                           FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+        </Border>
+    </ScrollViewer>
+</UserControl>

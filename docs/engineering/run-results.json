@@ -1,0 +1,14 @@
+{
+  "commit": "df7acd53ef3bd016dad2ab641c1285de04b3c4c7",
+  "sdk": "11.0.100",
+  "workflow": 67,
+  "native": 24,
+  "productSha256": "E57D95EDD965B8873626E78E145BCC25AB657C6B3A539256049D85A1F85D09C5",
+  "package": {
+    "Package": "WS-Nexus-win-x64-C266B38E7614.zip",
+    "SHA256": "2EA67283816EA79F84CC5C4D6CBF7B13F839892D61A9A97FD1CC9A7C4B178BB9",
+    "ShortcutVerified": true,
+    "GuiExit": 0,
+    "NativePasses": 24
+  }
+}

@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace WSNexus;
+
+public sealed partial class AppShell
+{
+    private async Task CheckCustomerRecords(string docs)
+    {
+        var verified=new List<string>();
+        void Check(bool valid,string description)
+        {
+            if(!valid)throw new InvalidOperationException(description);
+            verified.Add(description);
+        }
+        var store=CrmStore.Current;
+        int AddClient(string phone,string name)
+        {
+            store.AddCustomer(phone,name);
+            return int.Parse(store.Query("SELECT id FROM customer WHERE phone=$p0",phone).Single()[0]);
+        }
+        int owner=AddClient("+12025550196","联查合成甲"),other=AddClient("+12025550197","联查合成乙");
+        var day=DateTime.Today;
+        for(int i=1;i<=7;i++)store.Register(owner,Section.Stock,"合成标的"+i,"跟进中",day,null,"",fields:new(){["标的代码"]="合成标的"+i});
+        store.Register(other,Section.Stock,"乙专属标的","跟进中",day,null,"");
+        store.Register(owner,Section.Registration,"合成活动","待确认",day,null,"");
+        store.Register(owner,Section.Account,"合成平台","办理中",day,null,"");
+        store.Register(owner,Section.Deposit,"入金甲","待核实",day,20m,"USD");
+        store.Register(owner,Section.Deposit,"入金乙","待核实",day,30m,"USD");
+        store.SetCustomerFlag(owner,Section.Active,true);store.SetCustomerFlag(owner,Section.Vip,true);
+        store.AddTask(owner,"确认报名资料",day);store.AddTask(other,"乙专属回访",day);
+        NavigateModule("客户运营中心");Customers.OpenMaster(owner);await Customers.DirectoryReady;
+        var area=(ComboBox)Customers.FindName("RecordArea");
+        var items=(StackPanel)Customers.FindName("RecordItems");
+        var add=(Button)Customers.FindName("RecordAdd");
+        var note=(TextBox)Customers.FindName("DetailNotes");
+        var query=(TextBox)Customers.FindName("SearchBox");
+        string VisibleText()=>string.Join("\n",Under<TextBlock>(items).Select(b=>b.Text));
+        async Task Select(int index){area.SelectedIndex=index;await Customers.RecordsReady;}
+        async Task<ContentDialog> OpenDialog(string title)
+        {
+            ContentDialog? Find()=>VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).SelectMany(p=>Under<ContentDialog>(p.Child))
+                .FirstOrDefault(d=>Equals(d.Title,title) && Under<Button>(d).Any(b=>b.IsLoaded && Equals(b.Content,d.PrimaryButtonText)));
+            await AwaitCenterState(()=>Find()!=null,title);return Find()!;
+        }
+        query.Text="+12025550196";await Customers.DirectoryReady;
+        note.Text="临时备注未保存";
+        Check(((TextBlock)Customers.FindName("RecordFlags")).Text=="热聊 · VIP","同一主档显示热聊、VIP双标记");
+        await Select(1);string first=VisibleText();
+        Check(items.Children.Count==6 && first.Contains("合成标的") && !first.Contains("乙专属"),"跟票分页只显示当前客户");
+        var next=(Button)Customers.FindName("RecordNext");
+        Invoke(next);await AwaitCenterState(()=>items.Children.Count==1 && VisibleText().Contains("合成标的"),"跟票下一页");
+        var single=VisibleText();
+        Check(!first.Contains(single.Split('\n')[0]) && !next.IsEnabled,"第七笔独立登记可访问");
+        Invoke(Under<Button>(items).Single());var edit=await OpenDialog("更新业务状态");
+        var code=Under<TextBox>(edit).First(b=>Equals(b.Header,"标的代码"));
+        Check(single.Contains(code.Text) && code.Text.Length>0,"从翻页后的行打开对应原登记");
+        edit.Hide();await NextPaint();
+        await Select(2);
+        Check(items.Children.Count==1 && VisibleText().Contains("合成活动") && add.Visibility==Visibility.Collapsed,"报名显示唯一原单并提供编辑");
+        await Select(3);
+        Check(items.Children.Count==1 && VisibleText().Contains("合成平台") && add.Visibility==Visibility.Collapsed,"开户显示唯一原单并提供编辑");
+        await Select(4);
+        Check(items.Children.Count==2 && VisibleText().Contains("入金甲") && VisibleText().Contains("入金乙") && add.Visibility==Visibility.Visible,"入金逐笔展示并可追加");
+        await CaptureCenter(Path.Combine(docs,"客户入金联查.png"));
+        Invoke(add);var deposit=await OpenDialog("入金登记");deposit.Hide();await NextPaint();
+        Check(store.ReadDirectory(Section.Deposit,"",0,0,0,10,customerId:owner).Total==2,"取消新增不写入入金记录");
+        await Select(5);
+        Check(VisibleText().Contains("确认报名资料") && !VisibleText().Contains("乙专属"),"跟进列表按当前客户隔离");
+        Invoke(Under<Button>(items).Single());var visit=await OpenDialog("登记回访");
+        Under<TextBox>(visit).Single(t=>Equals(t.Header,"沟通记录")).Text="已确认合成报名资料";
+        Invoke(Under<Button>(visit).First(b=>Equals(b.Content,visit.PrimaryButtonText)));
+        await AwaitCenterState(()=>VisibleText().Contains("已确认合成报名资料") && VisibleText().Contains("已完成"),"回访与任务状态同步");
+        Check(store.History(owner).Count(r=>r[1]=="回访记录" && r[2].Contains("已确认合成报名资料"))==1 &&
+            store.Query("SELECT done FROM task WHERE customer_id=$p0",other).Single()[0]=="0","回访只完成当前客户任务并生成一条历史");
+        await CaptureCenter(Path.Combine(docs,"客户跟进联查.png"));
+        await Select(0);
+        Check(note.Text=="临时备注未保存" && query.Text=="+12025550196" && Customers.DetailCustomerId==owner,"返回档案保留备注草稿、客户与名单查询");
+        area.SelectedIndex=1;Customers.OpenMaster(other);await Select(1);await Customers.DirectoryReady;
+        Check(items.Children.Count==1 && VisibleText().Contains("乙专属标的") && !VisibleText().Contains("合成标的"),"快速切换客户后旧查询不能覆盖新客户");
+        await Select(2);
+        Check(items.Children.Count==0 && add.Visibility==Visibility.Visible,"无报名客户提供首次登记");
+        foreach(var category in new[]{Section.Active,Section.Vip}){
+            Customers.Navigate(category);await Customers.DirectoryReady;Customers.ShowProfile(owner);await Select(4);
+            Check(Customers.CurrentCategory==(category==Section.Active?"热聊":"VIP") && items.Children.Count==2 && VisibleText().Contains("入金甲"),"在"+Customers.CurrentCategory+"名单联查同一客户的入金");
+        }
+        File.WriteAllText(Path.Combine(docs,"customer-records.json"),JsonSerializer.Serialize(verified));
+    }
+}

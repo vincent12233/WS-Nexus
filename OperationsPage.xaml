@@ -1,0 +1,240 @@
+<UserControl x:Class="WSNexus.OperationsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:automation="using:Microsoft.UI.Xaml.Automation" xmlns:local="using:WSNexus">
+    <UserControl.Resources>
+        <local:AssistantNameConverter x:Key="RecordAssistantNames"/>
+        <DataTemplate x:Key="RecordAssistantLabel"><TextBlock Text="{Binding Converter={StaticResource RecordAssistantNames}}"/></DataTemplate>
+        <DataTemplate x:Key="LedgerMetrics" x:DataType="local:ActivityItem">
+            <StackPanel Spacing="3" Margin="4,6">
+                <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <HyperlinkButton Content="{x:Bind PeopleMetric}" Tag="people" Padding="2" Click="MetricClick"/>
+                    <HyperlinkButton Content="{x:Bind CountMetric}" Tag="entries" Padding="2" Click="MetricClick"/>
+                    <HyperlinkButton Content="{x:Bind AmountMetric}" Visibility="{x:Bind AmountVisibility}" Tag="entries" Padding="2" Click="MetricClick"/>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="InboxConversation" x:DataType="local:ActivityItem">
+            <Grid Padding="4,8" ColumnSpacing="12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border Width="36" Height="36" VerticalAlignment="Top" Background="{ThemeResource NexusSelectedSurfaceBrush}" CornerRadius="6">
+                    <PathIcon AutomationProperties.AccessibilityView="Raw" local:ModuleIcon.Design="Inbox" Foreground="{ThemeResource NexusAccentBrush}" Width="18" Height="18"/>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4">
+                    <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{x:Bind Status}" Foreground="{ThemeResource NexusAccentBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{x:Bind Detail}" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" Style="{StaticResource WorkspaceCaption}"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Grid x:Name="WorkSurface" Padding="24,18" RowSpacing="10" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid Grid.RowSpan="3" ColumnSpacing="10" RowSpacing="10">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.ColumnSpan="2" HorizontalAlignment="Left" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <local:ModuleMark x:Name="InboxPageIcon" Width="24" Height="24" Visibility="Collapsed" Design="Inbox"/>
+                <local:ModuleMark x:Name="AssistantPageIcon" Width="24" Height="24" Visibility="Collapsed" Design="Assistant"/>
+                <local:ModuleMark x:Name="AutomationPageIcon" Width="24" Height="24" Visibility="Collapsed" Design="Automation"/>
+                <local:ModuleMark x:Name="SettingsPageIcon" Width="24" Height="24" Visibility="Collapsed" Design="Settings"/>
+                <local:ModuleMark x:Name="AnalyticsPageIcon" Width="24" Height="24" Visibility="Collapsed" Design="Analytics"/>
+                <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="28" VerticalAlignment="Center"/>
+                <Button x:Name="PrivateEntry" Visibility="Collapsed" Margin="8,0,0,0" Padding="14,7" VerticalAlignment="Center"
+                        Style="{StaticResource AccentButtonStyle}" Click="PrivateEntryClick" AutomationProperties.Name="打开多账号收件箱">
+                    <StackPanel Orientation="Horizontal" Spacing="8"><SymbolIcon Symbol="Message"/><TextBlock Text="多账号收件箱" FontWeight="SemiBold" VerticalAlignment="Center"/></StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel x:Name="AccountScope" Grid.ColumnSpan="2" HorizontalAlignment="Right" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="Conversation" MinWidth="110" Header="会话" Visibility="Collapsed" SelectionChanged="ConversationChanged"/>
+                <ComboBox x:Name="AccountPicker" MinWidth="110" Header="本地账号" SelectionChanged="AccountChanged"/>
+            </StackPanel>
+        <ScrollViewer Grid.Row="1" Grid.ColumnSpan="2" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6"/>
+        </ScrollViewer>
+        <Grid x:Name="RecordTools" Grid.Row="2" Grid.ColumnSpan="2" ColumnSpacing="10">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+            <ComboBox x:Name="InboxFilter" Visibility="Collapsed" Header="会话范围" AutomationProperties.Name="会话范围" SelectionChanged="InboxFilterChanged">
+                <x:String>全部会话</x:String><x:String>待补档审核</x:String><x:String>未关联主档</x:String><x:String>有草稿</x:String>
+            </ComboBox>
+            <ComboBox x:Name="JournalScope" Visibility="Collapsed" Header="处理范围" AutomationProperties.Name="业务流水处理范围" SelectionChanged="JournalScopeChanged">
+                <x:String>全部原单</x:String><x:String>业务待处理</x:String><x:String>有待办的原单</x:String><x:String>跟进已到期</x:String>
+            </ComboBox>
+            </StackPanel>
+            <CommandBar x:Name="Commands" Grid.Column="1" VerticalAlignment="Bottom" DefaultLabelPosition="Right" HorizontalContentAlignment="Left" IsOpen="False"/>
+        </Grid>
+        </Grid>
+        <Grid Grid.Row="3" ColumnSpacing="7">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="TaskPaging" Grid.Column="1" Orientation="Horizontal" Spacing="5" Visibility="Collapsed">
+                <Button x:Name="TaskFilters" Content="筛选待办" Click="FilterTaskList"/>
+                <Button x:Name="TaskClear" Content="清除筛选" Click="ClearTaskListFilter" Visibility="Collapsed"/>
+                <Button x:Name="TaskPrevious" AutomationProperties.Name="上一页待办" Click="MoveTaskPage"><PathIcon Width="14" Height="14" local:ModuleIcon.Design="ToolPrevious"/></Button>
+                <TextBlock x:Name="TaskPageLabel" VerticalAlignment="Center"/>
+                <Button x:Name="TaskNext" AutomationProperties.Name="下一页待办" Click="MoveTaskPage"><PathIcon Width="14" Height="14" local:ModuleIcon.Design="ToolNext"/></Button>
+            </StackPanel>
+        </Grid>
+        <Border x:Name="Brief" Grid.Row="3" Margin="0,0,0,4" Padding="16,10" CornerRadius="{StaticResource NexusPanelRadius}" Background="{ThemeResource NexusSummarySurfaceBrush}" Visibility="Collapsed">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock x:Name="BriefKicker" Foreground="White" FontSize="12"/><TextBlock x:Name="BriefTitle" Foreground="White" FontSize="22" FontWeight="SemiBold"/></StackPanel>
+            <TextBlock x:Name="BriefValue" Grid.Column="1" Foreground="White" FontSize="28" VerticalAlignment="Center" FontWeight="SemiBold"/>
+          </Grid></Border>
+        <ScrollViewer x:Name="QueueBoard" Grid.Row="4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="QueueCards" RowSpacing="12" ColumnSpacing="12" VerticalAlignment="Top">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            </Grid>
+        </ScrollViewer>
+        <local:PhoneRegistry x:Name="RegistryPanel" Grid.Row="4" Visibility="Collapsed"/>
+        <ScrollViewer x:Name="AssistantPanel" Grid.Row="4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
+                <TextBlock Text="GPT 运营助手" Style="{StaticResource NexusPanelTitle}"/>
+                <TextBlock x:Name="AssistantEngine" FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="今日简报" Click="PresetQuestion"/><Button Content="跟进优先级" Click="PresetQuestion"/>
+                    <Button Content="业务分布" Click="PresetQuestion"/>
+                </StackPanel>
+                <ComboBox x:Name="AssistantRecent" Header="本次会话的最近问答" DisplayMemberPath="Question" Visibility="Collapsed" SelectionChanged="RecallAnswer"/>
+                <TextBox x:Name="AssistantQuestion" Header="运营问题" PlaceholderText="例如：今天有哪些跟进需要优先处理？" MaxLength="2400"
+                         MinWidth="250" MinHeight="72" AcceptsReturn="True" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="AskAssistant" Content="生成答复" Click="AnswerQuestion" Style="{StaticResource AccentButtonStyle}"/>
+                    <Button x:Name="CopyAnswer" Content="复制答复" IsEnabled="False" Click="CopyAssistantAnswer"/></StackPanel>
+                <TextBlock x:Name="AssistantAnswer" IsTextSelectionEnabled="True" TextWrapping="Wrap" automation:AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+        </ScrollViewer>
+        <ContentControl x:Name="DirectoryHost" Grid.Row="4" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+        <Grid x:Name="GroupReportPanel" Grid.Row="4" Visibility="Collapsed" RowSpacing="8">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="GroupReportBack" Content="返回群组明细" Click="BackGroupReport" Visibility="Collapsed"/>
+                <Button x:Name="GroupReportFilterButton" Content="筛选" Click="FilterGroupReport"/>
+                <Button Content="刷新" Click="ReloadGroupReport"/>
+                <Button x:Name="ReportPrev" Content="上一页" Click="PageGroupReport" Tag="-1" Visibility="Collapsed"/>
+                <Button x:Name="ReportNext" Content="下一页" Click="PageGroupReport" Tag="1" Visibility="Collapsed"/>
+            </StackPanel>
+            <TextBlock x:Name="GroupReportCaption" Grid.Row="1" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            <ScrollViewer Grid.Row="2" x:Name="ReportTable" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                    <Grid Padding="12,8" Background="{ThemeResource NexusSurfaceBrush}"><Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="94"/><ColumnDefinition Width="80"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="165"/></Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="群名称" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="1" Text="渠道" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="2" Text="梯队" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="3" Text="接粉人数" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="4" Text="报名人数" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="5" Text="回表人数" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="6" Text="开户人数" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="7" Text="入金人数" FontWeight="SemiBold"/>
+                        <TextBlock Grid.Column="8" Text="核实金额" FontWeight="SemiBold"/>
+                    </Grid>
+                    <ListView x:Name="ReportGroups" Grid.Row="1" SelectionMode="None" AutomationProperties.Name="群组入金明细">
+                        <ListView.ItemTemplate><DataTemplate><Grid Padding="0,4"><Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="94"/><ColumnDefinition Width="80"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="82"/><ColumnDefinition Width="165"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Title}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Channel}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                            <HyperlinkButton Grid.Column="2" Content="{Binding TierLabel}" IsEnabled="{Binding RealGroup}" Click="EditGroupTier"/>
+                            <HyperlinkButton Grid.Column="3" Content="{Binding Leads}" Tag="0" Click="OpenGroupCount" AutomationProperties.Name="接粉人数"/>
+                            <HyperlinkButton Grid.Column="4" Content="{Binding Registrations}" Tag="1" Click="OpenGroupCount" AutomationProperties.Name="报名人数"/>
+                            <HyperlinkButton Grid.Column="5" Content="{Binding Returns}" Tag="2" Click="OpenGroupCount" AutomationProperties.Name="回表人数"/>
+                            <HyperlinkButton Grid.Column="6" Content="{Binding Accounts}" Tag="3" Click="OpenGroupCount" AutomationProperties.Name="开户人数"/>
+                            <HyperlinkButton Grid.Column="7" Content="{Binding Depositors}" Tag="4" Click="OpenGroupCount" AutomationProperties.Name="入金人数"/>
+                            <ItemsControl Grid.Column="8" ItemsSource="{Binding Amounts}"><ItemsControl.ItemTemplate><DataTemplate>
+                                <HyperlinkButton Content="{Binding Label}" Click="OpenGroupAmount"/>
+                            </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        </Grid></DataTemplate></ListView.ItemTemplate>
+                    </ListView>
+                </Grid>
+            </ScrollViewer>
+            <ListView Grid.Row="2" x:Name="ReportDetails" Visibility="Collapsed" SelectionMode="None" AutomationProperties.Name="统计对应明细">
+                <ListView.ItemTemplate><DataTemplate><Grid Padding="4,6" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Description}" IsTextSelectionEnabled="True" TextWrapping="Wrap"/></StackPanel>
+                    <Button Grid.Column="1" Content="打开客户" IsEnabled="{Binding Filed}" Click="OpenGroupProfile"/>
+                    <Button Grid.Column="2" Content="打开原单" Visibility="{Binding OrderAction}" Click="OpenGroupOrder"/>
+                    <Button Grid.Column="3" Content="确认或查看回表" Visibility="{Binding ReturnAction}" Click="LogGroupReturn"/>
+                </Grid></DataTemplate></ListView.ItemTemplate>
+            </ListView>
+            <TextBlock Grid.Row="3" x:Name="GroupReportFoot" TextWrapping="Wrap" IsTextSelectionEnabled="True" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+        </Grid>
+        <local:BusinessTrendView x:Name="WeeklyTrend" Grid.Row="4" Visibility="Collapsed"/>
+        <local:WorkspaceSettings x:Name="Preferences" Grid.Row="4" Visibility="Collapsed"/>
+        <Grid x:Name="ReadingGrid" SizeChanged="ReadingGridSizeChanged" Grid.Row="4" ColumnSpacing="16" RowSpacing="8">
+          <Grid.ColumnDefinitions><ColumnDefinition x:Name="ChatRailColumn" Width="0"/><ColumnDefinition Width="*"/><ColumnDefinition x:Name="ReaderColumn" Width="0"/><ColumnDefinition x:Name="ContactColumn" Width="0"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="ReaderRow" Height="0"/></Grid.RowDefinitions>
+        <Grid x:Name="ChatRail" Padding="12" Background="{ThemeResource NexusSurfaceBrush}" CornerRadius="{StaticResource NexusPanelRadius}" Visibility="Collapsed" Grid.RowSpan="2" RowSpacing="6">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+          <TextBlock Text="会话" Style="{StaticResource NexusPanelTitle}"/>
+          <Grid Grid.Row="1"><TextBox Padding="34,5,8,5" x:Name="ChatSearch" PlaceholderText="查找姓名或号码" AutomationProperties.Name="查找会话" TextChanged="SearchChats"/><PathIcon HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" Width="14" Height="14" Foreground="{ThemeResource NexusSecondaryContentBrush}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" local:ModuleIcon.Design="ToolFind"/></Grid>
+          <ListView Grid.Row="2" x:Name="ChatList" AutomationProperties.Name="账号会话" SelectionChanged="SelectChat"><ListView.ItemContainerTransitions><TransitionCollection/></ListView.ItemContainerTransitions><ListView.ItemTemplate><DataTemplate x:DataType="local:ActivityItem"><StackPanel Margin="0,5"><TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{x:Bind Key}" Style="{StaticResource WorkspaceCaption}"/></StackPanel></DataTemplate></ListView.ItemTemplate></ListView>
+        </Grid>
+        <ScrollViewer x:Name="ContactPane" Background="{ThemeResource NexusSurfaceBrush}" Padding="12" Grid.Column="3" Grid.RowSpan="2" Visibility="Collapsed">
+          <StackPanel x:Name="SideContactHost"><StackPanel x:Name="ContactCard" Spacing="8"><TextBlock Text="关联客户" Style="{StaticResource NexusPanelTitle}"/>
+            <TextBlock x:Name="ContactFacts" IsTextSelectionEnabled="True" TextWrapping="Wrap"/>
+            <Button x:Name="ChatProfile" Content="打开客户主档" Click="InspectChatProfile"/>
+            <Button x:Name="ChatTasks" Content="查看客户待办" Click="ViewChatTasks"/>
+            <Button x:Name="ChatVisit" Content="登记回访" Click="RecordChatVisit"/>
+            <Button x:Name="ChatFollow" Content="安排跟进" Click="PlanChatFollow"/>
+          </StackPanel></StackPanel></ScrollViewer>
+        <ListView Grid.Column="1" x:Name="Items" PreviewKeyDown="InboxListKeyDown" SelectionChanged="RecordSelected" SelectionMode="Single" automation:AutomationProperties.Name="工作区记录">
+            <ListView.ItemContainerTransitions><TransitionCollection/></ListView.ItemContainerTransitions>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:ActivityItem">
+                    <StackPanel Spacing="4" Margin="4,8">
+                        <TextBlock Text="{x:Bind Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{x:Bind Detail}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+        <ScrollViewer x:Name="RecordEmpty" Visibility="Collapsed" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="640" Spacing="14" HorizontalAlignment="Stretch" Margin="8,26">
+                <TextBlock x:Name="RecordEmptyTitle" Style="{StaticResource NexusPanelTitle}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="RecordEmptyHint" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
+                <StackPanel x:Name="RecordAccountLinks" Spacing="4"/>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Column="1" x:Name="InboxEmpty" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+            <TextBlock x:Name="InboxEmptyText" Style="{StaticResource NexusPanelTitle}" TextWrapping="Wrap"/>
+            <Button x:Name="InboxEmptyAction" Click="RecoverInbox" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <ScrollViewer x:Name="Reader" Grid.Column="1" Visibility="Collapsed" Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+            <StackPanel Spacing="10">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ReaderTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" x:Name="ContactToggle" Content="客户资料" Click="ToggleContact" VerticalAlignment="Top"/>
+                </Grid>
+                <Border x:Name="InlineContact" Style="{StaticResource WorkspaceCard}" Visibility="Collapsed">
+                    <StackPanel x:Name="InlineContactHost"/>
+                </Border>
+                <Border Background="{ThemeResource NexusSelectedSurfaceBrush}" Padding="12" CornerRadius="{StaticResource NexusPanelRadius}"><StackPanel Spacing="8">
+                <TextBlock x:Name="SourceText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                <TextBlock x:Name="ResultText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+                </StackPanel></Border>
+                <StackPanel x:Name="ChatInsights" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Text="聊天分析" Style="{StaticResource NexusPanelTitle}"/>
+                    <TextBlock x:Name="ChatMetrics" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock x:Name="ChatSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed"/>
+                    <Button x:Name="ReviewChat" Content="补档审核" AccessKey="R" Click="ReviewChatClick"/>
+                </StackPanel>
+                <TextBlock x:Name="LocalDraftNote" Text="本地草稿 · 发送未接入" Style="{StaticResource WorkspaceCaption}"/>
+                <TextBox x:Name="ReplyDraft" Header="回复草稿" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="80" TextChanging="DraftChanged"/>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button x:Name="CopyDraft" Content="复制草稿" Click="CopyDraftClick"/>
+                    <Button x:Name="CopyTranslation" Content="复制译文" Click="CopyTranslationClick"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        </Grid>
+        <InfoBar x:Name="Feedback" Grid.Row="5" IsOpen="False" IsClosable="True"/>
+    </Grid>
+    <Border x:Name="ContextPane" Grid.Column="1" Width="246" Margin="0,20,20,20" Style="{StaticResource WorkspaceCard}" Visibility="Collapsed">
+      <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14">
+        <TextBlock x:Name="ContextHeading" Style="{StaticResource NexusPanelTitle}"/>
+        <TextBlock x:Name="ContextMetric" FontSize="29" FontWeight="SemiBold" Foreground="{ThemeResource NexusAccentBrush}"/>
+        <TextBlock x:Name="ContextFacts" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+        <StackPanel x:Name="ContextActions" Spacing="8"/>
+      </StackPanel></ScrollViewer>
+    </Border><local:PrivateDesk x:Name="LiveChats" Grid.ColumnSpan="2" Visibility="Collapsed"/></Grid>
+</UserControl>

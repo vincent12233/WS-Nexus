@@ -1,0 +1,505 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<svg width="1344" height="861" xmlns="http://www.w3.org/2000/svg">
+  <title>chromatic-pro · 专用 WS</title>
+  <rect width="100%" height="100%" fill="#f5f6f8" />
+  <defs>
+    <clipPath id="clip13">
+      <rect x="4" y="53" width="1257" height="48" />
+    </clipPath>
+    <clipPath id="clip122">
+      <rect x="24" y="190" width="1296" height="32" />
+    </clipPath>
+    <clipPath id="clip131">
+      <rect x="24" y="232" width="1296" height="48" />
+    </clipPath>
+    <clipPath id="clip159">
+      <rect x="24" y="319" width="1280" height="253" />
+    </clipPath>
+    <clipPath id="clip165">
+      <rect x="40" y="596" width="1248" height="221" />
+    </clipPath>
+  </defs>
+  <g id="ShellRoot-1">
+    <rect x="0" y="0" width="1344" height="861" fill="#F3F3F3" fill-opacity="1" />
+    <g id="TopBar-2">
+      <rect x="0" y="0" width="1344" height="53" fill="#FAFFFD" fill-opacity="1" rx="0" />
+      <g id="BrandTile-3">
+        <rect x="22" y="9" width="34" height="34" fill="#245A54" fill-opacity="1" rx="9" />
+        <text x="30" y="33" font-size="22" font-family="Segoe UI" font-weight="700" fill="#FFFFFF">
+          <tspan x="30" dy="0">N</tspan>
+        </text>
+      </g>
+      <text x="66" y="32" font-size="19" font-family="Segoe UI" font-weight="600" fill="#000000">
+        <tspan x="66" dy="0">WS Nexus</tspan>
+      </text>
+      <text x="164" y="31" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+        <tspan x="164" dy="0">演示工作区</tspan>
+      </text>
+      <g id="StyleStrip-4">
+        <g id="ContentPresenter-5">
+          <text x="943" y="30" font-size="14" font-family="Segoe UI" font-weight="400" fill="#222D42">
+            <tspan x="943" dy="0">Fluent Aurora</tspan>
+          </text>
+        </g>
+        <g id="ContentPresenter-6">
+          <text x="1055" y="29" font-size="14" font-family="Segoe UI" font-weight="700" fill="#FFFFFF">
+            <tspan x="1055" dy="0">Chromatic Pro</tspan>
+          </text>
+        </g>
+        <g id="ContentPresenter-7">
+          <text x="1178" y="30" font-size="14" font-family="Segoe UI" font-weight="400" fill="#222D42">
+            <tspan x="1178" dy="0">Midnight Intelligence</tspan>
+          </text>
+        </g>
+      </g>
+    </g>
+    <g id="PrimaryNav-8">
+      <g id="RootGrid-9">
+        <g id="TopNavArea-10">
+          <g id="TopNavGrid-11">
+            <g id="Root-12">
+              <g clip-path="url(#clip13)">
+                <g id="ScrollContentPresenter-14">
+                  <g id="TopNavMenuItemsHost-15">
+                    <g id="NVIRootGrid-16">
+                      <g id="NavigationViewItemPresenter-17">
+                        <g id="LayoutRoot-18">
+                          <g id="ContentGrid-19">
+                            <g id="IconBox-20">
+                              <g id="Icon-21">
+                                <text x="20" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="20" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-22">
+                              <text x="44" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="44" dy="0">今日工作台</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-23" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-24">
+                      <g id="NavigationViewItemPresenter-25">
+                        <g id="LayoutRoot-26">
+                          <g id="ContentGrid-27">
+                            <g id="IconBox-28">
+                              <g id="Icon-29">
+                                <text x="146" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="146" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-30">
+                              <text x="170" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="170" dy="0">普通 WS</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-31">
+                            <g id="SelectionIndicator-32" />
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-33">
+                      <g id="NavigationViewItemPresenter-34">
+                        <g id="LayoutRoot-35">
+                          <g id="ContentGrid-36">
+                            <g id="IconBox-37">
+                              <g id="Icon-38">
+                                <text x="255" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="255" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-39">
+                              <text x="279" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="279" dy="0">专用 WS</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-40">
+                            <g id="SelectionIndicator-41" />
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                    <g id="CustomerDestination-42">
+                      <g id="NVIRootGrid-43">
+                        <g id="NavigationViewItemPresenter-44">
+                          <g id="LayoutRoot-45">
+                            <g id="ContentGrid-46">
+                              <g id="IconBox-47">
+                                <g id="Icon-48">
+                                  <text x="364" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                    <tspan x="364" dy="0"></tspan>
+                                  </text>
+                                </g>
+                              </g>
+                              <g id="ContentPresenter-49">
+                                <text x="388" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="388" dy="0">客户运营中心</tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="SelectionIndicatorGrid-50" />
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-51">
+                      <g id="NavigationViewItemPresenter-52">
+                        <g id="LayoutRoot-53">
+                          <g id="ContentGrid-54">
+                            <g id="IconBox-55">
+                              <g id="Icon-56">
+                                <text x="504" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="504" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-57">
+                              <text x="528" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="528" dy="0">跟进任务</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-58" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-59">
+                      <g id="NavigationViewItemPresenter-60">
+                        <g id="LayoutRoot-61">
+                          <g id="ContentGrid-62">
+                            <g id="IconBox-63">
+                              <g id="Icon-64">
+                                <text x="616" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="616" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-65">
+                              <text x="640" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="640" dy="0">采集任务</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-66" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-67">
+                      <g id="NavigationViewItemPresenter-68">
+                        <g id="LayoutRoot-69">
+                          <g id="ContentGrid-70">
+                            <g id="IconBox-71">
+                              <g id="Icon-72">
+                                <text x="728" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="728" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-73">
+                              <text x="752" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="752" dy="0">通知</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-74" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-75">
+                      <g id="NavigationViewItemPresenter-76">
+                        <g id="LayoutRoot-77">
+                          <g id="ContentGrid-78">
+                            <g id="IconBox-79">
+                              <g id="Icon-80">
+                                <text x="812" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="812" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-81">
+                              <text x="836" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="836" dy="0">AI 智能中心</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-82" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-83">
+                      <g id="NavigationViewItemPresenter-84">
+                        <g id="LayoutRoot-85">
+                          <g id="ContentGrid-86">
+                            <g id="IconBox-87">
+                              <g id="Icon-88">
+                                <text x="941" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="941" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-89">
+                              <text x="965" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="965" dy="0">数据分析</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-90" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-91">
+                      <g id="NavigationViewItemPresenter-92">
+                        <g id="LayoutRoot-93">
+                          <g id="ContentGrid-94">
+                            <g id="IconBox-95">
+                              <g id="Icon-96">
+                                <text x="1053" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="1053" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-97">
+                              <text x="1077" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="1077" dy="0">数据中心</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-98" />
+                        </g>
+                      </g>
+                    </g>
+                    <g id="NVIRootGrid-99">
+                      <g id="NavigationViewItemPresenter-100">
+                        <g id="LayoutRoot-101">
+                          <g id="ContentGrid-102">
+                            <g id="IconBox-103">
+                              <g id="Icon-104">
+                                <text x="1165" y="89" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                  <tspan x="1165" dy="0"></tspan>
+                                </text>
+                              </g>
+                            </g>
+                            <g id="ContentPresenter-105">
+                              <text x="1189" y="82" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="1189" dy="0">系统管理</tspan>
+                              </text>
+                            </g>
+                          </g>
+                          <g id="SelectionIndicatorGrid-106" />
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <g id="PaneCustomContentOnTopPane-107" />
+          </g>
+        </g>
+        <g id="RootSplitView-108">
+          <g id="ContentRoot-109">
+            <g id="ContentGrid-110">
+              <rect x="0" y="101" width="1344" height="760" fill="#FFFFFF" fill-opacity="0.5" />
+              <g id="ContentPresenter-111">
+                <g id="Operations-112">
+                  <rect x="0" y="102" width="1344" height="759" fill="#F3F3F3" fill-opacity="1" />
+                  <g id="Heading-113">
+                    <text x="24" y="150" font-size="30" font-family="Segoe UI" font-weight="600" fill="#000000">
+                      <tspan x="24" dy="0">专用 WS</tspan>
+                    </text>
+                  </g>
+                  <g id="AccountPicker-114">
+                    <g id="LayoutRoot-115">
+                      <g id="HeaderContentPresenter-116">
+                        <text x="1210" y="134" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                          <tspan x="1210" dy="0">本地账号</tspan>
+                        </text>
+                      </g>
+                      <g id="Background-117">
+                        <rect x="1210" y="148" width="110" height="32" fill="#FFFFFF" fill-opacity="0.7" rx="4" />
+                      </g>
+                      <g id="ContentPresenter-118">
+                        <text x="1222" y="168" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                          <tspan x="1222" dy="0">专用 A</tspan>
+                        </text>
+                      </g>
+                      <g id="DropDownGlyph-119" />
+                      <g id="Popup-120" />
+                    </g>
+                  </g>
+                  <g id="Root-121">
+                    <g clip-path="url(#clip122)">
+                      <g id="ScrollContentPresenter-123">
+                        <g id="Tabs-124">
+                          <g id="ContentPresenter-125">
+                            <text x="36" y="210" font-size="14" font-family="Segoe UI" font-weight="400" fill="#FFFFFF">
+                              <tspan x="36" dy="0">群目录</tspan>
+                            </text>
+                          </g>
+                          <g id="ContentPresenter-126">
+                            <text x="108" y="210" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                              <tspan x="108" dy="0">成员关系</tspan>
+                            </text>
+                          </g>
+                          <g id="ContentPresenter-127">
+                            <text x="194" y="210" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                              <tspan x="194" dy="0">进退动态</tspan>
+                            </text>
+                          </g>
+                          <g id="ContentPresenter-128">
+                            <text x="280" y="210" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                              <tspan x="280" dy="0">阅读统计</tspan>
+                            </text>
+                          </g>
+                          <g id="ContentPresenter-129">
+                            <text x="366" y="210" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                              <tspan x="366" dy="0">身份核对</tspan>
+                            </text>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                  <g id="Commands-130">
+                    <g clip-path="url(#clip131)">
+                      <g id="LayoutRoot-132">
+                        <g id="ContentRoot-133">
+                          <g id="PrimaryItemsControl-134">
+                            <g id="Root-135">
+                              <g id="AppBarButtonInnerBorder-136" />
+                              <g id="ContentRoot-137">
+                                <g id="ContentViewbox-138">
+                                  <g id="Content-139">
+                                    <text x="1014" y="268" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                      <tspan x="1014" dy="0"></tspan>
+                                    </text>
+                                  </g>
+                                </g>
+                                <g id="TextLabel-140">
+                                  <text x="1038" y="260" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                    <tspan x="1038" dy="0">登记成员事件</tspan>
+                                  </text>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="Root-141">
+                              <g id="AppBarButtonInnerBorder-142" />
+                              <g id="ContentRoot-143">
+                                <g id="ContentViewbox-144">
+                                  <g id="Content-145">
+                                    <text x="1134" y="268" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                      <tspan x="1134" dy="0"></tspan>
+                                    </text>
+                                  </g>
+                                </g>
+                                <g id="TextLabel-146">
+                                  <text x="1158" y="260" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                    <tspan x="1158" dy="0">登记回执</tspan>
+                                  </text>
+                                </g>
+                              </g>
+                            </g>
+                            <g id="Root-147">
+                              <g id="AppBarButtonInnerBorder-148" />
+                              <g id="ContentRoot-149">
+                                <g id="ContentViewbox-150">
+                                  <g id="Content-151">
+                                    <text x="1230" y="268" font-size="20" font-family="Segoe Fluent Icons,Segoe MDL2 Assets" font-weight="400" fill="#000000">
+                                      <tspan x="1230" dy="0"></tspan>
+                                    </text>
+                                  </g>
+                                </g>
+                                <g id="TextLabel-152">
+                                  <text x="1254" y="260" font-size="12" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                    <tspan x="1254" dy="0">群组设置</tspan>
+                                  </text>
+                                </g>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                        <g id="OverflowPopup-153" />
+                      </g>
+                    </g>
+                  </g>
+                  <g id="Summary-154">
+                    <text x="24" y="304" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                      <tspan x="24" dy="0">本地成员事件与回执   ·   2 条</tspan>
+                    </text>
+                  </g>
+                  <g id="ReadingGrid-155">
+                    <g id="Items-156">
+                      <g id="ScrollViewer-157">
+                        <g id="Root-158">
+                          <g clip-path="url(#clip159)">
+                            <g id="ScrollContentPresenter-160">
+                              <g id="Root-161">
+                                <rect x="28" y="321" width="1272" height="54" fill="#000000" fill-opacity="0.04" rx="4" />
+                                <text x="44" y="341" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="44" dy="0">周三交流小组</tspan>
+                                </text>
+                                <text x="44" y="364" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="44" dy="0">SG-01   1 人在群 / 累计 2 位客户   ·   2026-12-02T09:00:00.0000000+00:00</tspan>
+                                </text>
+                                <rect x="28" y="339" width="3" height="18" fill="#0067C0" fill-opacity="1" rx="1.5" />
+                              </g>
+                              <g id="Root-162">
+                                <text x="44" y="399" font-size="14" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                  <tspan x="44" dy="0">新成员答疑</tspan>
+                                </text>
+                                <text x="44" y="422" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                  <tspan x="44" dy="0">SG-02   1 人在群 / 累计 1 位客户   ·   2026-12-01T09:09:00.0000000+00:00</tspan>
+                                </text>
+                              </g>
+                            </g>
+                          </g>
+                        </g>
+                      </g>
+                    </g>
+                    <g id="Reader-163">
+                      <g id="Root-164">
+                        <rect x="24" y="580" width="1280" height="253" fill="#FFFFFF" fill-opacity="0.7" />
+                        <g clip-path="url(#clip165)">
+                          <g id="ScrollContentPresenter-166">
+                            <g id="ReaderTitle-167">
+                              <text x="40" y="616" font-size="20" font-family="Segoe UI" font-weight="600" fill="#000000">
+                                <tspan x="40" dy="0">周三交流小组</tspan>
+                              </text>
+                            </g>
+                            <g id="SourceText-168">
+                              <text x="40" y="647" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="40" dy="0">成员与关系</tspan>
+                              </text>
+                            </g>
+                            <g id="ResultText-169">
+                              <text x="40" y="676" font-size="14" font-family="Segoe UI" font-weight="400" fill="#000000">
+                                <tspan x="40" dy="0">周宁   +12065550102   已退出</tspan>
+                                <tspan x="40" dy="18.2">林澈   +14155550101   在群</tspan>
+                              </text>
+                            </g>
+                          </g>
+                        </g>
+                        <g id="VerticalScrollBar-170">
+                          <g id="Root-171" />
+                        </g>
+                      </g>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </g>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

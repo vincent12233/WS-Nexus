@@ -1,0 +1,57 @@
+<UserControl x:Class="WSNexus.WorkspaceSettings" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="using:WSNexus" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:a="using:Microsoft.UI.Xaml.Automation">
+  <Grid x:Name="Layout" ColumnSpacing="16" RowSpacing="10" SizeChanged="Resize">
+    <Grid.ColumnDefinitions><ColumnDefinition x:Name="Sidebar" Width="216"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <TextBox x:Name="Filter" PlaceholderText="搜索设置" a:AutomationProperties.Name="搜索设置" TextChanged="Search"/>
+    <ListView x:Name="Groups" Grid.Row="1" SelectionMode="Single" SelectionChanged="SelectGroup" a:AutomationProperties.Name="设置分类"/>
+    <Border x:Name="Panel" Grid.Column="1" Grid.RowSpan="2" Padding="20" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8">
+      <ScrollViewer><StackPanel Spacing="14">
+        <TextBlock x:Name="Title" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <StackPanel x:Name="Appearance" Spacing="9">
+          <ComboBox x:Name="Themes" Header="工作台主题" HorizontalAlignment="Left" Width="210" SelectionChanged="SetAppearance">
+            <ComboBoxItem Content="Fluent Aurora"/><ComboBoxItem Content="Chromatic Pro"/><ComboBoxItem Content="Midnight Intelligence"/>
+          </ComboBox>
+          <ComboBox x:Name="Modes" Header="导航布局" HorizontalAlignment="Left" Width="210" SelectionChanged="SetAppearance">
+            <ComboBoxItem Content="顶部导航"/><ComboBoxItem Content="左侧导航"/><ComboBoxItem Content="紧凑图标"/>
+          </ComboBox>
+          <TextBlock Text="工作台预览" FontWeight="SemiBold" Margin="0,8,0,0"/>
+          <Border x:Name="SampleSurface" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="6" HorizontalAlignment="Stretch" MaxWidth="800">
+            <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+              <Border x:Name="SampleBar" Padding="12,6"><TextBlock x:Name="SampleBrand" Text="WS Nexus" FontWeight="SemiBold"/></Border>
+              <Grid Grid.Row="1"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <StackPanel x:Name="SampleNav" Spacing="8" Padding="10"><local:ModuleMark Width="17" Height="17" Design="Overview"/><local:ModuleMark Width="17" Height="17" Design="Inbox"/><local:ModuleMark Width="17" Height="17" Design="Customer"/></StackPanel>
+                <StackPanel x:Name="SampleList" Grid.Column="1" Grid.Row="1" Margin="16,12" Spacing="6">
+                  <TextBlock Text="客户名册" FontSize="16" FontWeight="SemiBold"/>
+                  <TextBlock Text="林澈　　　+1 415 555 0101　　　旧金山" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="周宁　　　+1 206 555 0102　　　西雅图" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Border>
+          <Button Content="恢复默认外观" Click="ResetAppearance"/>
+        </StackPanel>
+        <StackPanel x:Name="StartupOptions" Spacing="12">
+          <ComboBox x:Name="StartupPage" Header="启动时打开" Width="200"/>
+          <ToggleSwitch x:Name="BackgroundRules" Header="应用运行时执行已启用的本地规则" OnContent="开启" OffContent="暂停"/>
+          <Button x:Name="SaveStartupOptions" Content="保存设置" Click="SaveStartup"/>
+        </StackPanel>
+        <StackPanel x:Name="Providers" Spacing="10">
+          <TextBox x:Name="Target" Header="翻译目标语言" MaxLength="60"/>
+          <TextBox x:Name="Translate" Header="本机翻译模型" PlaceholderText="未配置时使用离线演示" MaxLength="160"/>
+          <TextBox x:Name="Assistant" Header="本机 AI 模型" PlaceholderText="已安装的 Ollama 模型名称" MaxLength="160"/>
+          <StackPanel x:Name="CloudProviderOptions" Spacing="8">
+            <ComboBox x:Name="AssistantProvider" Header="运营问答服务" SelectionChanged="CloudChoiceChanged"><ComboBoxItem Content="本机模型或工作区查询"/><ComboBoxItem Content="OpenAI GPT"/></ComboBox>
+            <StackPanel x:Name="CloudFields" Spacing="8" Visibility="Collapsed">
+              <TextBox x:Name="CloudModel" Header="OpenAI 模型 ID" MaxLength="100"/>
+              <PasswordBox x:Name="CloudKey" Header="OpenAI API 密钥（仅本次会话）" PasswordRevealMode="Hidden"/>
+            </StackPanel>
+          </StackPanel>
+          <Button Content="保存模型配置" Click="SaveModels"/>
+        </StackPanel>
+        <StackPanel x:Name="ActionGroup" Spacing="10"><TextBlock x:Name="Description" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><Button x:Name="OpenAction" Click="Visit"/></StackPanel>
+        <TextBlock x:Name="Feedback" TextWrapping="Wrap" a:AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel></ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

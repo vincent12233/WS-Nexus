@@ -1,0 +1,97 @@
+PASS 1 empty workspace weeks are zero-filled
+PASS 2 completed week OHLC includes zero days and ends Sunday
+PASS 3 partial week closes on today and ignores future registrations
+PASS 4 weekly chart aggregates filtered registrations
+PASS 5 Monday-only week does not include future zeros
+PASS 6 weekly chart honors reporting scope
+PASS 7 paused new rule can preview without creating tasks
+PASS 8 background pause and startup page persist together
+PASS 9 manual rule creates exactly its matching tasks while background is paused
+PASS 10 rule receipts prevent duplicate tasks after restart
+PASS 11 OpenAI request and response verified using local mock transport
+PASS 12 blank workspace starts without synthetic customers or ledgers
+PASS 13 blank workspace remains empty after restart
+PASS 14 baseline profiles
+PASS 15 history replay deduplicated
+PASS 16 unique member event
+PASS 17 one global profile
+PASS 18 earlier message attached
+PASS 19 unreliable identity rejected
+PASS 20 late observation preserves latest state
+PASS 21 independent account and rejoin
+PASS 22 one master row pairs same group ID across accounts with the correct states
+PASS 23 receipt replay cannot undo read
+PASS 24 scope check
+PASS 25 review fills empty field
+PASS 26 optimistic conflict
+PASS 27 repeated flag assignment adds no history
+PASS 28 flags survive restart independently and preserve all other customer fields
+PASS 29 human value protected
+PASS 30 model field allowlist and validation
+PASS 31 declared and confirmed deposits retain distinct exact amounts
+PASS 32 stale confirmed amount cannot overwrite later review
+PASS 33 declared amount never becomes confirmed without review
+PASS 34 follow-up completed
+PASS 35 completed task reschedule rejected
+PASS 36 duplicate reopen rejected
+PASS 37 stale task date rejected
+PASS 38 reopened and rescheduled task survives restart
+PASS 39 batch failure
+PASS 40 batch rollback
+PASS 41 encrypted backup header
+PASS 42 restore and restart
+PASS 43 pre-restore safety snapshot
+PASS 44 opaque member retained without creating phone
+PASS 45 verified number resolves earlier membership
+PASS 46 conflict queued without second master
+PASS 47 concurrent groups share one master
+PASS 48 muted group writes event without notification
+PASS 49 excluded number ignored
+PASS 50 exclusive account input scope
+PASS 51 paused job holds cursor
+PASS 52 committed batch cursor survives restart
+PASS 53 mixed language emoji newline URL and number preserved
+PASS 54 malformed batch fails
+PASS 55 invalid batch leaves no partial rows or cursor
+PASS 56 dedicated feed rejects private message body
+PASS 57 account-scoped drafts
+PASS 58 language-scoped translation results
+PASS 59 two tracked messages stay separate
+PASS 60 another Windows-protected workspace cannot read this backup
+PASS 61 message edit invalidates old translations
+PASS 62 late translated result rejected
+PASS 63 late profile suggestion rejected
+PASS 64 explicit zero distinct from unknown read total
+PASS 65 offline demo translation
+PASS 66 unconfigured model reports unsupported demo input
+PASS 67 cancelled language request
+PASS 68 authorized original bytes and metadata persisted
+PASS 69 full-field import preview rolls back
+PASS 70 import retains zero false tags and text
+PASS 71 conflicting import rows rejected atomically
+PASS 72 source attribution and independent manual stage audited
+PASS 73 stale operational edit rejected
+PASS 74 stale master attribution edit rejected
+PASS 75 dedicated business attribution survives restart and absent group evidence stays unknown
+PASS 76 16-column export parses losslessly for editable fields including false investor and zero years
+PASS 77 archive hides master and blocks reacquisition
+PASS 78 archive restore preserves identity
+PASS 79 retention protects pending evidence
+PASS 80 stale cleanup preview rejected
+PASS 81 clear isolated by account and replay cannot revive content
+PASS 82 wrong portable passphrase leaves destination unchanged
+PASS 83 cross-key portable restore and source folder bindings cleared
+PASS 84 portable restore preserves avatar and retention protections
+PASS 85 empty directory and stale rename
+PASS 86 partial snapshot never infers absence
+PASS 87 complete snapshot scoped exit and stale snapshot ignored
+PASS 88 incomplete declared count refused
+PASS 89 unreported identity reassignment rejected
+PASS 90 human correction keeps the original posted event
+PASS 91 v3 encrypted backup upgrades without guessing channel or assistant from historical metadata
+PASS 92 previous schema opens with preserved customers
+PASS 93 previous version backup validates, upgrades and restores
+PASS 94 duplicate member arrival queues exactly one scoped avatar job
+PASS 95 pending fixture job survives restart and stores separate original and thumbnail once
+PASS 96 excluded customer cannot read original or thumbnail
+96 checks passed

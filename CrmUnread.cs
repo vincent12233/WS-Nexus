@@ -1,0 +1,52 @@
+using System;
+using System.Linq;
+using Microsoft.Data.Sqlite;
+
+namespace WSNexus;
+
+internal sealed partial class CrmStore
+{
+    private const string UnreadSchema="""
+        CREATE TABLE inbox_unread(seq INTEGER PRIMARY KEY AUTOINCREMENT,account TEXT NOT NULL REFERENCES account(name),
+          peer TEXT NOT NULL,private_id INTEGER UNIQUE REFERENCES message(id) ON DELETE CASCADE,
+          group_key TEXT,author TEXT,FOREIGN KEY(account,peer,group_key,author) REFERENCES inbox_group_text(account,group_id,id,author) ON DELETE CASCADE,
+          UNIQUE(account,peer,group_key,author),CHECK((private_id IS NOT NULL AND group_key IS NULL AND author IS NULL)
+          OR (private_id IS NULL AND group_key IS NOT NULL AND author IS NOT NULL)));
+        CREATE INDEX inbox_unread_peer ON inbox_unread(account,peer,seq);
+        CREATE VIEW visible_inbox_unread AS SELECT u.* FROM inbox_unread u
+          WHERE NOT EXISTS(SELECT 1 FROM disabled_account d WHERE d.name=u.account)
+          AND ((u.private_id IS NOT NULL AND EXISTS(SELECT 1 FROM private_chat_scope s WHERE s.account=u.account AND s.phone=u.peer)
+          AND NOT EXISTS(SELECT 1 FROM excluded x WHERE x.phone=u.peer)
+          AND NOT EXISTS(SELECT 1 FROM customer c JOIN archived a ON a.customer_id=c.id WHERE c.phone=u.peer))
+          OR (u.group_key IS NOT NULL AND EXISTS(SELECT 1 FROM inbox_joined j WHERE j.account=u.account AND j.group_id=u.peer)));
+        PRAGMA user_version=21;
+        """;
+    internal event Action<string,string,bool>? UnreadChanged;
+    internal record UnreadCount(string Account,string Peer,int Count,long Through);
+    internal UnreadCount[] UnreadCounts()=>Query("SELECT account,peer,count(*),max(seq) FROM visible_inbox_unread GROUP BY account,peer")
+        .Select(r=>new UnreadCount(r[0],r[1],int.Parse(r[2]),long.Parse(r[3]))).ToArray();
+    private static void AddPrivateUnread(SqliteConnection db,string account,string phone,string source)=>
+        Run(db,"INSERT INTO inbox_unread(account,peer,private_id) SELECT account,phone,id FROM message WHERE account=$p0 AND phone=$p1 AND source_id=$p2 AND direction='收件'",account,phone,source);
+    internal void ReadThrough(string account,string peer,long through){
+        if(through<=0)return;
+        int changed=0;
+        Write(db=>changed=Run(db,"DELETE FROM inbox_unread WHERE account=$p0 AND peer=$p1 AND seq<=$p2",account,peer,through));
+        if(changed>0)UnreadChanged?.Invoke(account,peer,false);
+    }
+    internal string InboxPeerLabel(string account,string peer){
+        if(IsGroupInbox(account))return Query("SELECT title FROM group_title WHERE account=$p0 AND group_id=$p1",account,peer).FirstOrDefault()?[0]??"群聊";
+        var label=Query("""
+            SELECT COALESCE(NULLIF(c.name,''),d.name,'') FROM private_chat_scope s
+            LEFT JOIN current_customer c ON c.phone=s.phone LEFT JOIN private_chat_directory d ON d.account=s.account AND d.phone=s.phone
+            WHERE s.account=$p0 AND s.phone=$p1
+            """,account,peer).FirstOrDefault()?[0];
+        return string.IsNullOrWhiteSpace(label)?"尾号 "+peer[^Math.Min(peer.Length,4)..]:label;
+    }
+    internal bool CanOpenInboxPeer(string account,string peer)=>IsGroupInbox(account)
+        ? Query("SELECT 1 FROM inbox_joined j WHERE account=$p0 AND group_id=$p1 AND NOT EXISTS(SELECT 1 FROM disabled_account d WHERE d.name=j.account)",account,peer).Length!=0
+        : Query("""
+            SELECT 1 FROM private_chat_scope s JOIN account a ON a.name=s.account AND a.kind='普通 WS' WHERE s.account=$p0 AND s.phone=$p1
+            AND NOT EXISTS(SELECT 1 FROM disabled_account WHERE name=s.account) AND NOT EXISTS(SELECT 1 FROM excluded WHERE phone=s.phone)
+            AND NOT EXISTS(SELECT 1 FROM archived ar JOIN customer c ON c.id=ar.customer_id WHERE c.phone=s.phone)
+            """,account,peer).Length!=0;
+}

@@ -1,0 +1,66 @@
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms</value>
+  </resheader>
+  <data name="Roster" xml:space="preserve">
+    <value>Member roster</value>
+  </data>
+  <data name="Events" xml:space="preserve">
+    <value>Joins and departures</value>
+  </data>
+  <data name="Speech" xml:space="preserve"><value>Group messages</value></data>
+  <data name="Reads" xml:space="preserve">
+    <value>Tracked messages</value>
+  </data>
+  <data name="Search" xml:space="preserve">
+    <value>Search name, number or record</value>
+  </data>
+  <data name="GroupSearch" xml:space="preserve">
+    <value>Search group name or ID</value>
+  </data>
+  <data name="Next" xml:space="preserve">
+    <value>Next page</value>
+  </data>
+  <data name="Previous" xml:space="preserve">
+    <value>Previous page</value>
+  </data>
+  <data name="Targets" xml:space="preserve">
+    <value>View target members</value>
+  </data>
+  <data name="Back" xml:space="preserve">
+    <value>Back to tracking</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry selected event</value>
+  </data>
+  <data name="Source" xml:space="preserve">
+    <value>Synthetic data · Local demo workspace</value>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Local group directory and events · Group account · WhatsApp Web disconnected</value>
+  </data>
+  <data name="GroupSettings" xml:space="preserve"><value>Group settings</value></data>
+  <data name="RegisterEvent" xml:space="preserve"><value>Record member event</value></data>
+  <data name="RegisterTracking" xml:space="preserve"><value>Register tracked message</value></data>
+  <data name="RegisterReceipt" xml:space="preserve"><value>Record receipt</value></data>
+  <data name="MemberEvents" xml:space="preserve"><value>Member events</value></data>
+  <data name="FindMember" xml:space="preserve"><value>Find member</value></data>
+  <data name="ClearMember" xml:space="preserve"><value>Clear member filter</value></data>
+  <data name="ReturnGroup" xml:space="preserve"><value>Back to group</value></data>
+  <data name="ViewReceipts" xml:space="preserve"><value>Member receipts</value></data>
+  <data name="BackToReceipts" xml:space="preserve"><value>Back to receipts</value></data>
+  <data name="ReceiptCounts" xml:space="preserve"><value>Read {0}    Confirmed unread {1}    Unknown {2}    Not applicable {3}    Eligible {4}</value></data>
+  <data name="UnavailableTracking" xml:space="preserve"><value>Tracking unavailable</value></data>
+  <data name="BackToNotices" xml:space="preserve"><value>Back to alerts</value></data>
+  <data name="ConfirmNotice" xml:space="preserve"><value>Acknowledge alert</value></data>
+  <data name="VerifyIdentity" xml:space="preserve"><value>Verify member number</value></data>
+</root>

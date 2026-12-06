@@ -1,0 +1,26 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="NexusCanvasBrush" Color="#f5f6fa"/>
+  <SolidColorBrush x:Key="NexusSurfaceBrush" Color="#ffffff"/>
+  <SolidColorBrush x:Key="NexusNavigationBrush" Color="#fdfdff"/>
+  <SolidColorBrush x:Key="NexusSelectedSurfaceBrush" Color="#eeeffb"/>
+  <SolidColorBrush x:Key="NexusContentBrush" Color="#202438"/>
+  <SolidColorBrush x:Key="NexusSecondaryContentBrush" Color="#566278"/>
+  <SolidColorBrush x:Key="NexusDividerBrush" Color="#dce0e9"/>
+  <SolidColorBrush x:Key="NexusAccentBrush" Color="#464aa0"/>
+  <SolidColorBrush x:Key="NexusSuccessBrush" Color="#126854"/>
+  <SolidColorBrush x:Key="NexusSuccessSurfaceBrush" Color="#e7f4ec"/>
+  <SolidColorBrush x:Key="NexusWarningBrush" Color="#86501f"/>
+  <SolidColorBrush x:Key="NexusWarningSurfaceBrush" Color="#fbf0df"/>
+  <SolidColorBrush x:Key="NexusErrorBrush" Color="#a52c42"/>
+  <SolidColorBrush x:Key="NexusAccentSurfaceBrush" Color="#dde0fd"/>
+  <SolidColorBrush x:Key="NexusSummarySurfaceBrush" Color="#262b57"/>
+  <SolidColorBrush x:Key="NexusChartBrush" Color="#777dc4"/>
+  <Thickness x:Key="NexusPanelPadding">20</Thickness>
+  <CornerRadius x:Key="NexusPanelRadius">10</CornerRadius>
+  <Style x:Key="NexusPanelTitle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="17"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="Foreground" Value="{ThemeResource NexusContentBrush}"/>
+  </Style>
+  <x:Double x:Key="RowHeight">56</x:Double>
+</ResourceDictionary>

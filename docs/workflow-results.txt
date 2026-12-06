@@ -1,0 +1,68 @@
+PASS 1 baseline profiles
+PASS 2 history replay deduplicated
+PASS 3 unique member event
+PASS 4 one global profile
+PASS 5 earlier message attached
+PASS 6 unreliable identity rejected
+PASS 7 late observation preserves latest state
+PASS 8 independent account and rejoin
+PASS 9 receipt replay cannot undo read
+PASS 10 scope check
+PASS 11 review fills empty field
+PASS 12 optimistic conflict
+PASS 13 human value protected
+PASS 14 model field allowlist and validation
+PASS 15 ledger amount round trip
+PASS 16 follow-up completed
+PASS 17 batch failure
+PASS 18 batch rollback
+PASS 19 encrypted backup header
+PASS 20 restore and restart
+PASS 21 pre-restore safety snapshot
+PASS 22 opaque member retained without creating phone
+PASS 23 verified number resolves earlier membership
+PASS 24 conflict queued without second master
+PASS 25 concurrent groups share one master
+PASS 26 muted group writes event without notification
+PASS 27 excluded number ignored
+PASS 28 exclusive account input scope
+PASS 29 paused job holds cursor
+PASS 30 committed batch cursor survives restart
+PASS 31 mixed language emoji newline URL and number preserved
+PASS 32 malformed batch fails
+PASS 33 invalid batch leaves no partial rows or cursor
+PASS 34 dedicated feed rejects private message body
+PASS 35 account-scoped drafts
+PASS 36 language-scoped translation results
+PASS 37 two tracked messages stay separate
+PASS 38 another Windows-protected workspace cannot read this backup
+PASS 39 message edit invalidates old translations
+PASS 40 late translated result rejected
+PASS 41 late profile suggestion rejected
+PASS 42 explicit zero distinct from unknown read total
+PASS 43 offline demo translation
+PASS 44 unconfigured model reports unsupported demo input
+PASS 45 cancelled language request
+PASS 46 authorized original bytes and metadata persisted
+PASS 47 full-field import preview rolls back
+PASS 48 import retains zero false tags and text
+PASS 49 conflicting import rows rejected atomically
+PASS 50 source attribution and independent manual stage audited
+PASS 51 stale operational edit rejected
+PASS 52 archive hides master and blocks reacquisition
+PASS 53 archive restore preserves identity
+PASS 54 retention protects pending evidence
+PASS 55 stale cleanup preview rejected
+PASS 56 clear isolated by account and replay cannot revive content
+PASS 57 wrong portable passphrase leaves destination unchanged
+PASS 58 cross-key portable restore and source folder bindings cleared
+PASS 59 portable restore preserves avatar and retention protections
+PASS 60 empty directory and stale rename
+PASS 61 partial snapshot never infers absence
+PASS 62 complete snapshot scoped exit and stale snapshot ignored
+PASS 63 incomplete declared count refused
+PASS 64 unreported identity reassignment rejected
+PASS 65 human correction keeps the original posted event
+PASS 66 previous schema opens with preserved customers
+PASS 67 previous version backup validates, upgrades and restores
+67 checks passed

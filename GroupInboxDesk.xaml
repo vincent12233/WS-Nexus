@@ -1,0 +1,80 @@
+<UserControl x:Class="WSNexus.GroupInboxDesk"
+ xmlns:local="using:WSNexus" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <UserControl.Resources><local:UnreadVisibility x:Key="UnreadVisibility"/></UserControl.Resources>
+ <Grid Background="{ThemeResource NexusCanvasBrush}" RowSpacing="1">
+  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid BorderThickness="0,1,0,0" BorderBrush="{ThemeResource NexusDividerBrush}" ColumnSpacing="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MaxWidth="340" MinWidth="195"/><ColumnDefinition Width="5*"/></Grid.ColumnDefinitions>
+   <Grid Background="{ThemeResource NexusSurfaceBrush}" Padding="12" RowSpacing="8">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Border x:Name="RoleTile" CornerRadius="7" Padding="6"><local:ModuleMark x:Name="RoleIcon" Width="23" Height="23"/></Border>
+     <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold"/><TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Style="{StaticResource WorkspaceCaption}"/></StackPanel>
+    </Grid>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+     <Button x:Name="Pair" Content="扫码登录" Click="PairClick"/>
+     <Button x:Name="Refresh" AutomationProperties.Name="刷新群目录" ToolTipService.ToolTip="刷新群目录" Click="RefreshClick"><PathIcon Width="16" Height="16" local:ModuleIcon.Design="ToolSync"/></Button>
+    </StackPanel>
+    <TextBlock Grid.Row="2" x:Name="ListTitle" Text="群组" FontWeight="SemiBold" Margin="0,6,0,0"/>
+    <Grid Grid.Row="3"><TextBox Padding="34,5,8,5" x:Name="FindGroup" PlaceholderText="搜索群名或编号" TextChanged="FilterChanged" AutomationProperties.Name="搜索当前账号的群"/><PathIcon HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" Width="14" Height="14" Foreground="{ThemeResource NexusSecondaryContentBrush}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" local:ModuleIcon.Design="ToolFind"/></Grid>
+    <ListView x:Name="Rooms" Grid.Row="4" SelectionChanged="RoomSelected" AutomationProperties.Name="群组列表">
+     <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="6,5"/></Style></ListView.ItemContainerStyle>
+     <ListView.ItemTemplate><DataTemplate><Grid ColumnSpacing="8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Padding="6" CornerRadius="8" VerticalAlignment="Center" Background="{ThemeResource NexusCanvasBrush}"><local:ModuleMark Design="GroupWatch" Width="20" Height="20"/></Border>
+      <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding Name}"/><TextBlock Text="{Binding SyncLabel}" Style="{StaticResource WorkspaceCaption}"/></StackPanel>
+      <InfoBadge Grid.Column="2" VerticalAlignment="Center" Value="{Binding Unread}" Visibility="{Binding Unread,Converter={StaticResource UnreadVisibility}}"/>
+     </Grid></DataTemplate></ListView.ItemTemplate>
+    </ListView>
+   </Grid>
+   <Grid Grid.Column="1">
+    <StackPanel x:Name="Welcome" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="420">
+     <Border x:Name="WelcomeTile" Padding="14" HorizontalAlignment="Center" CornerRadius="16"><local:ModuleMark x:Name="WelcomeIcon" Width="34" Height="34"/></Border>
+     <TextBlock x:Name="WelcomeTitle" HorizontalAlignment="Center" Style="{StaticResource NexusPanelTitle}"/>
+     <Image x:Name="QrImage" Width="220" Height="220" Visibility="Collapsed" AutomationProperties.Name="当前群账号的关联设备二维码"/>
+     <TextBlock x:Name="WelcomeText" TextWrapping="Wrap" TextAlignment="Center"/>
+    </StackPanel>
+    <Grid x:Name="Conversation" Visibility="Collapsed">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+     <Grid Background="{ThemeResource NexusSurfaceBrush}" Padding="18,12" ColumnSpacing="10">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel><TextBlock x:Name="RoomName" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="RoomScope" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/></StackPanel>
+      <Button Grid.Column="1" x:Name="Watch" Click="WatchClick" VerticalAlignment="Center"/>
+     </Grid>
+     <Grid Grid.Row="1"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+     <Grid Padding="14,5" ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <AutoSuggestBox x:Name="FindText" MaxWidth="460" HorizontalAlignment="Stretch" QueryIcon="Find"
+          PlaceholderText="查找本群历史消息" AutomationProperties.Name="查找本群历史消息" QuerySubmitted="SearchHistory"/>
+      <Button x:Name="ExitFind" Grid.Column="1" Content="退出查找" Visibility="Collapsed" Click="ExitSearch"/>
+     </Grid>
+     <StackPanel x:Name="HistoryBar" Grid.Row="1" Visibility="Collapsed" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6" Margin="6,3">
+      <Button x:Name="Earlier" Content="更早消息" Click="PageHistory"/>
+      <Button x:Name="Later" Content="较新消息" Click="PageHistory"/>
+      <Button x:Name="Latest" Content="回到最新" Click="PageHistory"/>
+     </StackPanel>
+     <ListView x:Name="Messages" Grid.Row="2" Padding="14,8" SelectionMode="None" AutomationProperties.Name="当前群的消息">
+      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="4,3"/></Style></ListView.ItemContainerStyle>
+      <ListView.ItemTemplate><DataTemplate>
+       <StackPanel HorizontalAlignment="{Binding Alignment}" MaxWidth="640" Spacing="3">
+        <TextBlock Text="{Binding Caption}" Style="{StaticResource WorkspaceCaption}"/>
+        <Border Padding="12,8" CornerRadius="10" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Background="{Binding Surface}">
+         <TextBlock Text="{Binding Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/></Border>
+       </StackPanel>
+      </DataTemplate></ListView.ItemTemplate>
+     </ListView>
+     <TextBlock x:Name="EmptyRoom" Grid.Row="2" MaxWidth="300" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" IsHitTestVisible="False" Style="{StaticResource WorkspaceCaption}"/>
+     </Grid>
+     <Grid Grid.Row="2" Background="{ThemeResource NexusSurfaceBrush}" Padding="16,12" ColumnSpacing="10">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <TextBlock x:Name="SendContext" Grid.ColumnSpan="2" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis" Margin="0,0,0,5"/>
+      <TextBox Grid.Row="1" x:Name="Draft" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" ScrollViewer.VerticalScrollBarVisibility="Auto" PlaceholderText="写群消息…  Enter 发送，Shift+Enter 换行" AutomationProperties.Name="群消息草稿" MaxLength="16000" TextChanged="DraftChanged"/>
+      <Button Grid.Row="1" Grid.Column="1" x:Name="Send" AutomationProperties.Name="发送" Click="SendClick" Style="{StaticResource AccentButtonStyle}"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock Text="发送"/></StackPanel></Button>
+     </Grid>
+    </Grid>
+   </Grid>
+  </Grid>
+  <InfoBar Grid.Row="1" x:Name="Feedback" Severity="Warning" IsOpen="False"/>
+ </Grid>
+</UserControl>
