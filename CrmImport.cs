@@ -44,51 +44,55 @@ internal sealed partial class CrmStore
         using var gate=LockWorkspace();using var db=Open();Run(db,"BEGIN IMMEDIATE");
         try
         {
-            int added=0,filled=0,skipped=0;
-            var numbers=new Dictionary<string,ProfileRow>();
-            foreach(var r in rows)
-            {
-                var phone=Normalize(r.Raw);
-                if(numbers.TryGetValue(phone,out var prior))
-                {
-                    if((prior with{Raw=r.Raw})!=r)throw new ArgumentException("表格内相同号码的资料不一致："+phone);
-                    skipped++;continue;
-                }
-                numbers.Add(phone,r);
-                if(Excluded(db,phone)){skipped++;continue;}
-                if(Run(db,"""
-                    INSERT INTO customer(raw,phone,name,profession,city,age,investor,years,notes,active,vip)
-                    VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10) ON CONFLICT(phone) DO NOTHING
-                    """,r.Raw,phone,r.Name,r.Job,r.City,r.Age,r.Investor,r.Years,r.Notes,r.Active,r.Vip)>0)
-                {
-                    FirstSource(db,phone,"表格导入");
-                    Run(db,"UPDATE customer_ops SET channel=$p1,source_page=$p2,assistant=$p3,stage=$p4 WHERE customer_id=(SELECT id FROM customer WHERE phone=$p0)",
-                        phone,r.Channel,r.Page,r.Assistant,r.Stage);
-                    added++;continue;
-                }
-                if(!fill){skipped++;continue;}
-                bool changed=false;
-                var id=Convert.ToInt32(Scalar(db,"SELECT id FROM customer WHERE phone=$p0",phone));
-                foreach(var (column,value,label) in new (string,object?,string)[]{("name",r.Name,"姓名"),("profession",r.Job,"职业"),
-                    ("city",r.City,"城市"),("age",r.Age,"年龄"),("investor",r.Investor,"是否股民"),("years",r.Years,"投资年限"),("notes",r.Notes,"备注")})
-                {
-                    if(value==null||value is "")continue;
-                    if(Run(db,$"UPDATE customer SET {column}=$p0 WHERE id=$p1 AND ({column} IS NULL OR {column}='')",value,id)==0)continue;
-                    RecordHistory(db,id,"表格补全 · "+label,value.ToString()!);changed=true;
-                }
-                foreach(var (column,value,label) in new[]{("channel",r.Channel,"渠道"),("source_page",r.Page,"页面"),
-                    ("assistant",r.Assistant,"助理"),("stage",r.Stage,"客户阶段")})
-                {
-                    if(value==""||Run(db,$"UPDATE customer_ops SET {column}=$p0 WHERE customer_id=$p1 AND {column}=''",value,id)==0)continue;
-                    RecordHistory(db,id,"表格补全 · "+label,value);changed=true;
-                }
-                if(changed)filled++;else skipped++;
-            }
-            var result=new ImportResult(added,filled,skipped);
+            var result=ApplyProfiles(db,rows,fill);
             if(expected!=null&&expected!=result)throw new InvalidOperationException("导入范围已变化，请重新预览。");
-            if(!preview)Audit(db,"导入客户",$"新建 {added} / 补全 {filled} / 跳过 {skipped}");
+            if(!preview)Audit(db,"导入客户",$"新建 {result.Added} / 补全 {result.Filled} / 跳过 {result.Skipped}");
             Run(db,preview?"ROLLBACK":"COMMIT");return result;
         }
         catch{Run(db,"ROLLBACK");throw;}
+    }
+    private static ImportResult ApplyProfiles(SqliteConnection db,ProfileRow[] rows,bool fill)
+    {
+        int added=0,filled=0,skipped=0;
+        var numbers=new Dictionary<string,ProfileRow>();
+        foreach(var r in rows)
+        {
+            var phone=Normalize(r.Raw);
+            if(numbers.TryGetValue(phone,out var prior))
+            {
+                if((prior with{Raw=r.Raw})!=r)throw new ArgumentException("表格内相同号码的资料不一致："+phone);
+                skipped++;continue;
+            }
+            numbers.Add(phone,r);
+            if(Excluded(db,phone)){skipped++;continue;}
+            if(Run(db,"""
+                INSERT INTO customer(raw,phone,name,profession,city,age,investor,years,notes,active,vip)
+                VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10) ON CONFLICT(phone) DO NOTHING
+                """,r.Raw,phone,r.Name,r.Job,r.City,r.Age,r.Investor,r.Years,r.Notes,r.Active,r.Vip)>0)
+            {
+                FirstSource(db,phone,"表格导入");
+                Run(db,"UPDATE customer_ops SET channel=$p1,source_page=$p2,assistant=$p3,stage=$p4 WHERE customer_id=(SELECT id FROM customer WHERE phone=$p0)",
+                    phone,r.Channel,r.Page,r.Assistant,r.Stage);
+                added++;continue;
+            }
+            if(!fill){skipped++;continue;}
+            bool changed=false;
+            var id=Convert.ToInt32(Scalar(db,"SELECT id FROM customer WHERE phone=$p0",phone));
+            foreach(var (column,value,label) in new (string,object?,string)[]{("name",r.Name,"姓名"),("profession",r.Job,"职业"),
+                ("city",r.City,"城市"),("age",r.Age,"年龄"),("investor",r.Investor,"是否股民"),("years",r.Years,"投资年限"),("notes",r.Notes,"备注")})
+            {
+                if(value==null||value is "")continue;
+                if(Run(db,$"UPDATE customer SET {column}=$p0 WHERE id=$p1 AND ({column} IS NULL OR {column}='')",value,id)==0)continue;
+                RecordHistory(db,id,"表格补全 · "+label,value.ToString()!);changed=true;
+            }
+            foreach(var (column,value,label) in new[]{("channel",r.Channel,"渠道"),("source_page",r.Page,"页面"),
+                ("assistant",r.Assistant,"助理"),("stage",r.Stage,"客户阶段")})
+            {
+                if(value==""||Run(db,$"UPDATE customer_ops SET {column}=$p0 WHERE customer_id=$p1 AND {column}=''",value,id)==0)continue;
+                RecordHistory(db,id,"表格补全 · "+label,value);changed=true;
+            }
+            if(changed)filled++;else skipped++;
+        }
+        return new ImportResult(added,filled,skipped);
     }
 }

@@ -233,7 +233,8 @@ internal sealed partial class CrmStore
         });
         return customerId;
     }
-    internal void SetCustomerFlag(int customerId, Section category, bool enabled) => Write(db=>{
+    internal void SetCustomerFlag(int customerId, Section category, bool enabled) => Write(db=>SetCustomerFlag(db,customerId,category,enabled));
+    private static void SetCustomerFlag(SqliteConnection db,int customerId,Section category,bool enabled){
         var (column, label) = category switch
         {
             Section.Vip => ("vip", "VIP"),
@@ -245,7 +246,7 @@ internal sealed partial class CrmStore
         string action = (enabled ? "添加" : "取消") + label;
         RecordHistory(db,customerId,"人工更新 · " + label,action);
         Audit(db,action,customerId.ToString());
-    });
+    }
 
     public void SaveCustomer(Customer original,Customer updated) => Write(db=>{
         RequireActive(db,original.Id);

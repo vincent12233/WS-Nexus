@@ -47,22 +47,22 @@ public sealed partial class PhoneRegistry:UserControl
     private async void Export(object sender,RoutedEventArgs e){
         try{string term=Search.Text.Trim();
             var rows=await Task.Run(()=>CrmStore.Current.RegistryRows(term,0,-1).Select(x=>x.Fields()).ToArray());
-            await WorkspaceFiles.Export("手机号登记",headers,rows);
+            await WorkspaceFiles.Export("手机号登记",headers,rows,WorkspaceFiles.PickPhoneDestination);
         }catch(Exception ex){await WorkspaceForms.Notice(this,ex.GetBaseException().Message);}
     }
     private async void Import(object sender,RoutedEventArgs e){
         try{
-            var path=await WorkspaceFiles.Pick(".xlsx",".csv",".tsv");if(path==null)return;
+            var path=await WorkspaceFiles.Pick([..TabularFiles.InputTypes,".vcf"]);if(path==null)return;
             var result=await Task.Run(()=>{
                 if(new FileInfo(path).Length>8*1024*1024)throw new InvalidDataException("单次导入限 8 MB。");
                 var known=CrmStore.Current.RegistryRows("",0,-1).ToDictionary(x=>x.Phone);
                 var seen=new HashSet<string>();var updates=new List<Number>();
                 var add=new List<Number>();int duplicate=0,invalid=0,total=0;
-                foreach(var row in WorkspaceFiles.ReadRows(path)){
+                foreach(var row in TabularFiles.Read(path,phoneList:true)){
                     if(++total>10000)throw new InvalidDataException("单次导入限 10000 行。");
                     string Field(params string[] keys)=>keys.Select(k=>row.GetValueOrDefault(k,"")).FirstOrDefault(x=>x.Length>0)??"";
                     try{
-                        var r=new Number(Field("号码","手机号","手机号码","phone").TrimStart('\''),Field("手机位置","设备"),Field("编号"),Field("所属角色","角色"),Field("渠道","接码渠道")).Validated();
+                        var r=new Number(Field("号码","手机号","手机号码","标准号码","原始号码","phone","TEL").TrimStart('\''),Field("手机位置","设备"),Field("编号"),Field("所属角色","角色"),Field("渠道","接码渠道")).Validated();
                         if(!seen.Add(r.Phone)){duplicate++;continue;}
                         if(known.TryGetValue(r.Phone,out var old)){
                             r=r with {Device=r.Device.Length>0?r.Device:old.Device,Code=r.Code.Length>0?r.Code:old.Code,

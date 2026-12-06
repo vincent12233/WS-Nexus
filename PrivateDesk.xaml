@@ -100,7 +100,8 @@
     <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse x:Name="Dot" Width="7" Height="7" Fill="{ThemeResource NexusAccentBrush}"/><TextBlock x:Name="Connection" FontSize="12"/></StackPanel>
    </Border>
    <StackPanel x:Name="PrivateTools" Orientation="Horizontal" Spacing="6">
-   <ToggleButton x:Name="ProfileToggle" Click="ToggleProfile" ToolTipService.ToolTip="展开或收起客户资料" AutomationProperties.Name="客户资料 360°"><FontIcon Glyph="&#xE77B;" FontSize="16"/></ToggleButton>
+   <Button ToolTipService.ToolTip="客户数据导入与导出" AutomationProperties.Name="客户数据导入与导出" Click="CustomerFilesClick"><FontIcon Glyph="&#xE8B5;" FontSize="16"/></Button>
+     <ToggleButton x:Name="ProfileToggle" Click="ToggleProfile" ToolTipService.ToolTip="展开或收起客户资料" AutomationProperties.Name="客户资料 360°"><FontIcon Glyph="&#xE77B;" FontSize="16"/></ToggleButton>
    <Button AutomationProperties.Name="账号与工作台设置" ToolTipService.ToolTip="账号与工作台设置"><FontIcon Glyph="&#xE712;" FontSize="18"/>
     <Button.Flyout><Flyout><StackPanel Spacing="8" MinWidth="190">
      <ToggleSwitch x:Name="BlockChinese" Header="禁止发送中文" OnContent="已开启" OffContent="已关闭" Toggled="BlockChineseChanged"/>

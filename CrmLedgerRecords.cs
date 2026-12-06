@@ -81,7 +81,7 @@ internal sealed partial class CrmStore
     }
 
     internal string SaveEntry(int owner,Section kind,string title,string status,DateTime day,decimal? amount,string currency,decimal? confirmed,
-        Dictionary<string,string> input,LedgerProof? proof,Entry? original,int expectedVersion,bool duplicateReviewed=false)
+        Dictionary<string,string> input,LedgerProof? proof,Entry? original,int expectedVersion,bool duplicateReviewed=false,SqliteConnection? batch=null,string? importReference=null)
     {
         var fields=input.Where(f=>!string.IsNullOrWhiteSpace(f.Value)).ToDictionary(f=>f.Key,f=>f.Value.Trim());
         string Get(string key)=>fields.GetValueOrDefault(key,"");
@@ -118,9 +118,9 @@ internal sealed partial class CrmStore
         if(title.Length==0 || status.Trim().Length==0)throw new ArgumentException(kind switch{Section.Stock=>"请填写标的名称或代码。",Section.Registration=>"请填写活动或项目名称。",_=>"请填写开户平台。"});
         var verified=kind==Section.Deposit?ConfirmedDeposit(status,confirmed):null;
         long? declared=kind==Section.Deposit?checked((long)(amount!.Value*100)):null;
-        var reference=original?.Reference??Guid.NewGuid().ToString("N").ToUpperInvariant();
+        var reference=original?.Reference??importReference??Guid.NewGuid().ToString("N").ToUpperInvariant();
         string date=day.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
-        Write(db=>{
+        void Persist(SqliteConnection db){
             RequireActive(db,owner);
             if(kind==Section.Deposit && Get("关联开户") is {Length:>0} accountReference &&
                Convert.ToInt32(Scalar(db,"SELECT count(*) FROM entry WHERE ref=$p0 AND customer_id=$p1 AND kind=$p2",accountReference,owner,(int)Section.Account))!=1)
@@ -159,7 +159,8 @@ internal sealed partial class CrmStore
             var action=original==null?"台账登记":"台账修订";
             RecordHistory(db,owner,action,reference+" / "+string.Join("；",changes),reference);
             Audit(db,action,reference);
-        });
+        }
+        if(batch==null)Write(Persist);else Persist(batch);
         return reference;
     }
 }

@@ -230,6 +230,8 @@
                         <StackPanel Orientation="Horizontal" Spacing="5">
                         <Button Content="表格操作" x:Name="TableActions" automation:AutomationProperties.Name="表格操作">
                             <Button.Flyout><MenuFlyout>
+                                <MenuFlyoutItem Text="导入 / 导出客户数据…" Click="CustomerFilesClick"/>
+                                <MenuFlyoutSeparator/>
                                 <MenuFlyoutItem x:Name="SelectPageRows" Text="选择本页" Click="SelectTablePage"/>
                                 <MenuFlyoutItem x:Name="ClearMarkedRows" Text="清除全部勾选" Click="ClearTableSelection"/>
                                 <MenuFlyoutSeparator/>

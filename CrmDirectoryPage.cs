@@ -66,6 +66,58 @@ internal sealed partial class CrmStore
         using var db=Open(readOnly:true);token.ThrowIfCancellationRequested();
         using var cancellation=token.Register(()=>SQLitePCL.raw.sqlite3_interrupt(db.Handle));
         bool ledger=section>=Section.Stock;
+        var (from,filter,order,values)=DirectoryQuery(db,new(section,query,investor,sort,attribution??DirectoryFilters.Any,scope,ledgerState),customerId);
+        using var transaction=db.BeginTransaction(deferred:true);
+        var removed=new HashSet<int>(selected??[]);
+        foreach(var batch in (selected??[]).Chunk(100)){
+            var placeholders=string.Join(",",batch.Select((_,i)=>"$p"+(values.Count+i)));
+            using var selection=Command(db,"SELECT DISTINCT c.id"+from+filter+(filter.Length==0?" WHERE ":" AND ")+
+                $"c.id IN ({placeholders})",values.Concat(batch.Cast<object?>()).ToArray());
+            using var reader=selection.ExecuteReader();
+            while(reader.Read())removed.Remove(reader.GetInt32(0));
+        }
+        var missingRefs=new HashSet<string>(selectedReferences??[]);
+        if(ledger && selectedReferences!=null)foreach(var batch in selectedReferences.Chunk(100)){
+            var ids=string.Join(",",batch.Select((_,i)=>"$p"+(values.Count+i)));
+            using var cmd=Command(db,"SELECT e.ref"+from+filter+" AND e.ref IN ("+ids+")",values.Concat(batch).ToArray());
+            using var r=cmd.ExecuteReader();while(r.Read())missingRefs.Remove(r.GetString(0));
+        }
+        int total,people;
+        string sql;
+        if(!ledger && query.Length>0){
+            // Search each customer once. Materialize only ids and the sort key, then hydrate the visible page.
+            string cte="WITH matches AS MATERIALIZED (SELECT c.id,c.phone"+from+filter+"), "+
+                "numbered AS (SELECT count(*) n FROM matches), "+
+                $"page AS (SELECT c.id FROM matches c ORDER BY {order} LIMIT {limit} OFFSET "+
+                $"min({(long)Math.Max(0,index)*limit},max(0,((SELECT n FROM numbered)-1)/{limit})*{limit})) ";
+            var ids=new List<int>();total=0;
+            using(var match=Command(db,cte+"SELECT n,page.id FROM numbered LEFT JOIN page ON 1",values.ToArray()))
+            using(var r=match.ExecuteReader())while(r.Read()){total=r.GetInt32(0);if(!r.IsDBNull(1))ids.Add(r.GetInt32(1));}
+            people=total;index=Math.Clamp(index,0,Math.Max(0,(total-1)/limit));
+            if(ids.Count==0){transaction.Commit();return new([],0,0,0,removed.ToArray());}
+            values=ids.Cast<object?>().ToList();
+            sql=CustomerProjection+" FROM current_customer c JOIN customer_ops o ON o.customer_id=c.id WHERE c.id IN ("+
+                string.Join(",",ids.Select((_,i)=>"$p"+i))+") ORDER BY "+order;
+        }else{
+            using(var cmd=Command(db,"SELECT count(*)"+(ledger?",count(DISTINCT c.id)":"")+from+filter,values.ToArray())){
+                using var r=cmd.ExecuteReader();r.Read();total=r.GetInt32(0);people=ledger?r.GetInt32(1):total;
+            }
+            index=Math.Clamp(index,0,Math.Max(0,(total-1)/limit));
+            var projection=CustomerProjection+(ledger?EntryProjection:"");
+            sql=projection+from+" JOIN customer_ops o ON o.customer_id=c.id"+(ledger?" LEFT JOIN deposit_review d ON d.ref=e.ref LEFT JOIN ledger_sheet sheet ON sheet.ref=e.ref":"")+filter+
+                $" ORDER BY {order} LIMIT {limit} OFFSET {(long)index*limit}";
+        }
+        var rows=new List<DirectoryRow>();
+        using(var cmd=Command(db,sql,values.ToArray()))
+        using(var r=cmd.ExecuteReader())while(r.Read()){
+            token.ThrowIfCancellationRequested();rows.Add(ReadDirectoryRow(r,ledger));
+        }
+        transaction.Commit();return new(rows.ToArray(),total,people,index,removed.ToArray()){RemovedReferences=missingRefs.ToArray()};
+    }
+    private static (string From,string Filter,string Order,List<object?> Values) DirectoryQuery(SqliteConnection db,DirectoryView view,int? customerId=null)
+    {
+        var (section,query,investor,sort,attribution,scope,ledgerState)=view;
+        bool ledger=section>=Section.Stock;
         var from=ledger?" FROM entry e JOIN current_customer c ON c.id=e.customer_id":" FROM current_customer c";
         var where=new List<string>();var values=new List<object?>();
         if(customerId.HasValue){where.Add("c.id=$p"+values.Count);values.Add(customerId.Value);}
@@ -111,54 +163,9 @@ internal sealed partial class CrmStore
             where.Add("("+search+")");
         }
         string filter=where.Count==0?"":" WHERE "+string.Join(" AND ",where);
-        using var transaction=db.BeginTransaction(deferred:true);
-        var removed=new HashSet<int>(selected??[]);
-        foreach(var batch in (selected??[]).Chunk(100)){
-            var placeholders=string.Join(",",batch.Select((_,i)=>"$p"+(values.Count+i)));
-            using var selection=Command(db,"SELECT DISTINCT c.id"+from+filter+(where.Count==0?" WHERE ":" AND ")+
-                $"c.id IN ({placeholders})",values.Concat(batch.Cast<object?>()).ToArray());
-            using var reader=selection.ExecuteReader();
-            while(reader.Read())removed.Remove(reader.GetInt32(0));
-        }
-        var missingRefs=new HashSet<string>(selectedReferences??[]);
-        if(ledger && selectedReferences!=null)foreach(var batch in selectedReferences.Chunk(100)){
-            var ids=string.Join(",",batch.Select((_,i)=>"$p"+(values.Count+i)));
-            using var cmd=Command(db,"SELECT e.ref"+from+filter+" AND e.ref IN ("+ids+")",values.Concat(batch).ToArray());
-            using var r=cmd.ExecuteReader();while(r.Read())missingRefs.Remove(r.GetString(0));
-        }
-        int total,people;
         string order=sort switch {1=>"c.phone,c.id",2=>"c.phone DESC,c.id",_=>ledger?"e.day DESC":"c.id"};
         if(ledger)order+=",e.ref";
-        string sql;
-        if(!ledger && query.Length>0){
-            // Search each customer once. Materialize only ids and the sort key, then hydrate the visible page.
-            string cte="WITH matches AS MATERIALIZED (SELECT c.id,c.phone"+from+filter+"), "+
-                "numbered AS (SELECT count(*) n FROM matches), "+
-                $"page AS (SELECT c.id FROM matches c ORDER BY {order} LIMIT {limit} OFFSET "+
-                $"min({(long)Math.Max(0,index)*limit},max(0,((SELECT n FROM numbered)-1)/{limit})*{limit})) ";
-            var ids=new List<int>();total=0;
-            using(var match=Command(db,cte+"SELECT n,page.id FROM numbered LEFT JOIN page ON 1",values.ToArray()))
-            using(var r=match.ExecuteReader())while(r.Read()){total=r.GetInt32(0);if(!r.IsDBNull(1))ids.Add(r.GetInt32(1));}
-            people=total;index=Math.Clamp(index,0,Math.Max(0,(total-1)/limit));
-            if(ids.Count==0){transaction.Commit();return new([],0,0,0,removed.ToArray());}
-            values=ids.Cast<object?>().ToList();
-            sql=CustomerProjection+" FROM current_customer c JOIN customer_ops o ON o.customer_id=c.id WHERE c.id IN ("+
-                string.Join(",",ids.Select((_,i)=>"$p"+i))+") ORDER BY "+order;
-        }else{
-            using(var cmd=Command(db,"SELECT count(*)"+(ledger?",count(DISTINCT c.id)":"")+from+filter,values.ToArray())){
-                using var r=cmd.ExecuteReader();r.Read();total=r.GetInt32(0);people=ledger?r.GetInt32(1):total;
-            }
-            index=Math.Clamp(index,0,Math.Max(0,(total-1)/limit));
-            var projection=CustomerProjection+(ledger?EntryProjection:"");
-            sql=projection+from+" JOIN customer_ops o ON o.customer_id=c.id"+(ledger?" LEFT JOIN deposit_review d ON d.ref=e.ref LEFT JOIN ledger_sheet sheet ON sheet.ref=e.ref":"")+filter+
-                $" ORDER BY {order} LIMIT {limit} OFFSET {(long)index*limit}";
-        }
-        var rows=new List<DirectoryRow>();
-        using(var cmd=Command(db,sql,values.ToArray()))
-        using(var r=cmd.ExecuteReader())while(r.Read()){
-            token.ThrowIfCancellationRequested();rows.Add(ReadDirectoryRow(r,ledger));
-        }
-        transaction.Commit();return new(rows.ToArray(),total,people,index,removed.ToArray()){RemovedReferences=missingRefs.ToArray()};
+        return (from,filter,order,values);
     }
     private const string EntryProjection=",e.kind,e.ref,e.day,e.status,e.detail,e.amount_minor,e.currency,d.confirmed_minor,COALESCE(d.version,0),COALESCE("+LedgerSummarySql+",'')";
     private const string LedgerSummarySql="""

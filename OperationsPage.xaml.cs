@@ -494,7 +494,7 @@ public sealed partial class OperationsPage : UserControl
 
     private static async Task<List<Dictionary<string,string>>?> PickAndReadMessageHistory()
     {
-        string? path=await WorkspaceFiles.Pick(".csv",".tsv",".xlsx",".xls",".xlsm");
+        string? path=await WorkspaceFiles.Pick(TabularFiles.InputTypes);
         return path==null ? null : await Task.Run(()=>WorkspaceFiles.Read(path));
     }
 

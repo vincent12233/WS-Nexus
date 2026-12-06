@@ -9,7 +9,7 @@ namespace WSNexus;
 
 public sealed partial class OperationsPage
 {
-    internal Func<string,Task<string?>> MasterCsvDestination { get; set; } = WorkspaceFiles.PickCsvDestination;
+    internal Func<string,Task<string?>> MasterCsvDestination { get; set; } = WorkspaceFiles.PickTableDestination;
     private string? sourceFilter,requestedSource;
     internal CustomerCenter? ReportDirectory=>DirectoryHost.Content as CustomerCenter;
     internal event Action<CustomerCenter,string,string>? DirectoryConversationRequested;
@@ -97,7 +97,7 @@ public sealed partial class OperationsPage
         return [e[0],e[1],LedgerCatalog.Name((Section)int.Parse(e[2])),e[3],e[4],e[5],e[6],e[7],Money(e[8]),Money(e[9])];
     }
     private DateTimeOffset? journalStart,journalEnd;
-    internal Func<string,Task<string?>> JournalDestination { get; set; }=WorkspaceFiles.PickCsvDestination;
+    internal Func<string,Task<string?>> JournalDestination { get; set; }=WorkspaceFiles.PickTableDestination;
     private static string? DayKey(DateTimeOffset? day)=>day?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 
     private void LedgerJournal(List<ActivityItem> rows)
@@ -195,7 +195,7 @@ public sealed partial class OperationsPage
 
     private async Task ImportProfiles()
     {
-        var path=await WorkspaceFiles.Pick(".csv",".tsv",".xlsx",".xls",".xlsm");
+        var path=await WorkspaceFiles.Pick(TabularFiles.InputTypes);
         if (path==null) return;
         var records=await Task.Run(()=>WorkspaceFiles.Read(path));
         var imports=records.Select((r,index)=>{

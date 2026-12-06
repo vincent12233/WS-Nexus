@@ -18,6 +18,7 @@
                     <AutoSuggestBox.KeyboardAccelerators><KeyboardAccelerator Key="K" Modifiers="Control" Invoked="FocusSearch"/></AutoSuggestBox.KeyboardAccelerators>
                 </AutoSuggestBox>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="3" VerticalAlignment="Center">
+                    <Button ToolTipService.ToolTip="客户数据导入与导出" automation:AutomationProperties.Name="客户数据导入与导出" Click="CustomerFilesClick"><FontIcon Glyph="&#xE8B5;" FontSize="16"/></Button>
                     <Button x:Name="QuickIntake" Click="QuickIntakeClick" automation:AutomationProperties.Name="快速录入客户" ToolTipService.ToolTip="快速录入客户"><PathIcon Width="16" Height="16" local:ModuleIcon.Design="Intake"/></Button>
                     <TextBlock x:Name="DemoLabel" Text="双账号演示" VerticalAlignment="Center" FontSize="12" Margin="4,0"/>
                     <Button Tag="通知" Click="OpenTool" automation:AutomationProperties.Name="通知" ToolTipService.ToolTip="通知"><PathIcon Width="16" Height="16" local:ModuleIcon.Design="ToolBell"/></Button>
