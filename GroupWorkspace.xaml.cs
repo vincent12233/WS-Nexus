@@ -1,6 +1,7 @@
-using Microsoft.UI.Xaml;
+﻿using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -113,6 +114,7 @@ public sealed partial class GroupWorkspace : UserControl
             await ContentReady;
             if(version!=catalogRefreshVersion || !IsLoaded || !active || Account!=account)return;
         }
+        RefreshPulse();
         Refresh();
     });
     internal void Enter(string slot)
@@ -125,6 +127,7 @@ public sealed partial class GroupWorkspace : UserControl
         string preferred=CrmStore.Current.Preference("ws.monitor.active",slot);
         Accounts.SelectedItem=accounts.Contains(preferred)?preferred:accounts.Contains(slot)?slot:accounts.FirstOrDefault();
         active=true;
+        RefreshPulse();
         var view=SavedView(Account);
         ApplyView(view);
         ResumeMonitor();
@@ -226,7 +229,20 @@ public sealed partial class GroupWorkspace : UserControl
     }
     internal void Refresh()
     {
+        RefreshPulse();
         if(active)ContentReady=LoadGroups(Group,location:Group.Length==0?null:Location(Rows.SelectedItem as GroupDetail));
+    }
+    private void RefreshPulse()
+    {
+        try
+        {
+            var pulse=CrmStore.Current.GroupPulse(Account,DateTime.Today);
+            PulseJoins.Text=pulse.JoinsToday.ToString(CultureInfo.InvariantCulture);
+            PulseLeaves.Text=pulse.LeavesToday.ToString(CultureInfo.InvariantCulture);
+            PulseNotices.Text=pulse.PendingNotices.ToString(CultureInfo.InvariantCulture);
+            PulseLive.Text=pulse.LiveRelations.ToString(CultureInfo.InvariantCulture);
+        }
+        catch(Exception){PulseJoins.Text=PulseLeaves.Text=PulseNotices.Text=PulseLive.Text="—";}
     }
     private void FollowMonitorLogin(string previous,string current){
         if(!active || Account!=previous)return;
@@ -248,6 +264,7 @@ public sealed partial class GroupWorkspace : UserControl
         if(HasMonitor)CrmStore.Current.SavePreference("ws.monitor.active",Account);
         ResumeMonitor();UpdateLoginButton();
         AccountDisplayed?.Invoke(Account);
+        RefreshPulse();
         ContentReady=LoadGroups(view.Group,view.Group.Length>0,view.Location(Account));
     }
     private sealed record GroupView(string Group,string GroupSearch,string Search,int Status,int EventFilter,int ReadFilter,

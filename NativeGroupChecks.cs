@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -50,6 +50,18 @@ public sealed partial class AppShell
         await AwaitCenterState(()=>Operations.ActiveTab=="已处理" && list.SelectedItem is ActivityItem item && item.Key==notice.ListKey,"返回已处理列表并定位已确认提醒");
         Check(list.SelectedItem is ActivityItem {Key:var key} && key==notice.ListKey,"返回列表保留正确提醒");
         NavigateModule("群组监控");await GroupDesk.OpenGroup(a,g,1);
+        var pulseRow=store.Query("""
+            SELECT
+              (SELECT COUNT(*) FROM member_event WHERE kind='进群' AND date(at,'localtime')=$p0 AND account=$p1),
+              (SELECT COUNT(*) FROM member_event WHERE kind='退群' AND date(at,'localtime')=$p0 AND account=$p1),
+              (SELECT COUNT(*) FROM member_notice WHERE handled=0 AND account=$p1),
+              (SELECT COUNT(*) FROM member WHERE present=1 AND account=$p1)
+            """,DateTime.Today.ToString("yyyy-MM-dd"),a)[0];
+        TextBlock Pulse(string name)=>(TextBlock)GroupDesk.FindName(name);
+        Check(Pulse("PulseJoins").Text==pulseRow[0]&&Pulse("PulseLeaves").Text==pulseRow[1]
+            &&Pulse("PulseNotices").Text==pulseRow[2]&&Pulse("PulseLive").Text==pulseRow[3],
+            "群组画像与当日事件、提醒、在群事实一致");
+        Check(int.Parse(pulseRow[0])>0&&int.Parse(pulseRow[1])>0,"当日进群与退群事件已计入画像");
         filter.SelectedItem="待核对身份";await GroupDesk.ContentReady;
         rows.SelectedItem=rows.Items.Cast<GroupDetail>().Single(r=>r.Identity==identity);
         Check(((GroupDetail)rows.SelectedItem).CustomerId==0 && Action("VerifyIdentity").Visibility==Microsoft.UI.Xaml.Visibility.Visible,"待核对身份没有可误开的客户档案");
