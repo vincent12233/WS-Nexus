@@ -130,7 +130,9 @@ public sealed partial class GroupWorkspace : UserControl
         ResumeMonitor();
         UpdateLoginButton();
         if(Account.Length>0)AccountDisplayed?.Invoke(Account);
-        ContentReady=LoadGroups(view.Group,view.Group.Length>0,view.Location(Account));
+        // Only a saved group restores its tab; an empty view must not reset a tab the caller selects next.
+        if(view.Group.Length>0)ContentReady=LoadGroups(view.Group,true,view.Location(Account));
+        else Refresh();
     }
     private static readonly System.Resources.ResourceManager GroupText=new("WSNexus.Resources.Group",typeof(GroupWorkspace).Assembly);
     private void SetGroupLanguage(string language)
