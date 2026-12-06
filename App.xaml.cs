@@ -257,7 +257,7 @@ public partial class App : Application
                 void OnReady(object sender,RoutedEventArgs e){
                     shell.Loaded-=OnReady;
                     shell.DispatcherQueue.TryEnqueue(()=>{
-                        try{shell.ActivateWindowsNotice(mainWindow,route);}
+                        try{shell.ActivateWindowsNotice(mainWindow,route,false);}
                         finally{RoutingChatNotice=false;}
                     });
                 }

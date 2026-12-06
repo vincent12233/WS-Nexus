@@ -243,6 +243,54 @@ public sealed partial class AppShell : UserControl
     }
 
     private Func<System.Threading.Tasks.Task>? returnFromProfile;
+    private object? noticeOriginNav;
+    private CenterPage? noticeOriginPage;
+    private bool noticeOriginDrilled,openingNoticeChat,restoringNoticeOrigin;
+    private Func<System.Threading.Tasks.Task>? noticeOriginProfileReturn;
+    private object? noticeOriginGroupLabel,noticeOriginGroupHint;
+    private Visibility noticeOriginGroupVisibility;
+    private void CaptureNoticeOrigin()
+    {
+        noticeOriginNav=null;noticeOriginPage=null;noticeOriginProfileReturn=null;
+        if(PrimaryNav.SelectedItem is not NavigationViewItem item)return;
+        string route=(string?)item.Tag??"";
+        if(route.Length==0 || route=="消息工作台")return;
+        noticeOriginNav=item;
+        noticeOriginDrilled=pageDrilled;
+        noticeOriginPage=Operations.Visibility==Visibility.Visible
+            ?CenterPage.All.FirstOrDefault(p=>p.Route==Operations.ActiveRoute && p.Tab==Operations.ActiveTab)
+            :null;
+        noticeOriginProfileReturn=returnFromProfile;
+        noticeOriginGroupLabel=ReturnToGroup.Content;
+        noticeOriginGroupHint=ToolTipService.GetToolTip(ReturnToGroup);
+        noticeOriginGroupVisibility=ReturnToGroup.Visibility;
+    }
+    private void ShowNoticeOrigin()
+    {
+        if(noticeOriginNav is not NavigationViewItem item){ReturnNoticeOrigin.Visibility=Visibility.Collapsed;return;}
+        ReturnNoticeOrigin.Content="返回 "+(noticeOriginPage?.Label??item.Content.ToString()??"原位置");
+        ReturnNoticeOrigin.Visibility=Visibility.Visible;
+    }
+    private void ClearNoticeOrigin()
+    {
+        noticeOriginNav=null;noticeOriginPage=null;noticeOriginProfileReturn=null;ReturnNoticeOrigin.Visibility=Visibility.Collapsed;
+    }
+    private void ReturnNoticeOriginClick(object sender,RoutedEventArgs e)
+    {
+        if(noticeOriginNav is not NavigationViewItem item)return;
+        var page=noticeOriginPage;var drilled=noticeOriginDrilled;
+        var profileReturn=noticeOriginProfileReturn;var groupLabel=noticeOriginGroupLabel;
+        var groupHint=noticeOriginGroupHint;var groupVisibility=noticeOriginGroupVisibility;
+        restoringNoticeOrigin=true;
+        try{
+            ClearNoticeOrigin();
+            if(page!=null)OpenCenterPage(page);else NavigateModule((string)item.Tag);
+            pageDrilled=drilled;
+            if(profileReturn!=null){returnFromProfile=profileReturn;ReturnToGroup.Content=groupLabel;}
+            ToolTipService.SetToolTip(ReturnToGroup,groupHint);
+            ReturnToGroup.Visibility=groupVisibility;
+        }finally{restoringNoticeOrigin=false;}
+    }
     private void OpenProfileWithReturn(int customer,string label,string hint,Func<System.Threading.Tasks.Task> restore)
     {
         NavigateModule("客户运营中心");Customers.OpenMaster(customer);
@@ -263,6 +311,7 @@ public sealed partial class AppShell : UserControl
 
     private void ShowDestination(string route,string title)
     {
+        if(!openingNoticeChat && !restoringNoticeOrigin)ClearNoticeOrigin();
         ClearProfileOrigin();
         UpdateLinks(route);
         bool master=route=="客户运营中心";

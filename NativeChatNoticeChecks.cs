@@ -5,13 +5,32 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.Windows.AppNotifications;
 
 namespace WSNexus;
 
 public sealed partial class AppShell
 {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach,uint attachTo,bool on);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool BringWindowToTop(IntPtr window);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    private void ForceForeground(Window window)
+    {
+        var hwnd=WinRT.Interop.WindowNative.GetWindowHandle(window);
+        uint process;var foreground=GetForegroundWindow();
+        uint owner=GetWindowThreadProcessId(foreground,out process),mine=GetCurrentThreadId();
+        bool attached=owner!=mine && AttachThreadInput(mine,owner,true);
+        try{
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+            WorkspaceTray.Show(window);
+        }finally{if(attached)AttachThreadInput(mine,owner,false);}
+    }
     private async Task CheckChatNotices(string docs)
     {
         var store=CrmStore.Current;
@@ -103,7 +122,11 @@ public sealed partial class AppShell
                 File.WriteAllText(marker,XDocument.Parse(replacement!.Payload).Descendants("text").First().Value);
                 for(int i=0;i<450 && !desk.IsReading(owner,Peer(owner));i++)await Task.Delay(100);
                 Require(desk.IsReading(owner,Peer(owner)),"点击 Windows 桌面横幅后显示对应会话 · "+owner);
-            }else Require(ActivateWindowsNotice(titleWindow!,args),"通知路由恢复窗口并选中会话 · "+owner);
+            }else{
+                ForceForeground(titleWindow!);
+                await Task.Delay(200);
+                Require(ActivateWindowsNotice(titleWindow!,args),"通知路由恢复窗口并选中会话 · "+owner);
+            }
             remaining--;
             try{await AwaitCenterState(()=>store.UnreadCounts().Length==remaining && !store.UnreadCounts().Any(r=>r.Account==owner),
                 "当前会话已显示并销读 · "+owner);}
@@ -113,7 +136,21 @@ public sealed partial class AppShell
             }
             await AwaitCenterState(()=>Badges(Math.Max(0,remaining-2),remaining>=2?1:0,remaining>=1?1:0),"角标刷新 · "+owner);
             await WaitCount(remaining);
-            Require(desk.IsReading(owner,Peer(owner)),"前台显示正确会话且对应系统通知已清理 · "+owner);
+            if(!desk.IsReading(owner,Peer(owner))){
+                var state=((ListView)desk.FindName("Threads")).SelectedItem as CrmStore.DeskThread;
+                throw new InvalidOperationException($"前台显示正确会话且对应系统通知已清理 · {owner} · 前台 {App.ChatWindowActive} · 句柄 {App.WindowHandle}/{GetForegroundWindow()} · 路由 {App.RoutingChatNotice} · 选择 {state?.Account}/{state?.Phone} · 置顶 {((ToggleButton)desk.FindName("PinsView")).IsChecked} · 查找 {((TextBox)desk.FindName("FindTerm")).Text}");
+            }
+            if(!CrmStore.IsGroupInbox(owner)){
+                var accounts=(ComboBox)desk.FindName("Accounts");
+                Require((accounts.SelectedItem as CrmStore.AssistantAccount)?.Key==owner,"通知定位到对应助理账号 · "+owner);
+            }
+            if(remaining==owners.Length-1){
+                Require(ReturnNoticeOrigin.Visibility==Visibility.Visible,"通知打开会话后显示返回原位置");
+                Require((ReturnNoticeOrigin.Content?.ToString()??"").StartsWith("返回 ",StringComparison.Ordinal),"返回入口标明来源页面");
+                ReturnNoticeOriginClick(this,new RoutedEventArgs());
+                await AwaitCenterState(()=>LocationText.Text.StartsWith("客户运营中心",StringComparison.Ordinal),"返回原位置恢复来源模块");
+                Require(ReturnNoticeOrigin.Visibility==Visibility.Collapsed,"返回后收起原位置入口");
+            }
         }
         File.WriteAllText(Path.Combine(docs,"chat-notice-results.json"),JsonSerializer.Serialize(proof));
     }

@@ -156,25 +156,29 @@ public sealed partial class AppShell
         };
     }
 
-    internal bool ActivateWindowsNotice(Window window,IDictionary<string,string> args)
+    internal bool ActivateWindowsNotice(Window window,IDictionary<string,string> args,bool rememberOrigin=true)
     {
-        if(!OpenWindowsNotice(args))return false;
+        if(!OpenWindowsNotice(args,rememberOrigin))return false;
         WorkspaceTray.Show(window);
         Operations.MessageInbox.ReadVisible();
         return true;
     }
 
-    internal bool OpenWindowsNotice(IDictionary<string,string> args)
+    internal bool OpenWindowsNotice(IDictionary<string,string> args,bool rememberOrigin=true)
     {
         if(!args.TryGetValue("workspace",out var workspace) || workspace!=CrmStore.Current.RuntimeIdentity ||
             !args.TryGetValue("kind",out var kind))return false;
         if(kind=="chat" && args.TryGetValue("account",out var chatAccount) && args.TryGetValue("record",out var peer)){
             if(!CrmStore.Current.CanOpenInboxPeer(chatAccount,peer))return false;
+            if(chatExcursion!=null)EndDirectoryChat();
+            if(rememberOrigin)CaptureNoticeOrigin();
             App.RoutingChatNotice=true;
+            openingNoticeChat=true;
             try{
                 OpenPrivateInbox();
                 Operations.MessageInbox.OpenPeer(chatAccount,peer);
-            }finally{App.RoutingChatNotice=false;}
+            }finally{openingNoticeChat=false;App.RoutingChatNotice=false;}
+            ShowNoticeOrigin();
             Operations.MessageInbox.ReadVisible();
             return true;
         }
