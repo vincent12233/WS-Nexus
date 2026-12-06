@@ -104,7 +104,8 @@ public sealed partial class AppShell
             "记录回访后自动移出尚无回访名单");
         NavigateModule("客户运营中心");await Customers.DirectoryReady;
         if(list.Items.Count!=0)throw new InvalidOperationException("回访后旧名单仍包含已回访客户");
-        var reset=Under<Button>((FrameworkElement)Customers.FindName("EmptyState")).Single();
+        var reset=Under<Button>((FrameworkElement)Customers.FindName("EmptyState")).Single(b=>b.Visibility==Visibility.Visible);
+        if(!Equals(reset.Content,"清除搜索和筛选"))throw new InvalidOperationException("空名单未提供清除筛选入口");
         Invoke(reset);await AwaitCenterState(()=>list.Items.Count>0,"清除名单条件");
         Customers.OpenMaster(id);
         var last=(TextBlock)Customers.FindName("LastFollowUp");

@@ -62,7 +62,10 @@ public sealed partial class AppShell
         Invoke(Under<Button>(items).Single());var edit=await OpenDialog("更新业务状态");
         var code=Under<TextBox>(edit).First(b=>Equals(b.Header,"标的代码"));
         Check(single.Contains(code.Text) && code.Text.Length>0,"从翻页后的行打开对应原登记");
-        edit.Hide();await NextPaint();
+        Invoke(Under<Button>(edit).First(b=>Equals(b.Content,edit.PrimaryButtonText)));
+        await AwaitCenterState(()=>VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).All(p=>!Under<ContentDialog>(p.Child).Any(d=>Equals(d.Title,"更新业务状态"))),"保存翻页后的原登记");
+        Check(((TextBlock)Customers.FindName("RecordCount")).Text.StartsWith("第 2 页",StringComparison.Ordinal),"保存原登记后停留在原记录页");
+        await Customers.DirectoryReady;
         await Select(2);
         Check(items.Children.Count==1 && VisibleText().Contains("合成活动") && add.Visibility==Visibility.Collapsed,"报名显示唯一原单并提供编辑");
         await Select(3);
@@ -91,6 +94,17 @@ public sealed partial class AppShell
             Customers.Navigate(category);await Customers.DirectoryReady;Customers.ShowProfile(owner);await Select(4);
             Check(Customers.CurrentCategory==(category==Section.Active?"热聊":"VIP") && items.Children.Count==2 && VisibleText().Contains("入金甲"),"在"+Customers.CurrentCategory+"名单联查同一客户的入金");
         }
+        Customers.Navigate(Section.Deposit);await Customers.DirectoryReady;
+        var ledgerRows=(ListView)Customers.FindName("RowList");
+        int LedgerIndex(int id)=>ledgerRows.Items.OfType<Grid>().Select((g,i)=>(g,i))
+            .First(p=>((DirectoryRow)p.g.Tag).Customer.Id==id).i;
+        await ClickDirectoryRow(ledgerRows,LedgerIndex(owner));await Customers.RecordsReady;
+        Check(area.SelectedIndex==4 && VisibleText().Contains("入金甲"),"从入金名单打开客户进入入金台账");
+        Customers.Navigate(Section.Stock);await Customers.DirectoryReady;
+        await ClickDirectoryRow(ledgerRows,LedgerIndex(owner));await Customers.RecordsReady;
+        Check(area.SelectedIndex==1 && VisibleText().Contains("合成标的") && !VisibleText().Contains("乙专属"),"从跟票名单打开客户进入跟票台账");
+        await ClickDirectoryRow(ledgerRows,LedgerIndex(other));await Customers.RecordsReady;
+        Check(Customers.DetailCustomerId==other && area.SelectedIndex==1 && VisibleText().Contains("乙专属标的") && !VisibleText().Contains("合成标的"),"同一台账切换客户保持台账页签");
         File.WriteAllText(Path.Combine(docs,"customer-records.json"),JsonSerializer.Serialize(verified));
     }
 }

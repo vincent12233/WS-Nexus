@@ -743,7 +743,10 @@ public sealed partial class CustomerCenter : UserControl
         DetailNotes.Text=drafts.GetValueOrDefault(c.Id,c.Notes);
         SetDetailsOpen(true);
         UpdateRecordFlags(c);
-        if((differentOwner && RecordArea.SelectedIndex!=0) || RecordArea.SelectedIndex<0)RecordArea.SelectedIndex=0;
+        // A ledger row carries its own business section: show that section's records instead of the
+        // previous tab or a reset to 档案资料, so the row the user clicked stays in context.
+        int wanted=entry is {} opened ? (int)opened.Section-2 : differentOwner ? 0 : RecordArea.SelectedIndex;
+        if(RecordArea.SelectedIndex!=wanted || wanted<0)RecordArea.SelectedIndex=Math.Max(0,wanted);
         else RefreshCustomerRecords();
         foreach(var item in RowList.Items.OfType<Grid>())PaintActiveRow(item);
     }

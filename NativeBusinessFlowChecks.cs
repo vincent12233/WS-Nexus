@@ -120,7 +120,7 @@ public sealed partial class AppShell
         legacy.AddTask(1,"旧版客户待办",day);legacy.RecordFollowUp(1,null,"已沟通",legacyRef+" 只是备注","",null);
         var key=Convert.ToHexString(ProtectedData.Unprotect(File.ReadAllBytes(Path.Combine(path,"workspace.key")),null,DataProtectionScope.CurrentUser));
         using(var sql=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=legacy.DatabasePath,Password=key,Pooling=false}.ToString())){
-            sql.Open();using var cmd=sql.CreateCommand();cmd.CommandText="DROP TABLE suggestion_context; DROP INDEX msg_conversation_time; DROP TABLE history_entry; DROP TABLE task_entry; PRAGMA user_version=10";cmd.ExecuteNonQuery();
+            sql.Open();DowngradeSchema(sql,10);
         }
         var upgraded=new CrmStore(path,true);
         var before=Directory.GetFiles(upgraded.BackupFolder,"pre-v11-*.db").Single();
@@ -129,5 +129,30 @@ public sealed partial class AppShell
         upgraded.Restore(before);
         Check(upgraded.Query("PRAGMA user_version")[0][0]==CrmStore.CurrentVersion.ToString() && upgraded.EntryHistory(upgraded.FindEntry(legacyRef)!,0,10).Single()[1]=="台账登记","旧版加密备份还原后按同一规则升级");
         File.WriteAllText(Path.Combine(docs,"business-flow.json"),JsonSerializer.Serialize(passed));
+    }
+    // Rebuild an encrypted workspace to an older released schema so the upgrade path is exercised
+    // against the real definitions instead of a hand-kept list of tables added since that version.
+    private static void DowngradeSchema(SqliteConnection db,int version)
+    {
+        static List<(string Type,string Name,string Sql)> Objects(SqliteConnection source)
+        {
+            using var cmd=source.CreateCommand();
+            cmd.CommandText="SELECT type,name,COALESCE(sql,'') FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' AND type IN('table','index','view','trigger')";
+            using var reader=cmd.ExecuteReader();var rows=new List<(string,string,string)>();
+            while(reader.Read())rows.Add((reader.GetString(0),reader.GetString(1),reader.GetString(2)));
+            return rows;
+        }
+        using var target=CrmStore.ExpectedSchema(version);
+        var expected=Objects(target).ToDictionary(x=>x.Name,StringComparer.Ordinal);
+        var actual=Objects(db);
+        using(var off=db.CreateCommand()){off.CommandText="PRAGMA foreign_keys=OFF";off.ExecuteNonQuery();}
+        foreach(var type in new[]{"view","trigger","index","table"})
+            foreach(var row in actual.Where(x=>x.Type==type && (!expected.TryGetValue(x.Name,out var want) || want.Sql!=x.Sql)))
+                using(var cmd=db.CreateCommand()){cmd.CommandText="DROP "+type.ToUpperInvariant()+" "+row.Name;cmd.ExecuteNonQuery();}
+        var have=Objects(db).Select(x=>x.Name).ToHashSet(StringComparer.Ordinal);
+        foreach(var type in new[]{"table","index","trigger","view"})
+            foreach(var row in Objects(target).Where(x=>x.Type==type && !have.Contains(x.Name)))
+                using(var cmd=db.CreateCommand()){cmd.CommandText=row.Sql;cmd.ExecuteNonQuery();}
+        using var stamp=db.CreateCommand();stamp.CommandText="PRAGMA user_version="+version;stamp.ExecuteNonQuery();
     }
 }

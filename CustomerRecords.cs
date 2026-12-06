@@ -176,7 +176,8 @@ public sealed partial class CustomerCenter
                 record?.Entry is {} entry?await WorkspaceForms.EditEntryStatus(this,entry):
                 await WorkspaceForms.EditCustomerLedger(this,owner,(Section)(area+2));
             if(!saved || Visibility!=Visibility.Visible || editing!=owner || RecordArea.SelectedIndex!=area)return;
-            if(record==null || area==5)recordsPage=0;
+            // Adding starts at the top; editing an existing record keeps the page the user came from.
+            if(record==null)recordsPage=0;
             if(selectedEntry!=null && record?.Entry?.Reference==selectedEntry.Reference)
                 selectedEntry=CrmStore.Current.FindEntry(selectedEntry.Reference);
             if(area==5)ShowLastFollowUp(owner);
