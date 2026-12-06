@@ -32,7 +32,7 @@ internal sealed class WindowsNotices : IDisposable
         var unread=store.UnreadCounts().Select(c=>ChatTag(c.Account,c.Peer)).ToHashSet(StringComparer.Ordinal);
         foreach(var notice in delivered){
             if(!registered)return;
-            if(notice.Group==store.WorkspaceId && notice.Tag is {Length:16} tag && tag.All(Uri.IsHexDigit) && !unread.Contains(tag))
+            if(notice.Group==store.RuntimeIdentity && notice.Tag is {Length:16} tag && tag.All(Uri.IsHexDigit) && !unread.Contains(tag))
                 await manager.RemoveByIdAsync(notice.Id);
         }
     }
@@ -43,7 +43,7 @@ internal sealed class WindowsNotices : IDisposable
         if(manager.Setting!=AppNotificationSetting.Enabled)throw new InvalidOperationException("Windows 通知设置为 "+manager.Setting+"。");
         var store=CrmStore.Current;
         bool chat=alert.Kind=="chat";
-        var builder=new AppNotificationBuilder().AddArgument("workspace",store.WorkspaceId)
+        var builder=new AppNotificationBuilder().AddArgument("workspace",store.RuntimeIdentity)
             .AddArgument("qa",CrmQaWorkspace.Identity??(CrmStore.DemoMode?"session":"local"))
             .AddArgument("deviceMode",(chat || Array.IndexOf(Environment.GetCommandLineArgs(),"--ws-private")>=0)?"private":"group")
             .AddArgument("scope",CrmStore.DemoMode?"demo":CrmQaWorkspace.Root!=null?"device":"local")
@@ -54,7 +54,7 @@ internal sealed class WindowsNotices : IDisposable
         if(CrmStore.DemoMode)builder.SetDuration(AppNotificationDuration.Long);
         var notice=builder.BuildNotification();
         if(chat)notice.Tag=ChatTag(alert.Account,alert.Record);
-        notice.Group=store.WorkspaceId;
+        notice.Group=store.RuntimeIdentity;
         notice.Expiration=DateTimeOffset.Now.AddDays(1);
         manager.Show(notice);
         return notice.Id;
@@ -166,7 +166,7 @@ public sealed partial class AppShell
 
     internal bool OpenWindowsNotice(IDictionary<string,string> args)
     {
-        if(!args.TryGetValue("workspace",out var workspace) || workspace!=CrmStore.Current.WorkspaceId ||
+        if(!args.TryGetValue("workspace",out var workspace) || workspace!=CrmStore.Current.RuntimeIdentity ||
             !args.TryGetValue("kind",out var kind))return false;
         if(kind=="chat" && args.TryGetValue("account",out var chatAccount) && args.TryGetValue("record",out var peer)){
             if(!CrmStore.Current.CanOpenInboxPeer(chatAccount,peer))return false;

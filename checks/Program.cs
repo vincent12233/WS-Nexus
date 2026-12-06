@@ -4,6 +4,9 @@ string[] modes;
 try { modes=CrmQaWorkspace.Bind(args); } catch { return 64; }
 if(modes is ["--verify-cold-chat",var expected])return BackgroundInboxChecks.ColdRead(expected);
 if(modes is ["--device-upgrade-check"])return DeviceSwitchChecks.Upgrade();
+if(modes is ["--verify-reset-ui",var expectedReset] && expectedReset is "full" or "empty")return WorkspaceResetChecks.VerifyUi(expectedReset);
+if(modes is ["--prepare-reset-ui"])return WorkspaceResetChecks.PrepareUi();
+if(modes is ["--workspace-reset-check"])return WorkspaceResetChecks.Run();
 if(modes is ["--device-switch-check"])return DeviceSwitchChecks.Run();
 if(modes is ["--provider-check"])return await ProviderChecks.Run();
 if(modes is ["--table-transfer-check"])return TableTransferChecks.Run();

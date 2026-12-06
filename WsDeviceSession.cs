@@ -226,7 +226,7 @@ internal sealed partial class WsDeviceSession
         if(selected!=owner || !MayConnect())
         {Update("restricted");return;}
         lifetime=new CancellationTokenSource();
-        running=RunAsync(CrmStore.Current.WorkspaceId,lifetime);
+        running=RunAsync(CrmStore.Current.RuntimeIdentity,lifetime);
     }
     private void NotifyDeviceChanged(){Changed?.Invoke();if(!isPrivate && !GroupInbox)MonitorChanged?.Invoke();}
     private bool MayConnect()=>!CrmStore.DemoMode && CrmStore.Current.Query(
@@ -258,7 +258,7 @@ internal sealed partial class WsDeviceSession
         string parent=CrmQaWorkspace.Root??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"WSNexus-TestDevices");
         return Path.Combine(parent,"device-login",workspace,isPrivate?"ordinary-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):GroupInbox?"group-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(owner))):DeviceOwner==Account?"special-A":"monitor-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DeviceOwner))));
     }
-    internal bool HasSavedSession()=>File.Exists(Path.Combine(DeviceFolder(CrmStore.Current.WorkspaceId),"device.sealed"));
+    internal bool HasSavedSession()=>File.Exists(Path.Combine(DeviceFolder(CrmStore.Current.RuntimeIdentity),"device.sealed"));
     private static string? ReadDirectoryScope()
     {
         if(CrmQaWorkspace.Root is not {} root || CrmStore.PreviewDataFolder!=CrmQaWorkspace.Data)return null;
@@ -347,11 +347,11 @@ internal sealed partial class WsDeviceSession
             while(!stop.IsCancellationRequested){
                 monitorDestination=null;
                 await RunDevice(workspace,stop);
-                if(monitorDestination is string next && !stop.IsCancellationRequested && workspace==CrmStore.Current.WorkspaceId){
+                if(monitorDestination is string next && !stop.IsCancellationRequested && workspace==CrmStore.Current.RuntimeIdentity){
                     var target=ForMonitor(next);
                     target.Stop();
                     if(target.running is {} ending)await ending.WaitAsync(stop.Token);
-                    if(stop.IsCancellationRequested || workspace!=CrmStore.Current.WorkspaceId)break;
+                    if(stop.IsCancellationRequested || workspace!=CrmStore.Current.RuntimeIdentity)break;
                     target.Start(next);
                     MonitorLoginMoved?.Invoke(owner,next);
                     break;
@@ -359,7 +359,7 @@ internal sealed partial class WsDeviceSession
                 if(stop.IsCancellationRequested || State is not ("interrupted" or "busy") || !HasSavedSession())break;
                 if(State!="busy")Update("reconnecting");
                 await Task.Delay(TimeSpan.FromSeconds(delay),stop.Token);
-                if(workspace!=CrmStore.Current.WorkspaceId || !MayConnect()){Update("restricted");break;}
+                if(workspace!=CrmStore.Current.RuntimeIdentity || !MayConnect()){Update("restricted");break;}
                 delay=Math.Min(delay*2,60);
             }
             if(stop.IsCancellationRequested)Update("idle");

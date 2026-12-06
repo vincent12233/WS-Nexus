@@ -192,12 +192,16 @@ internal sealed partial class CrmStore
                 if(version<25)Run(staged,GroupSpeechSchema);
                 if(version<26)Run(staged,RegistrySchema);
                 if(version<27)UpgradeDeviceSeats(staged);
+            // A restore keeps the active workspace session boundary, even for an older backup.
+            if(!string.IsNullOrEmpty(resetGeneration))Run(staged,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",ResetGenerationKey,resetGeneration);
+            else Run(staged,"DELETE FROM preference WHERE name=$p0",ResetGenerationKey);
             Run(staged,"UPDATE workspace_origin SET id=$p0,kind=$p1 WHERE singleton=1",WorkspaceId,WorkspaceKind);
             if(portable)Run(staged,"UPDATE account SET folder=''; DELETE FROM feed_state;");
             ValidateBackup(staged);
             Audit(staged,portable?"从口令加密副本换机恢复":"还原本机备份",Path.GetFileName(path));
             Backup();
             using var destination=Open();
+            RequireCurrentGeneration(destination);
             staged.BackupDatabase(destination);
         }
         catch(Exception ex) { LogRestoreRejection(ex); throw; }

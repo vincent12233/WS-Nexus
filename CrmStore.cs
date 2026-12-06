@@ -70,39 +70,43 @@ internal sealed partial class CrmStore
                 db.BackupDatabase(snapshot);
                 ValidateBackup(snapshot);
             }
-            if(version<CurrentVersion)Write(target=>{
-                if(version==0){Run(target,Schema);if(seedCustomers)Seed(target);Run(target,"PRAGMA user_version=1");}
-                if(version<2){Run(target,OperationsSchema);Run(target,"PRAGMA user_version=2");}
-                if(version<3)UpgradeGovernance(target);
-                if(version<4)UpgradeMaster(target);
-                if(version<5)UpgradeAvatarJobs(target);
-                if(version<6)UpgradeDepositReview(target);
-                if(version<7)UpgradeAutomation(target);
-                if(version<8)InstallGuards(target,WorkspaceId,WorkspaceKind);
-                if(version<9)UpgradeGroups(target);
-                if(version<10)Run(target,LedgerSchema);
-                if(version<11)Run(target,BusinessLinkSchema);
-                if(version<12)Run(target,ConversationEvidenceSchema);
-                if(version<13)Run(target,GroupExclusionSchema);
-                if(version<14)Run(target,DeviceRosterSchema);
-                if(version<15)Run(target,CrossJoinSchema);
-                if(version<16)Run(target,PrivateDeskSchema);
-                if(version<17)Run(target,PrivateDirectorySchema);
-                if(version<18)Run(target,PrivateMediaSchema);
-                if(version<19)Run(target,ChatCategorySchema);
-                if(version<20)Run(target,GroupInboxSchema);
-                if(version<21)Run(target,UnreadSchema);
-                if(version<22)Run(target,GroupDraftSchema);
-                if(version<23)Run(target,GroupReportSchema);
-                if(version<24)Run(target,CustomerListsSchema);
-                if(version<25)Run(target,GroupSpeechSchema);
-                if(version<26)Run(target,RegistrySchema);
-            });
+            if(version<CurrentVersion)Write(target=>UpgradeThrough26(target,version,seedCustomers));
             if(version<27){using var deviceGate=LockWorkspace();UpgradeDeviceSeats(db);}
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
+            resetGeneration=ReadResetGeneration(db);
         }
         finally { initLock.ReleaseMutex(); }
+    }
+
+    private void UpgradeThrough26(SqliteConnection target,int version,bool seedCustomers)
+    {
+        if(version==0){Run(target,Schema);if(seedCustomers)Seed(target);Run(target,"PRAGMA user_version=1");}
+        if(version<2){Run(target,OperationsSchema);Run(target,"PRAGMA user_version=2");}
+        if(version<3)UpgradeGovernance(target);
+        if(version<4)UpgradeMaster(target);
+        if(version<5)UpgradeAvatarJobs(target);
+        if(version<6)UpgradeDepositReview(target);
+        if(version<7)UpgradeAutomation(target);
+        if(version<8)InstallGuards(target,WorkspaceId,WorkspaceKind);
+        if(version<9)UpgradeGroups(target);
+        if(version<10)Run(target,LedgerSchema);
+        if(version<11)Run(target,BusinessLinkSchema);
+        if(version<12)Run(target,ConversationEvidenceSchema);
+        if(version<13)Run(target,GroupExclusionSchema);
+        if(version<14)Run(target,DeviceRosterSchema);
+        if(version<15)Run(target,CrossJoinSchema);
+        if(version<16)Run(target,PrivateDeskSchema);
+        if(version<17)Run(target,PrivateDirectorySchema);
+        if(version<18)Run(target,PrivateMediaSchema);
+        if(version<19)Run(target,ChatCategorySchema);
+        if(version<20)Run(target,GroupInboxSchema);
+        if(version<21)Run(target,UnreadSchema);
+        if(version<22)Run(target,GroupDraftSchema);
+        if(version<23)Run(target,GroupReportSchema);
+        if(version<24)Run(target,CustomerListsSchema);
+        if(version<25)Run(target,GroupSpeechSchema);
+        if(version<26)Run(target,RegistrySchema);
     }
 
     private SqliteConnection Open(string? path=null, bool readOnly=false,string? passphrase=null)
@@ -130,7 +134,7 @@ internal sealed partial class CrmStore
         using var gate=LockWorkspace();
         using var db=Open();
         Run(db,"BEGIN IMMEDIATE");
-        try { action(db); Run(db,"COMMIT"); } catch { Run(db,"ROLLBACK"); throw; }
+        try { if(resetGeneration!=null)RequireCurrentGeneration(db); action(db); Run(db,"COMMIT"); } catch { Run(db,"ROLLBACK"); throw; }
     }
     private static string Now => DateTimeOffset.UtcNow.ToString("O");
     private static void Audit(SqliteConnection db,string action,string detail) =>

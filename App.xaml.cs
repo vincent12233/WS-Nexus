@@ -15,6 +15,19 @@ public partial class App : Application
         workspaceTray=new WorkspaceTray(window);
         WsDeviceSession.ResumeWorkspaceConnections();
     }
+    internal bool CanEnterMaintenance=>mainWindow?.Content is AppShell && workspaceInstance?.IsCurrent==true && CrmQaWorkspace.Root==null && !CrmStore.DemoMode;
+    internal async System.Threading.Tasks.Task EnterDataMaintenance(FrameworkElement host){
+        if(!CanEnterMaintenance)return;
+        var prompt=new Microsoft.UI.Xaml.Controls.ContentDialog{
+            XamlRoot=host.XamlRoot,Title="进入资料库维护",
+            Content="将保存草稿、关闭当前工作区并暂停本机同步。在工作区入口核对资料库后，可确认清空。",
+            PrimaryButtonText="进入维护",CloseButtonText="取消",DefaultButton=Microsoft.UI.Xaml.Controls.ContentDialogButton.Close
+        };
+        if(await prompt.ShowAsync()!=Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary || !CanEnterMaintenance)return;
+        ((AppShell)mainWindow!.Content).SaveInboxBeforeExit();
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!,"--data-maintenance "+Environment.ProcessId){UseShellExecute=false});
+        workspaceTray?.AllowExit();mainWindow.Close();Exit();
+    }
     internal void RestartUpdated(Version version)
     {
         if(mainWindow==null || version<=DesktopReleaseFeed.Current)return;
@@ -53,11 +66,12 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var inputs=Environment.GetCommandLineArgs()[1..];
-        if(inputs.Length==2 && inputs[0]=="--after-update" && int.TryParse(inputs[1],out int old) && old>0 && old!=Environment.ProcessId){
+        bool maintenance=inputs.Length==2 && inputs[0]=="--data-maintenance";
+        if(inputs.Length==2 && (maintenance || inputs[0]=="--after-update") && int.TryParse(inputs[1],out int old) && old>0 && old!=Environment.ProcessId){
             try{
                 using var prior=System.Diagnostics.Process.GetProcessById(old);
                 if(prior.ProcessName=="WSNexus")await prior.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
-            }catch(ArgumentException){}catch(TimeoutException){}
+            }catch(ArgumentException){}catch(TimeoutException){if(maintenance){Exit();return;}}
             inputs=[];
         }
         WindowsNotices? notifications=null;
@@ -189,7 +203,7 @@ public partial class App : Application
         if ((mode.Length==0 && !openChatNotice) || entryCheck)
         {
             var window=mainWindow;
-            window.Content = new LocalWorkspaceEntry(async selection =>
+            var entry = new LocalWorkspaceEntry(async selection =>
             {
                 await System.Threading.Tasks.Task.Run(() =>
                 {
@@ -208,7 +222,8 @@ public partial class App : Application
                 }
                 window.Content=shell;
             });
-            window.Activate();
+            if(maintenance)entry.Loaded+=async (_,_)=>await entry.ConfirmWorkspaceReset();
+            window.Content=entry;window.Activate();
             return;
         }
         try

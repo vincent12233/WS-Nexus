@@ -4,6 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml;
 
 namespace WSNexus;
 
@@ -168,6 +169,8 @@ public sealed partial class OperationsPage
             ActionButton("创建备份",Symbol.Save,()=>Done(()=>Notify("已校验 "+Path.GetFileName(Store.Backup()))));
             ActionButton("导出换机包",Symbol.SaveLocal,ExportPortable);
             ActionButton("恢复换机包",Symbol.Import,ImportPortable);
+            if(((App)Application.Current).CanEnterMaintenance)
+                ActionButton("清空全库数据…",Symbol.Delete,()=>((App)Application.Current).EnterDataMaintenance(this));
             ActionButton("还原选中备份",Symbol.Undo,async ()=>{
                 var path=Selected().Key;
                 var info=await Task.Run(()=>Store.InspectBackup(path));
