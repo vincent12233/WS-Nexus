@@ -277,7 +277,13 @@ public sealed partial class GroupInboxDesk : UserControl
             else if(dirtyDrafts.GetValueOrDefault(key)==text)dirtyDrafts.Remove(key);
             CrmStore.Current.ClearSentGroupDraft(key.account,key.Id,text);
             if(device!=null)DeviceChanged();
-        }catch(Exception){if(key==(account,room?.Id))Warn("发送结果未确认。草稿已保留，请先核对群消息。");}
+        }catch(Exception ex){
+            // Report even after the user moved to another group, naming the group the text was meant for.
+            string where=key==(account,room?.Id)?"":"「"+target.Name+"」";
+            Warn(ex switch{
+                SendNotDeliveredException or InvalidOperationException=>where+"消息未发出，草稿已保留，可直接重新发送。",
+                _=>where+"发送结果未确认，草稿已保留。请先核对群消息，避免重复发送。"});
+        }
         finally{pending.Remove(key);UpdateSend();}
     }
 }

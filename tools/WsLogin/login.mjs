@@ -232,6 +232,7 @@ function connect(){
                 throw Error('send belongs to a previous connection');
             if(cmd.action==='media-send'){
                 if(!online || !chats.has(cmd.phone))throw Error('unknown conversation');
+                cmd.dispatched=true;
                 const at=await sendMedia(current,cmd);
                 if(socket===current && !stopped)emit('private-uploaded',{id:cmd.id,at});
                 return;
@@ -340,6 +341,7 @@ function connect(){
             if(!groupChat || cmd.connectionId!==connectionId || !live() || !online || !joined.has(jid) || !token || watchSelection.get(jid)!==token ||
                 !/^[A-F0-9]{32}$/.test(id) || typeof text!=='string' || !text.trim() || text.length>16000)throw Error('invalid group send');
             if(!await allowed(jid))throw Error('group archived or unverified');
+            cmd.dispatched=true;
             const sent=await current.sendMessage(jid,{text},{messageId:id});
             if(!live() || !archive.permits(jid,null,sent?.messageTimestamp) || sent?.key?.id!==id || sent.key.remoteJid!==jid || sent.key.fromMe!==true)throw Error('unconfirmed group send');
             emit('group-text',{jid,token,id,author:'我',body:text,at:Number(sent.messageTimestamp),outgoing:true});
@@ -417,12 +419,16 @@ input.once('line',line=>{
         discover=privateMode && JSON.parse(line).discover===true;
         accountHistory=privateMode && JSON.parse(line).accountHistory===true;
         input.on('line',async raw=>{
-            let id;
+            let id,cmd;
             try{
-                const cmd=JSON.parse(raw);id=cmd.id;
+                cmd=JSON.parse(raw);id=cmd.id;
                 if(!control)throw Error('offline');
                 await control(cmd);
-            }catch{if(groupChat && id)emit('group-send-error',{id});else if(privateMode)emit('private-command-error',{id});else emit('directory',{result:'query-error'});}
+            }catch{
+                // dispatched=false proves the message never left this process, so the client may offer a safe resend.
+                const dispatched=cmd?.dispatched===true;
+                if(groupChat && id)emit('group-send-error',{id,dispatched});else if(privateMode)emit('private-command-error',{id,dispatched});else emit('directory',{result:'query-error'});
+            }
         });
         if(target!=null && (typeof target!=='string' || !target.trim() || target.length>180))throw new Error('invalid scope');
         targetTitle=target;

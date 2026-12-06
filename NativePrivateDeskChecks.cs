@@ -104,16 +104,21 @@ public sealed partial class AppShell
         input.Text="A 的草稿";
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="B 的测试收件"),"B 的聊天气泡实际绘制");
-        Check((string)accounts.SelectedItem==b && timeline.Items.Count==1 && input.Text=="","点击会话同时切换发送账号、记录和草稿");
-        accounts.SelectedItem=a;
-        Check(input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");
+        Check(((CrmStore.AssistantAccount)accounts.SelectedItem).Key==b && timeline.Items.Count==1 && input.Text=="","点击会话同时切换发送账号、记录和草稿");
+        accounts.SelectedItem=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a);
+        await AwaitCenterState(()=>input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");checks.Add("返回 A 恢复 A 的记录和草稿");
         Check(!((Button)desk.FindName("Send")).IsEnabled,"未连接的账号不能发送");
         var search=(TextBox)desk.FindName("Search");
         search.Text="没有这个联系人";await NextPaint();
+        await AwaitCenterState(()=>threads.Items.Count==0,"搜索无结果");
         Check(threads.Items.Count==0 && ((Grid)desk.FindName("ChatArea")).Visibility==Microsoft.UI.Xaml.Visibility.Collapsed &&
               ((StackPanel)desk.FindName("Welcome")).Visibility==Microsoft.UI.Xaml.Visibility.Visible,"空列表显示可操作状态并收起输入区");
-        search.Text="普通 A";await NextPaint();
-        Check(threads.Items.Count==1 && timeline.Items.Count==2,"搜索可按账号恢复正确会话");
+        search.Text=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a).Label;
+        try{await AwaitCenterState(()=>threads.Items.Count==1 && timeline.Items.Count==2,"搜索可按账号恢复正确会话");}
+        catch(InvalidOperationException){
+            throw new InvalidOperationException($"搜索可按账号恢复正确会话：会话 {threads.Items.Count} 条（{string.Join("、",threads.Items.Cast<CrmStore.DeskThread>().Select(x=>x.Assistant+"/"+x.Account))}），记录 {timeline.Items.Count} 条");
+        }
+        checks.Add("搜索可按账号恢复正确会话");
         search.Text="";await NextPaint();
         var view=(ListView)desk.FindName("InboxView");
         view.SelectedIndex=1;
@@ -132,7 +137,7 @@ public sealed partial class AppShell
         await AwaitCenterState(()=>((TextBlock)desk.FindName("EmptyTimelineLabel")).Text.Contains("关键词"),"跨账号文字未进入结果");
         Check(timeline.Items.Count==0,"无匹配记录显示空状态");
         provider.Toggle();
-        Check(timeline.Items.Count==2,"退出搜索回到完整会话");
+        await AwaitCenterState(()=>timeline.Items.Count==2,"退出搜索回到完整会话");checks.Add("退出搜索回到完整会话");
         store.AddReplyPhrase(a,"稍后联系");
         var phrases=(Button)desk.FindName("Phrases");Invoke(phrases);
         var phraseMenu=(MenuFlyout)Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.GetAttachedFlyout(phrases);

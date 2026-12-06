@@ -87,7 +87,20 @@ internal sealed partial class CrmStore
 
     private static void VerifySchema(SqliteConnection db,int version)
     {
-        using var expected=new SqliteConnection("Data Source=:memory:");expected.Open();
+        using var expected=ExpectedSchema(version);
+        static string[] Definitions(SqliteConnection source)
+        {
+            using var cmd=Command(source,"SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name");
+            using var reader=cmd.ExecuteReader();var rows=new List<string>();
+            while(reader.Read())rows.Add(reader.GetString(0)+"|"+reader.GetString(1)+"|"+reader.GetString(2).ReplaceLineEndings("\n"));
+            return rows.ToArray();
+        }
+        if(!Definitions(expected).SequenceEqual(Definitions(db)))throw new InvalidDataException("备份的资料表、索引或触发器与版本不符。");
+    }
+    // The schema a database of the given version must have; also used by the regression fixtures that rebuild old databases.
+    internal static SqliteConnection ExpectedSchema(int version)
+    {
+        var expected=new SqliteConnection("Data Source=:memory:");expected.Open();
         Run(expected,Schema);Run(expected,OperationsSchema);
         if(version>=3)Run(expected,GovernanceSchema);
         if(version>=4)Run(expected,MasterSchema);
@@ -114,14 +127,7 @@ internal sealed partial class CrmStore
         if(version>=25)Run(expected,GroupSpeechSchema);
         if(version>=26)Run(expected,RegistrySchema);
         if(version>=27)UpgradeDeviceSeats(expected);
-        static string[] Definitions(SqliteConnection source)
-        {
-            using var cmd=Command(source,"SELECT type,name,sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name");
-            using var reader=cmd.ExecuteReader();var rows=new List<string>();
-            while(reader.Read())rows.Add(reader.GetString(0)+"|"+reader.GetString(1)+"|"+reader.GetString(2).ReplaceLineEndings("\n"));
-            return rows.ToArray();
-        }
-        if(!Definitions(expected).SequenceEqual(Definitions(db)))throw new InvalidDataException("备份的资料表、索引或触发器与版本不符。");
+        return expected;
     }
     private void SaveSnapshot(string path,string key,bool portable)
     {

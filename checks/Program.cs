@@ -18,6 +18,7 @@ if(modes is ["--group-exclusion-check"])return GroupExclusionChecks.Run();
 if(modes is ["--catalog-dialog-check"])return CatalogDialogueChecks.Run();
 if(modes.Length==1 && modes[0]=="--group-tests")return GroupChecks.Run();
 if(modes.Length==1 && modes[0]=="--group-scale")return GroupScale.Run();
+if(modes is ["--inbox-scale"])return InboxScale.Run();
 bool trendOnly=modes is ["--business-trend-check"];
 if(modes.Length!=0 && !trendOnly)return 64;
 var root=CrmQaWorkspace.Data;
@@ -295,7 +296,9 @@ using(var fixture=new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.
         ALTER TABLE customer_ops DROP COLUMN channel;
         PRAGMA user_version=3;
         """;
+    DropDependentViews(fixture,command.CommandText);
     command.ExecuteNonQuery();
+    MatchVersionViews(fixture,command.CommandText);
 }
 var dirtyLegacy=Directory.CreateDirectory(Path.Combine(root,"legacy-role-conflict")).FullName;
 File.Copy(versionThree,Path.Combine(dirtyLegacy,"workspace.db"));
@@ -338,7 +341,9 @@ using(var fixture=new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.
         DROP TABLE snapshot_event; DROP TABLE group_observation; DROP TABLE archived; DROP TABLE cleared_message;
         DROP TABLE customer_ops; PRAGMA user_version=2;
         """;
+    DropDependentViews(fixture,command.CommandText);
     command.ExecuteNonQuery();
+    MatchVersionViews(fixture,command.CommandText);
 }
 var v2Backup=Path.Combine(legacyRoot,"version-two.db");File.Copy(legacy.DatabasePath,v2Backup);
 var upgraded=new CrmStore(legacyRoot);
@@ -424,3 +429,56 @@ Console.WriteLine($"{checks} checks passed");
 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 return 0;
 
+
+// A rebuilt older database never had views added by later releases; drop every view that reads a removed table or column.
+static void DropDependentViews(Microsoft.Data.Sqlite.SqliteConnection db,string script)
+{
+    var gone=System.Text.RegularExpressions.Regex.Matches(script,@"DROP (?:TABLE|INDEX) (\w+)|DROP COLUMN (\w+)")
+        .Select(m=>m.Groups[1].Success?m.Groups[1].Value:m.Groups[2].Value).ToHashSet();
+    for(bool again=true;again;){
+        again=false;
+        var views=new List<(string Name,string Sql)>();
+        using(var find=db.CreateCommand()){
+            find.CommandText="SELECT name,sql FROM sqlite_schema WHERE type='view'";
+            using var reader=find.ExecuteReader();
+            while(reader.Read())views.Add((reader.GetString(0),reader.GetString(1)));
+        }
+        var explicitViews=System.Text.RegularExpressions.Regex.Matches(script,"DROP VIEW ([A-Za-z0-9_]+)").Select(m=>m.Groups[1].Value).ToHashSet();
+        foreach(var (name,_) in views.Where(v=>!explicitViews.Contains(v.Name) && gone.Any(g=>System.Text.RegularExpressions.Regex.IsMatch(v.Sql,"(?<![A-Za-z0-9_])"+g+"(?![A-Za-z0-9_])")))){
+            using var drop=db.CreateCommand();drop.CommandText="DROP VIEW "+name;drop.ExecuteNonQuery();
+            gone.Add(name);again=true;
+        }
+    }
+}
+
+// Recreate exactly the views the downgraded version defines, so the fixture passes the restore schema check.
+static void MatchVersionViews(Microsoft.Data.Sqlite.SqliteConnection db,string script)
+{
+    int version=int.Parse(System.Text.RegularExpressions.Regex.Match(script,"PRAGMA user_version=([0-9]+)").Groups[1].Value);
+    static Dictionary<string,string> Views(Microsoft.Data.Sqlite.SqliteConnection source)
+    {
+        using var find=source.CreateCommand();find.CommandText="SELECT name,sql FROM sqlite_schema WHERE type='view'";
+        using var reader=find.ExecuteReader();var views=new Dictionary<string,string>();
+        while(reader.Read())views[reader.GetString(0)]=reader.GetString(1);
+        return views;
+    }
+    using var expected=CrmStore.ExpectedSchema(version);
+    var want=Views(expected);
+    foreach(var (name,sql) in Views(db))
+        if(!want.TryGetValue(name,out var target) || target!=sql){using var drop=db.CreateCommand();drop.CommandText="DROP VIEW "+name;drop.ExecuteNonQuery();}
+    var have=Views(db);
+    foreach(var (name,sql) in want)
+        if(!have.ContainsKey(name)){using var create=db.CreateCommand();create.CommandText=sql;create.ExecuteNonQuery();}
+    // Later releases add tables and indexes the downgrade script does not know about; an older database has none of them.
+    static List<(string Type,string Name)> Objects(Microsoft.Data.Sqlite.SqliteConnection source)
+    {
+        using var find=source.CreateCommand();find.CommandText="SELECT type,name FROM sqlite_schema WHERE type IN('index','table') AND name NOT LIKE 'sqlite_%'";
+        using var reader=find.ExecuteReader();var rows=new List<(string,string)>();
+        while(reader.Read())rows.Add((reader.GetString(0),reader.GetString(1)));
+        return rows;
+    }
+    var keep=Objects(expected).ToHashSet();
+    using(var off=db.CreateCommand()){off.CommandText="PRAGMA foreign_keys=OFF";off.ExecuteNonQuery();}
+    foreach(var (type,name) in Objects(db).Where(o=>!keep.Contains(o)).OrderBy(o=>o.Type=="table"))
+        if(Objects(db).Contains((type,name))){using var drop=db.CreateCommand();drop.CommandText="DROP "+type.ToUpperInvariant()+" "+name;drop.ExecuteNonQuery();}
+}

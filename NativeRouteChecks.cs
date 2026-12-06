@@ -15,7 +15,7 @@ public sealed partial class AppShell
     {
         var dir=Directory.CreateDirectory(Path.Combine(docs,"routes")).FullName;
         var catalog=new List<object>();
-        string[] panels=["QueueBoard","ReadingGrid","AssistantPanel","WeeklyTrend","Preferences"];
+        string[] panels=["QueueBoard","ReadingGrid","AssistantPanel","WeeklyTrend","Preferences","GroupReportPanel","RegistryPanel","DirectoryHost"];
         string[] Active()=>panels.Where(n=>((FrameworkElement)Operations.FindName(n)).Visibility==Visibility.Visible).ToArray();
         foreach(var route in new[]{"今日工作台","普通 WS","专用 WS","跟进任务","AI 智能中心","数据分析","来源管理","账号管理","数据中心","系统管理","分类视图","GPT 助手","本地自动化","系统设置","采集任务","通知"}){
             NavigateModule(route);await NextPaint();
@@ -24,16 +24,16 @@ public sealed partial class AppShell
                 tab.IsChecked=true;UpdateLayout();await NextPaint();
                 string label=(string)tab.Content;
                 string expected=(route,label) switch{
-                    ("今日工作台","待办总览")=>"QueueBoard",("数据分析","业务走势")=>"WeeklyTrend",
+                    ("今日工作台","待办总览")=>"QueueBoard",("数据分析","业务走势")=>"WeeklyTrend",("数据分析","群组入金明细")=>"GroupReportPanel",("来源管理","来源明细")=>"DirectoryHost",
                     ("GPT 助手",_)=>"AssistantPanel",(_,"工作区设置")=>"Preferences",_=>"ReadingGrid"};
-                if(!Active().SequenceEqual(new[]{expected}))throw new InvalidOperationException(route+" / "+label+" 主面板不符");
+                if(!Active().SequenceEqual(new[]{expected}))throw new InvalidOperationException(route+" / "+label+" 主面板不符（实际 "+string.Join("、",Active())+"）");
                 var file=route+"-"+label+".png";await SaveWindowImage(Path.Combine(dir,file));
                 var commands=((CommandBar)Operations.FindName("Commands")).PrimaryCommands.OfType<AppBarButton>().Select(b=>b.Label).ToArray();
                 catalog.Add(new{route,tab=label,expected,screenshot=file,commands});
             }
         }
         File.WriteAllText(Path.Combine(dir,"pages.json"),System.Text.Json.JsonSerializer.Serialize(catalog));
-        check(catalog.Count==49,"16 条运营路由和 49 个页签逐页独占面板并截图");
+        check(catalog.Count==51,"16 条运营路由和 51 个页签逐页独占面板并截图");
         NavigateModule("数据分析");
         ((StackPanel)Operations.FindName("Tabs")).Children.OfType<ToggleButton>().Single(t=>Equals(t.Content,"业务走势")).IsChecked=true;
         for(int i=0;i<50;i++){

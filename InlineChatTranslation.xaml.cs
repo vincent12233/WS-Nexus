@@ -13,6 +13,15 @@ public sealed partial class InlineChatTranslation : UserControl
     private Message? message;
     private CancellationTokenSource? pending;
 
+    // Raised with the account, peer and message id once a translation is stored, so lists re-read it and a
+    // recycled bubble keeps showing the saved text.
+    internal static event Action<string,string,long>? Saved;
+
+    public static readonly DependencyProperty ShowActionProperty=DependencyProperty.Register(nameof(ShowAction),typeof(bool),
+        typeof(InlineChatTranslation),new PropertyMetadata(true,(d,_)=>((InlineChatTranslation)d).BindMessage()));
+    // Conversation rows hide the inline button and trigger Translate() from their own compact command.
+    public bool ShowAction {get=>(bool)GetValue(ShowActionProperty);set=>SetValue(ShowActionProperty,value);}
+
     public InlineChatTranslation()
     {
         InitializeComponent();
@@ -37,14 +46,19 @@ public sealed partial class InlineChatTranslation : UserControl
             _=>((Message?)null,"")
         };
         if(key!=message){Reset();message=key;}
-        Visibility=key==null?Visibility.Collapsed:Visibility.Visible;
-        ShowResult(translation);
+        // Keep a freshly translated result visible until the list re-reads the stored value.
+        if(translation.Length>0 || Result.Tag is not Message shown || shown!=key)ShowResult(translation,key);
+        Visibility=key==null || (!ShowAction && Result.Visibility==Visibility.Collapsed && Status.Visibility==Visibility.Collapsed)
+            ?Visibility.Collapsed:Visibility.Visible;
+        Action.Visibility=ShowAction?Visibility.Visible:Visibility.Collapsed;
         Action.IsEnabled=pending==null;
     }
 
-    private void ShowResult(string text)
+    internal bool CanTranslate=>message!=null && pending==null;
+
+    private void ShowResult(string text,Message? owner)
     {
-        Result.Text=text;
+        Result.Text=text;Result.Tag=text.Length==0?null:owner;
         Result.Visibility=text.Length==0?Visibility.Collapsed:Visibility.Visible;
         Action.Content=text.Length==0?"翻译":"重新翻译";
     }
@@ -53,9 +67,12 @@ public sealed partial class InlineChatTranslation : UserControl
     {
         Status.Text=text;
         Status.Visibility=text.Length==0?Visibility.Collapsed:Visibility.Visible;
+        if(text.Length>0)Visibility=Visibility.Visible;
     }
 
-    private async void TranslateClick(object sender,RoutedEventArgs args)
+    private async void TranslateClick(object sender,RoutedEventArgs args)=>await Translate();
+
+    internal async Task Translate()
     {
         if(message is not {} key || pending!=null)return;
         using var request=new CancellationTokenSource();
@@ -69,9 +86,11 @@ public sealed partial class InlineChatTranslation : UserControl
             request.Token.ThrowIfCancellationRequested();
             var (model,answer)=await WorkspaceLanguageService.TranslateChatText(store,source,language,request.Token);
             request.Token.ThrowIfCancellationRequested();
-            store.SaveOutput(key.Id,"翻译",language,model,answer,source);
-            ShowResult(language+" · "+answer);
+            await Task.Run(()=>store.SaveOutput(key.Id,"翻译",language,model,answer,source),CancellationToken.None);
+            if(message!=key)return;
+            ShowResult(language+" · "+answer,key);
             ShowStatus("");
+            Saved?.Invoke(key.Account,key.Phone,key.Id);
         }catch(OperationCanceledException) when(request.IsCancellationRequested){}
         catch(Exception ex){
             if(!request.IsCancellationRequested)ShowStatus(ex switch{

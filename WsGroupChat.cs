@@ -10,23 +10,19 @@ internal sealed partial class WsDeviceSession
 {
     private readonly Dictionary<string,string> groupTargets=new();
     internal event Action<string>? GroupTextChanged;
-    internal async Task SendGroupText(string jid,string token,string body){
+    internal Task SendGroupText(string jid,string token,string body){
         if(!GroupInbox || State!="online" || string.IsNullOrWhiteSpace(body) || body.Length>16000 ||
             CrmStore.Current.CurrentWatch(jid,token,owner)==null)throw new InvalidOperationException("请连接账号，并启用当前群聊。");
         var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
-        var connectionId=SendingConnection();
-        var done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        sends.Add(id,done);groupTargets.Add(id,jid);
-        try{
-            await Command(new{action="group-send",connectionId,jid,token,id,text=body});
-            await done.Task.WaitAsync(TimeSpan.FromSeconds(55));
-        }finally{sends.Remove(id);groupTargets.Remove(id);}
+        groupTargets.Add(id,jid);
+        return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="group-send",connectionId=connection,jid,token,id,text=body}],()=>groupTargets.Remove(id));
     }
     private async Task AcceptGroupPacket(string state,JsonElement p){
         string id=p.GetProperty("id").GetString()!;
         sends.TryGetValue(id,out var pending);
         if(state=="group-send-error"){
-            pending?.TrySetException(new IOException("群发送结果未确认，请核对消息后再试。"));
+            pending?.TrySetException(Dispatched(p)?new IOException("群发送结果未确认，请核对消息后再试。"):
+                new SendNotDeliveredException("消息未发出，可直接重新发送。"));
             return;
         }
         string jid=p.GetProperty("jid").GetString()!;

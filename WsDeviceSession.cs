@@ -115,20 +115,31 @@ internal sealed partial class WsDeviceSession
         else if(!Busy)Start(owner);
     }
     internal Task RequestHistory(string phone){CrmStore.Current.CheckPrivatePeer(owner,phone);return Command(new{action="history",phone,anchor=CrmStore.Current.PrivateAnchor(owner,phone)});}
-    internal async Task SendText(string phone,string body)
+    // Throws SendNotDeliveredException when the text provably never reached WhatsApp, and SendUnconfirmedException
+    // (carrying the stable message id) when it may have been delivered and must be checked against the local record.
+    internal Task SendText(string phone,string body)
     {
         if(!isPrivate || body.Length>16000 || string.IsNullOrWhiteSpace(body))throw new ArgumentException("请输入 1 至 16000 个字符。");
         CrmStore.Current.CheckPrivatePeer(owner,phone);
         CheckOutgoingText(body);
         var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
-        var connectionId=SendingConnection();
+        return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="add",phone},new{action="send",connectionId=connection,phone,text=body,id}]);
+    }
+    private async Task Deliver(string id,TimeSpan wait,Func<string,object[]> commands,Action? cleanup=null)
+    {
+        string connection;
+        try{connection=SendingConnection();}catch(IOException ex){throw new SendNotDeliveredException(ex.Message);}
         var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         sends.Add(id,completion);
+        var steps=commands(connection);
+        int written=0;
         try{
-            await Command(new{action="add",phone});
-            await Command(new{action="send",connectionId,phone,text=body,id});
-            await completion.Task.WaitAsync(TimeSpan.FromSeconds(55));
-        }finally{sends.Remove(id);}
+            foreach(var step in steps){await Command(step);written++;}
+            await completion.Task.WaitAsync(wait);
+        }catch(SendNotDeliveredException){throw;}
+        catch(InvalidOperationException ex) when(written<steps.Length){throw new SendNotDeliveredException(ex.Message);}
+        catch(Exception ex){throw new SendUnconfirmedException(id,ex);}
+        finally{sends.Remove(id);cleanup?.Invoke();}
     }
     private void CheckOutgoingText(string text)
     {
@@ -142,20 +153,15 @@ internal sealed partial class WsDeviceSession
         CrmStore.Current.SetReceiveMedia(owner,enabled);
         if(State=="online")await Command(new{action="media-setting",enabled});
     }
-    internal async Task SendMedia(string phone,string kind,string name,string mime,byte[] bytes)
+    internal Task SendMedia(string phone,string kind,string name,string mime,byte[] bytes)
     {
         if(!isPrivate || State!="online" || bytes.Length is <1 or >CrmStore.MediaLimit)throw new InvalidOperationException("无法发送附件，请检查连接和文件大小。");
         CrmStore.Current.CheckPrivatePeer(owner,phone);
         if(kind=="document")CheckOutgoingText(name);
         string id=Guid.NewGuid().ToString("N").ToUpperInvariant();
-        var connectionId=SendingConnection();
-        var completion=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        sends.Add(id,completion);uploads.Add(id,new(phone,kind,name,mime,bytes));
-        try{
-            await Command(new{action="add",phone});
-            await Command(new{action="media-send",connectionId,phone,kind,name,mime,data=Convert.ToBase64String(bytes),id});
-            await completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-        }finally{uploads.Remove(id);sends.Remove(id);}
+        uploads.Add(id,new(phone,kind,name,mime,bytes));
+        return Deliver(id,TimeSpan.FromMinutes(2),connection=>[new{action="add",phone},
+            new{action="media-send",connectionId=connection,phone,kind,name,mime,data=Convert.ToBase64String(bytes),id}],()=>uploads.Remove(id));
     }
     internal sealed record GroupScope(string Mode,string Title="",string Jid="",bool Members=false)
     {
@@ -514,7 +520,8 @@ internal sealed partial class WsDeviceSession
                     }else if(state is "private-sent" or "private-command-error"){
                         if(p.TryGetProperty("id",out var token) && token.GetString() is {} id && sends.TryGetValue(id,out var pending)){
                             if(state=="private-sent")pending.TrySetResult(true);
-                            else pending.TrySetException(new IOException("发送结果未确认，请核对会话记录。"));
+                            else pending.TrySetException(Dispatched(p)?new IOException("发送结果未确认，请核对会话记录。"):
+                                new SendNotDeliveredException("消息未发出，可直接重新发送。"));
                         }
                     }else throw new InvalidDataException();
                     continue;
@@ -602,4 +609,19 @@ internal sealed partial class WsDeviceSession
             }finally{writerLock?.Dispose();}
         }
     }
+}
+
+// The bridge has not handed the message to WhatsApp, so a resend cannot duplicate it.
+internal sealed class SendNotDeliveredException(string message):IOException(message);
+
+// WhatsApp may have accepted the message. MessageKey is the id the device will echo back if it was delivered.
+internal sealed class SendUnconfirmedException(string messageKey,Exception inner):IOException("发送结果未确认。",inner)
+{
+    internal string MessageKey {get;}=messageKey;
+}
+
+internal sealed partial class WsDeviceSession
+{
+    // Bridges older than 1.0.11 omit the flag; treat their failures as possibly delivered.
+    private static bool Dispatched(JsonElement packet)=>!packet.TryGetProperty("dispatched",out var flag) || flag.ValueKind!=JsonValueKind.False;
 }

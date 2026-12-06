@@ -84,6 +84,9 @@ internal sealed partial class CrmStore
         public string Assistant {get;init;}=Account;
         public int CustomerId {get;init;}
         public string PortraitVersion {get;init;}="";
+        // Set by the workbench when a send from this conversation failed or is still unconfirmed.
+        public bool SendWarning {get;init;}
+        public bool CanTranslatePreview=>!HasDraft && PreviewMessageId>0;
         public string Title=>Name.Length>0?Name:Phone;
         public string Initial=>Name.Length==0?(Phone.Length>=2?Phone[^2..]:Phone):System.Globalization.StringInfo.GetNextTextElement(Name);
         public bool NeedsReply=>LastDirection=="收件";
@@ -207,6 +210,9 @@ internal sealed partial class CrmStore
     });
     internal void ClearSentDraft(string account,string phone,string body)=>Write(db=>
         Run(db,"DELETE FROM draft WHERE account=$p0 AND phone=$p1 AND body=$p2",account,phone,body));
+    // The device echoes a delivered text under the id the client generated, so its presence proves delivery.
+    internal bool HasSentPrivateMessage(string account,string phone,string messageKey)=>Query(
+        "SELECT 1 FROM message WHERE account=$p0 AND phone=$p1 AND source_id IN($p2,$p3) AND direction='发件'",account,phone,"WS-CHAT/"+messageKey,"WS-MEDIA/"+messageKey).Length>0;
     internal void AllowPrivatePeer(string account,string raw)=>Write(db=>{
         RequireRole(db,account,"普通 WS");
         var phone=Normalize(raw);

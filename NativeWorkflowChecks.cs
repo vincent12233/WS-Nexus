@@ -51,6 +51,7 @@ public sealed partial class AppShell
         if(Environment.GetCommandLineArgs().Contains("--automation-links-check")){await CheckAutomationLinks(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--monitor-login-check")){await CheckMonitorLogin(docs);return;}
     if(Environment.GetCommandLineArgs().Contains("--inbox-isolation-check")){await CheckInboxIsolation(docs);return;}
+        if(Environment.GetCommandLineArgs().Contains("--workbench-check")){await CheckWorkbench(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--private-roles-check")){await CheckPrivateRoles(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-speech-check")){await CheckGroupSpeech(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--group-deposit-check")){await CheckGroupDeposits(docs);return;}
@@ -332,6 +333,11 @@ public sealed partial class AppShell
             var cards=(Grid)Operations.FindName("QueueCards");
             Invoke((Button)cards.Children[2]);await Wait(()=>HasCommand("标记处理"),"群组通知入口");
             Assert(list.Items.Count==int.Parse(store.Query("SELECT count(*) FROM member_notice n JOIN member_event e USING(account,group_id,event_id) JOIN current_customer c ON c.id=e.customer_id WHERE n.handled=0").Single()[0]),"工作台打开全部未处理群通知");
+            // The synthetic workspace has no failed source by default; give one account a real malformed batch to recover.
+            var failedFeed=Directory.CreateDirectory(Path.Combine(CrmQaWorkspace.Data,"接收失败验收")).FullName;
+            store.SetFeed("普通 B",failedFeed);
+            File.WriteAllText(Path.Combine(failedFeed,"broken.json"),"[");
+            store.FailFeed("普通 B","broken.json · JSON 格式错误。",Path.Combine(failedFeed,"broken.json"),failedFeed);
             Navigate("今日工作台");await Task.Delay(60);
             Invoke((Button)cards.Children[3]);await Wait(()=>HasCommand("恢复或重试"),"失败接收来源");
             Assert(list.Items.Count==int.Parse(store.Query("SELECT count(*) FROM feed_state WHERE state='失败'").Single()[0]),"失败接收来源与实际失败账号数量一致");
@@ -348,7 +354,9 @@ public sealed partial class AppShell
             var db=new CrmStore(Path.GetDirectoryName(store.DatabasePath)!);
             Assert(db.Query("SELECT body FROM draft WHERE account='普通 A' AND phone='+14155550101'")[0][0]=="周三联系 ✓","重新打开资料库后可读取原账号草稿");
             foreach(string n in new[]{"今日工作台","数据分析","数据中心","采集任务","系统管理","AI 智能中心","跟进任务"})
-            { Navigate(n);await Task.Delay(60);Assert(((TextBlock)Operations.FindName("Heading")).Text==n,n+" 正常打开");}
+            // 采集任务 is a page of the 自动化 center and carries the center's title.
+            { Navigate(n);await Task.Delay(60);var shown=((TextBlock)Operations.FindName("Heading")).Text;var title=n=="采集任务"?"自动化":n;
+              Assert(shown==title,shown==title?n+" 正常打开":n+" 正常打开（实际标题「"+shown+"」）");}
             Navigate("客户运营中心");
             var windowId=Microsoft.UI.Win32Interop.GetWindowIdFromWindow(App.WindowHandle);
             var window=Microsoft.UI.Windowing.AppWindow.GetFromWindowId(windowId);

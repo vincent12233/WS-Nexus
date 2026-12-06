@@ -123,14 +123,14 @@ public partial class App : Application
             {
                 inputs=CrmQaWorkspace.Bind(inputs);
                 if(inputs.Length is <1 or >2 || inputs[0]!="--ui-check" ||
-                    (inputs.Length==2 && inputs[1] is not ("--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--private-media-ui" or "--private-desk-ui" or "--catalog-dialog-ui" or "--directory-chat-check" or "--list-links-check" or "--task-desk-check" or "--due-visit-check" or "--first-customer-check" or "--local-entry-check" or "--ux-paths" or "--visual-check" or "--sidebar-check" or "--desktop-check" or "--check-centers" or "--check-center-actions" or "--system-flow-check" or "--ai-review-check" or "--overview-check" or "--automation-links-check" or "--analysis-links-check" or "--business-flow-check" or "--customer-records-check" or "--customer-operations-check" or "--ledger-check" or "--workspace-actions-check" or "--chat-workbench-check" or "--inbox-flow-check" or "--group-handling-check" or "--reading-links-check" or "--group-links-check" or "--reader-layout-check" or "--table-actions-check" or "--directory-benchmark" or "--native-soak" or "--verify-restored-fixture" or "--verify-ordinary-restore" or "--group-check")))
+                    (inputs.Length==2 && inputs[1] is not ("--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--workbench-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--private-media-ui" or "--private-desk-ui" or "--catalog-dialog-ui" or "--directory-chat-check" or "--list-links-check" or "--task-desk-check" or "--due-visit-check" or "--first-customer-check" or "--local-entry-check" or "--ux-paths" or "--visual-check" or "--sidebar-check" or "--desktop-check" or "--check-centers" or "--check-center-actions" or "--system-flow-check" or "--ai-review-check" or "--overview-check" or "--automation-links-check" or "--analysis-links-check" or "--business-flow-check" or "--customer-records-check" or "--customer-operations-check" or "--ledger-check" or "--workspace-actions-check" or "--chat-workbench-check" or "--inbox-flow-check" or "--group-handling-check" or "--reading-links-check" or "--group-links-check" or "--reader-layout-check" or "--table-actions-check" or "--directory-benchmark" or "--native-soak" or "--verify-restored-fixture" or "--verify-ordinary-restore" or "--group-check")))
                     throw new System.IO.InvalidDataException("未知验收模式。");
                 bool normal=Array.IndexOf(inputs,"--verify-ordinary-restore")>=0;
                 string target=normal?System.IO.Path.Combine(CrmQaWorkspace.Data,"restart-ordinary"):CrmQaWorkspace.Data;
                 CrmQaWorkspace.ValidateFolder(target);
-                CrmQaWorkspace.VerifyPrimary(target,normal || Array.Exists(inputs,arg=>arg is "--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--local-entry-check" or "--first-customer-check" or "--due-visit-check" or "--task-desk-check" or "--list-links-check" or "--directory-chat-check" or "--catalog-dialog-ui") ? "普通" : "演示",false);
+                CrmQaWorkspace.VerifyPrimary(target,normal || Array.Exists(inputs,arg=>arg is "--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--workbench-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--local-entry-check" or "--first-customer-check" or "--due-visit-check" or "--task-desk-check" or "--list-links-check" or "--directory-chat-check" or "--catalog-dialog-ui") ? "普通" : "演示",false);
             }
-            else if(inputs.Length>1 || !Array.TrueForAll(inputs,arg=>arg is "--icon-demo" or "--demo" or "--module-demo" or "--sidebar-demo" or "--design-preview" or "--design-review" or "--reading-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo" or "--automation-demo" or "--analysis-demo" or "--business-demo" or "--ledger-demo" or "--inbox-demo"))
+            else if(inputs.Length>1 || !Array.TrueForAll(inputs,arg=>arg is "--icon-demo" or "--demo" or "--module-demo" or "--sidebar-demo" or "--design-preview" or "--design-review" or "--reading-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo" or "--automation-demo" or "--analysis-demo" or "--business-demo" or "--ledger-demo" or "--inbox-demo" or "--workbench-demo"))
                 throw new System.IO.InvalidDataException("未知启动模式。");
         }
         catch(Exception){Environment.Exit(64);return;}
@@ -165,7 +165,7 @@ public partial class App : Application
         bool preview=(uiCheck && !entryCheck) || mode=="--design-preview";
         bool review=mode is "--reading-demo" or "--design-review";
         bool sidebarDemo=mode=="--sidebar-demo",moduleDemo=mode=="--module-demo";
-        CrmStore.DemoMode=mode.Length>0 && !entryCheck && !Array.Exists(inputs,arg=>arg is "--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--first-customer-check" or "--due-visit-check" or "--task-desk-check" or "--list-links-check" or "--directory-chat-check" or "--catalog-dialog-ui");
+        CrmStore.DemoMode=mode.Length>0 && !entryCheck && !Array.Exists(inputs,arg=>arg is "--monitor-login-check" or "--third-media-check" or "--inbox-isolation-check" or "--workbench-check" or "--private-roles-check" or "--group-speech-check" or "--group-deposit-check" or "--private-category-check" or "--chat-notice-check" or "--first-customer-check" or "--due-visit-check" or "--task-desk-check" or "--list-links-check" or "--directory-chat-check" or "--catalog-dialog-ui");
         mainWindow.Title = CrmStore.DemoMode ? "WS Nexus · 合成数据演示" : "WS Nexus · 本地工作区";
         bool restartCheck=uiCheck && Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--verify-restored-fixture");
         bool ordinaryCheck=uiCheck && Array.Exists(Environment.GetCommandLineArgs(),arg=>arg=="--verify-ordinary-restore");
@@ -184,8 +184,8 @@ public partial class App : Application
             CrmStore.PreviewDataFolder=target;
             CrmStore.TestReceiptDirectory=System.IO.Path.Combine(target,"trusted-exports");
             CrmQaWorkspace.Evidence(System.IO.Path.Combine(Environment.CurrentDirectory,"docs"));
-        }else if(mode is "--ledger-demo" or "--business-demo" or "--analysis-demo" or "--inbox-demo"){
-            CrmStore.PreviewDataFolder=System.IO.Directory.CreateTempSubdirectory(mode=="--inbox-demo"?"WSNexus-InboxDemo-":"WSNexus-LedgerDemo-").FullName;
+        }else if(mode is "--ledger-demo" or "--business-demo" or "--analysis-demo" or "--inbox-demo" or "--workbench-demo"){
+            CrmStore.PreviewDataFolder=System.IO.Directory.CreateTempSubdirectory(mode is "--inbox-demo" or "--workbench-demo"?"WSNexus-InboxDemo-":"WSNexus-LedgerDemo-").FullName;
         }else if(review || mode is "--icon-demo" or "--automation-demo" or "--banner-demo" or "--system-flow-demo" or "--ai-review-demo" or "--overview-demo"){
             if(!coldDemo)CrmQaWorkspace.NewInteractiveDemo();
             CrmStore.PreviewDataFolder=CrmQaWorkspace.Data;
@@ -266,6 +266,7 @@ public partial class App : Application
             else if(mode=="--banner-demo")shell.OpenBannerDemo();
             else if(mode=="--system-flow-demo")shell.OpenSystemFlowDemo();
             else if(mode=="--inbox-demo")shell.OpenInboxDemo();
+            else if(mode=="--workbench-demo")shell.OpenWorkbenchDemo();
             else if(mode=="--ai-review-demo")shell.OpenAiReviewDemo();
             else if(mode=="--overview-demo")shell.OpenOverviewDemo();
             else if(mode=="--automation-demo")shell.OpenAutomationDemo();

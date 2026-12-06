@@ -75,9 +75,10 @@ public sealed partial class PrivateDesk
         if(await confirm.ShowAsync()!=ContentDialogResult.Primary || !Showing(thread))return;
         var key=(thread.Account,thread.Phone);if(!sending.Add(key))return;
         RenderControls();
-        try{await WsDeviceSession.ForPrivate(thread.Account).SendMedia(thread.Phone,kind,name,mime,bytes);}
-        catch(ArgumentException ex){if(Showing(thread))Error(ex.Message);}
-        catch{if(Showing(thread))Error("附件发送未获确认，请核对会话后再操作。");}
+        try{
+            await WsDeviceSession.ForPrivate(thread.Account).SendMedia(thread.Phone,kind,name,mime,bytes);
+            ResolveSend(key);
+        }catch(Exception ex){ReportSendFailure(key,thread.Title,name,ex,media:true);}
         finally{sending.Remove(key);RenderControls();}
     }
     private async void RecordVoiceClick(object sender,RoutedEventArgs args){

@@ -25,6 +25,19 @@ public sealed partial class PrivateDesk
         draftBlocked=BlockChinese.IsOn && CrmStore.ContainsHan(Draft.Text);
         TranslateDraft.Content=translationRequest!=null?"翻译中…":"翻译草稿";
         TranslateDraft.IsEnabled=current!=null && translationRequest==null && !string.IsNullOrWhiteSpace(Draft.Text);
+        bool restorable=draftTranslation is {} t && current?.Account==t.Account && current.Phone==t.Phone && Draft.Text==t.Translated;
+        DraftTranslated.Visibility=restorable?Visibility.Visible:Visibility.Collapsed;
+        if(restorable)DraftTranslatedLabel.Text="草稿已译为"+draftTranslation!.Value.Language+"，翻译前的原文已保留";
+    }
+
+    // The original wording is kept until the translated draft is edited or sent.
+    private (string Account,string Phone,string Original,string Translated,string Language)? draftTranslation;
+    private void RestoreDraftClick(object sender,RoutedEventArgs args)
+    {
+        if(draftTranslation is not {} t || current?.Account!=t.Account || current.Phone!=t.Phone || Draft.Text!=t.Translated)return;
+        draftTranslation=null;
+        Draft.Text=t.Original;Draft.SelectionStart=t.Original.Length;
+        Draft.Focus(FocusState.Programmatic);
     }
 
     private void BlockChineseChanged(object sender,RoutedEventArgs args)
@@ -104,6 +117,7 @@ public sealed partial class PrivateDesk
             if(request.IsCancellationRequested || !Showing(thread))return;
             if(Draft.Text!=source){Error("草稿已更改，已保留你的输入。");return;}
             if(answer.Length>Draft.MaxLength){Error("译文超出单条消息长度，请分段翻译。");return;}
+            draftTranslation=(thread.Account,thread.Phone,source,answer,language);
             Draft.Text=answer;Draft.SelectionStart=answer.Length;
             Draft.Focus(FocusState.Programmatic);
         }catch(OperationCanceledException) when(request.IsCancellationRequested){}

@@ -6,8 +6,9 @@
              TextWrapping="Wrap" Foreground="{ThemeResource NexusAccentBrush}"/>
   <TextBlock x:Name="Status" Visibility="Collapsed" TextWrapping="Wrap"
              AutomationProperties.LiveSetting="Polite" Style="{StaticResource WorkspaceCaption}"/>
-  <Button x:Name="Action" Content="翻译" Click="TranslateClick" FontSize="11"
-          MinHeight="22" Padding="5,0" HorizontalAlignment="Left"
+  <!-- A quiet text command keeps translation inside the bubble without competing with the message itself. -->
+  <HyperlinkButton x:Name="Action" Content="翻译" Click="TranslateClick" FontSize="12"
+          MinHeight="0" Padding="0,1" HorizontalAlignment="Left"
           AutomationProperties.Name="在原文下方翻译"/>
  </StackPanel>
 </UserControl>

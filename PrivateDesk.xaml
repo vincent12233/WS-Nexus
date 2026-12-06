@@ -2,6 +2,8 @@
  xmlns:local="using:WSNexus" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <UserControl.Resources>
   <local:UnreadVisibility x:Key="UnreadVisibility"/>
+  <local:FlagVisibility x:Key="FlagVisibility"/>
+  <local:AccountTone x:Key="AccountTone"/>
   <Style x:Key="InboxChannelItem" TargetType="ListBoxItem">
    <Setter Property="Padding" Value="9,4"/><Setter Property="Margin" Value="1,0"/>
    <Setter Property="MinHeight" Value="36"/><Setter Property="UseSystemFocusVisuals" Value="True"/>
@@ -40,6 +42,12 @@
   <Style x:Key="StartChatIcon" TargetType="Border">
    <Setter Property="Width" Value="60"/><Setter Property="Height" Value="48"/><Setter Property="CornerRadius" Value="24"/>
    <Setter Property="Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}"/>
+  </Style>
+  <!-- Quiet inline commands for rows and bubbles: visible affordance without a button frame around every message. -->
+  <Style x:Key="RowCommand" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="4,2"/><Setter Property="MinWidth" Value="24"/><Setter Property="MinHeight" Value="22"/>
+   <Setter Property="Foreground" Value="{ThemeResource NexusSecondaryContentBrush}"/>
   </Style>
   <Style TargetType="Thumb" x:Key="DeskDivider">
    <Setter Property="IsTabStop" Value="True"/>
@@ -80,7 +88,7 @@
       <TextBlock Text="VIP 群聊" FontWeight="SemiBold" VerticalAlignment="Center"/><InfoBadge x:Name="VipUnread" Visibility="Collapsed"/>
      </StackPanel>
     </ListBoxItem>
-       <ListBoxItem AutomationProperties.Name="三方私聊" ToolTipService.ToolTip="三方私聊 · Alt+4">
+    <ListBoxItem AutomationProperties.Name="三方私聊" ToolTipService.ToolTip="三方私聊 · Alt+4">
      <StackPanel Orientation="Horizontal" Spacing="7">
       <Border Style="{StaticResource GlyphBlueTile}" CornerRadius="5" Padding="3"><local:ModuleMark Width="19" Height="19" Design="PrivateChat"/></Border>
       <TextBlock Text="三方私聊" FontWeight="SemiBold" VerticalAlignment="Center"/><InfoBadge x:Name="ThirdUnread" Visibility="Collapsed"/>
@@ -93,7 +101,14 @@
      <DropDownButton.Flyout><MenuFlyout x:Name="RecordMenu"/></DropDownButton.Flyout>
     </DropDownButton>
    <StackPanel x:Name="PrivateAccountBar" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-    <ComboBox x:Name="Accounts" MinWidth="104" MaxWidth="180" DisplayMemberPath="Label" SelectedValuePath="Key" AutomationProperties.Name="当前助理账号" SelectionChanged="AccountSelected"/>
+    <ComboBox x:Name="Accounts" MinWidth="104" MaxWidth="180" SelectedValuePath="Key" AutomationProperties.Name="当前助理账号" SelectionChanged="AccountSelected">
+     <ComboBox.ItemTemplate><DataTemplate>
+      <StackPanel Orientation="Horizontal" Spacing="7">
+       <Ellipse Width="8" Height="8" VerticalAlignment="Center" Fill="{Binding Key,Converter={StaticResource AccountTone}}"/>
+       <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+     </DataTemplate></ComboBox.ItemTemplate>
+    </ComboBox>
     <Button x:Name="AddPrivateOwner" Content="添加助理" Click="AddAssistant" AutomationProperties.Name="添加助理账号"/>
    </StackPanel>
    <Border x:Name="PrivateConnectionBar" VerticalAlignment="Center" CornerRadius="12" Padding="9,4" Background="{ThemeResource NexusSelectedSurfaceBrush}">
@@ -122,56 +137,81 @@
    <Grid.ColumnDefinitions><ColumnDefinition x:Name="RailWidth" Width="300"/><ColumnDefinition Width="8"/><ColumnDefinition/><ColumnDefinition x:Name="ProfileGripWidth" Width="0"/><ColumnDefinition x:Name="ProfileWidth" Width="0"/></Grid.ColumnDefinitions>
    <Grid x:Name="InboxRail" Background="{ThemeResource NexusSurfaceBrush}" BorderThickness="0,0,1,0" BorderBrush="{ThemeResource NexusDividerBrush}">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <Grid Margin="16,16,12,10" ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <TextBlock Text="会话" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <Grid Margin="16,12,12,8" ColumnSpacing="6"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <TextBlock Text="会话" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
      <TextBlock Grid.Column="1" x:Name="ThreadCount" VerticalAlignment="Center" Style="{StaticResource WorkspaceCaption}"/>
      <Button Grid.Column="2" x:Name="NewChat" Click="NewChatClick" ToolTipService.ToolTip="新建会话" AutomationProperties.Name="新建会话"><FontIcon Glyph="&#xE710;" FontSize="14"/></Button>
     </Grid>
-    <StackPanel Grid.Row="1" Margin="12,0,12,9" Spacing="8">
+    <StackPanel Grid.Row="1" Margin="12,0,12,6" Spacing="6">
     <Grid><TextBox Padding="34,5,8,5" x:Name="Search" PlaceholderText="搜索姓名、号码或账号" AutomationProperties.Name="搜索会话" TextChanged="SearchChanged"/><PathIcon HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0" Width="14" Height="14" Foreground="{ThemeResource NexusSecondaryContentBrush}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" local:ModuleIcon.Design="ToolFind"/></Grid>
-     <TextBlock Text="客户分类" Style="{StaticResource WorkspaceCaption}"/>
+     <Grid ColumnSpacing="4"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <ListView x:Name="InboxView" SelectionChanged="InboxViewChanged" SelectedIndex="0" SelectionMode="Single" AutomationProperties.Name="会话筛选" ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.VerticalScrollMode="Disabled">
+       <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListView.ItemsPanel>
+       <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="MinHeight" Value="28"/><Setter Property="MinWidth" Value="0"/><Setter Property="Padding" Value="8,2"/><Setter Property="FontSize" Value="12"/></Style></ListView.ItemContainerStyle>
+       <ListViewItem Content="全部"/><ListViewItem Content="待回复" ToolTipService.ToolTip="最近一条本地消息来自对方"/><ListViewItem Content="草稿"/>
+      </ListView>
+      <!-- The category grid stays one click away; folding it gives the conversation list the space back. -->
+      <Button Grid.Column="1" x:Name="CategoryToggle" Click="CategoryToggleClick" Style="{StaticResource RowCommand}" Padding="8,3" MinHeight="28" VerticalAlignment="Center"
+              AutomationProperties.Name="收起客户分类" ToolTipService.ToolTip="展开或收起客户分类">
+       <StackPanel Orientation="Horizontal" Spacing="6"><TextBlock x:Name="CategoryToggleLabel" FontSize="12" Text="分类 · 不限"/><FontIcon x:Name="CategoryChevron" Glyph="&#xE70E;" FontSize="10"/></StackPanel>
+      </Button>
+     </Grid>
      <GridView x:Name="CategoryFilter" SelectionMode="Single" SelectionChanged="InboxViewChanged"
                Loaded="CategoryGridLoaded" SizeChanged="CategoryGridResized" IsMultiSelectCheckBoxEnabled="False"
                AutomationProperties.Name="按客户档案分类筛选会话" SingleSelectionFollowsFocus="False"
                ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
       <GridView.ItemsPanel>
-       <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" ItemWidth="84" ItemHeight="34"/></ItemsPanelTemplate>
+       <ItemsPanelTemplate><ItemsWrapGrid Orientation="Horizontal" ItemWidth="69" ItemHeight="30"/></ItemsPanelTemplate>
       </GridView.ItemsPanel>
       <GridView.ItemContainerStyle><Style TargetType="GridViewItem">
        <Setter Property="MinWidth" Value="0"/><Setter Property="MinHeight" Value="0"/>
-       <Setter Property="Margin" Value="0,0,3,3"/><Setter Property="Padding" Value="4,1"/>
+       <Setter Property="Margin" Value="0,0,3,3"/><Setter Property="Padding" Value="3,0"/>
        <Setter Property="HorizontalContentAlignment" Value="Center"/>
        <Setter Property="VerticalContentAlignment" Value="Center"/>
        <Setter Property="CornerRadius" Value="5"/>
       </Style></GridView.ItemContainerStyle>
       <GridView.ItemTemplate><DataTemplate>
-       <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-        <TextBlock Text="{Binding Label}" FontSize="13"/>
-        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="SemiBold"/>
+       <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Opacity="{Binding Emphasis}">
+        <TextBlock Text="{Binding Label}" FontSize="12"/>
+        <TextBlock Text="{Binding Count}" FontSize="12" FontWeight="SemiBold"/>
        </StackPanel>
       </DataTemplate></GridView.ItemTemplate>
      </GridView>
-     <ListView x:Name="InboxView" SelectionChanged="InboxViewChanged" SelectedIndex="0" SelectionMode="Single" AutomationProperties.Name="会话筛选" ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.VerticalScrollMode="Disabled">
-      <ListView.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListView.ItemsPanel>
-      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="MinHeight" Value="30"/><Setter Property="MinWidth" Value="0"/><Setter Property="Padding" Value="8,2"/><Setter Property="FontSize" Value="12"/></Style></ListView.ItemContainerStyle>
-      <ListViewItem Content="全部"/><ListViewItem Content="待回复" ToolTipService.ToolTip="最近一条本地消息来自对方"/><ListViewItem Content="草稿"/>
-     </ListView>
     </StackPanel>
     <StackPanel Grid.Row="2" x:Name="NewPanel" Visibility="Collapsed" Background="{ThemeResource NexusSelectedSurfaceBrush}" Padding="14,10" Spacing="6">
      <TextBox x:Name="Peer" Header="联系人号码" PlaceholderText="+ 国际区号和号码" AutomationProperties.Name="联系人号码"/>
      <Button Content="打开会话" Click="AddClick"/>
     </StackPanel>
     <Grid Grid.Row="3">
-     <ListView x:Name="Threads" Margin="5,0" SelectionMode="Single" SelectionChanged="ThreadSelected" AutomationProperties.Name="全部账号的会话">
-      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="6,3"/></Style></ListView.ItemContainerStyle>
-      <ListView.ItemTemplate><DataTemplate><Grid Padding="3,7" ColumnSpacing="9"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <PersonPicture Width="36" Height="36" VerticalAlignment="Center" Initials="{Binding Initial}" DisplayName="{Binding Title}"
+     <ListView x:Name="Threads" Margin="4,0" SelectionMode="Single" SelectionChanged="ThreadSelected" AutomationProperties.Name="全部账号的会话">
+      <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="8,2"/></Style></ListView.ItemContainerStyle>
+      <ListView.ItemTemplate><DataTemplate><Grid Padding="0,7" ColumnSpacing="10"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <PersonPicture Width="38" Height="38" VerticalAlignment="Top" Margin="0,1,0,0" Initials="{Binding Initial}" DisplayName="{Binding Title}"
                       Loaded="RowPortraitLoaded" Unloaded="RowPortraitUnloaded" DataContextChanged="RowPortraitChanged"
                       EffectiveViewportChanged="RowPortraitViewportChanged" AutomationProperties.Name="会话头像"/>
-       <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Summary}" MaxLines="1" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/><local:InlineChatTranslation/></StackPanel>
-       <StackPanel Grid.Column="2" Spacing="3" HorizontalAlignment="Right"><StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Right"><InfoBadge Value="{Binding Unread}" Visibility="{Binding Unread,Converter={StaticResource UnreadVisibility}}"/><TextBlock Text="{Binding Time}" FontSize="11" VerticalAlignment="Center"/>
-        <Button Click="PinThread" Padding="3,0" MinHeight="22" MinWidth="24" ToolTipService.ToolTip="{Binding PinAction}" AutomationProperties.Name="{Binding PinAction}"><FontIcon Glyph="{Binding PinGlyph}" FontSize="12"/></Button></StackPanel><TextBlock Text="{Binding Assistant}" FontSize="11" Foreground="{ThemeResource NexusAccentBrush}"/></StackPanel>
+       <StackPanel Grid.Column="1" Spacing="1">
+        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Text="{Binding Summary}" MaxLines="1" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/>
+        <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,0,0">
+         <Ellipse Width="7" Height="7" VerticalAlignment="Center" Fill="{Binding Account,Converter={StaticResource AccountTone}}"/>
+         <TextBlock Text="{Binding Assistant}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" TextTrimming="CharacterEllipsis"/>
+         <FontIcon Glyph="&#xE7BA;" FontSize="11" Foreground="{ThemeResource SystemFillColorCautionBrush}" Visibility="{Binding SendWarning,Converter={StaticResource FlagVisibility}}"
+                   ToolTipService.ToolTip="此会话有未发出或待核对的消息" AutomationProperties.Name="发送待处理"/>
+        </StackPanel>
+        <local:InlineChatTranslation ShowAction="False" Margin="0,2,0,0"/>
+       </StackPanel>
+       <StackPanel Grid.Column="2" Spacing="2" HorizontalAlignment="Right">
+        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+         <InfoBadge Value="{Binding Unread}" Visibility="{Binding Unread,Converter={StaticResource UnreadVisibility}}"/>
+         <TextBlock Text="{Binding Time}" FontSize="11" VerticalAlignment="Center" Foreground="{ThemeResource NexusSecondaryContentBrush}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+         <Button Style="{StaticResource RowCommand}" Click="TranslateRow" Visibility="{Binding CanTranslatePreview,Converter={StaticResource FlagVisibility}}"
+                 ToolTipService.ToolTip="在列表中翻译最新消息" AutomationProperties.Name="翻译最新消息"><TextBlock Text="译" FontSize="12"/></Button>
+         <Button Style="{StaticResource RowCommand}" Click="PinThread" ToolTipService.ToolTip="{Binding PinAction}" AutomationProperties.Name="{Binding PinAction}"><FontIcon Glyph="{Binding PinGlyph}" FontSize="12"/></Button>
+        </StackPanel>
+       </StackPanel>
       </Grid></DataTemplate></ListView.ItemTemplate>
      </ListView>
      <TextBlock x:Name="EmptyRail" Text="暂无会话" HorizontalAlignment="Center" Margin="8,28" Style="{StaticResource WorkspaceCaption}"/>
@@ -183,12 +223,17 @@
    </Grid>
    <Thumb x:Name="RailGrip" Grid.Column="1" Style="{StaticResource DeskDivider}" AutomationProperties.Name="调整会话列表宽度" ToolTipService.ToolTip="拖动或用左右键调整列表宽度" DragDelta="ResizeDeskPane" DragCompleted="FinishResize" KeyDown="DividerKey"/>
    <Grid Grid.Column="2">
-    <Grid x:Name="ChatArea" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="7"/><RowDefinition x:Name="ComposerHeight" Height="106"/></Grid.RowDefinitions>
-     <Grid Padding="18,12" ColumnSpacing="10" Background="{ThemeResource NexusSurfaceBrush}" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource NexusDividerBrush}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Grid x:Name="ChatArea" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="7"/><RowDefinition x:Name="ComposerHeight" Height="106"/></Grid.RowDefinitions>
+     <Grid Padding="18,10" ColumnSpacing="10" Background="{ThemeResource NexusSurfaceBrush}" BorderThickness="0,0,0,1" BorderBrush="{ThemeResource NexusDividerBrush}"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <PersonPicture x:Name="ChatPhoto" Width="42" Height="42" VerticalAlignment="Center" AutomationProperties.Name="会话头像"/>
-      <StackPanel Grid.Column="1" Spacing="3"><Grid ColumnSpacing="5" HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center"><Grid ColumnSpacing="6" HorizontalAlignment="Left"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
        <TextBlock x:Name="Title" Style="{StaticResource NexusPanelTitle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsTextSelectionEnabled="True"/>
-       <Button Grid.Column="1" Padding="5,2" MinWidth="26" MinHeight="26" AutomationProperties.Name="复制联系人的号码" ToolTipService.ToolTip="复制完整号码（含国际区号）" Click="CopyContactNumber"><FontIcon Glyph="&#xE8C8;" FontSize="13"/></Button>
+       <Button Grid.Column="1" Style="{StaticResource RowCommand}" AutomationProperties.Name="复制联系人的号码" ToolTipService.ToolTip="复制完整号码（含国际区号）" Click="CopyContactNumber"><FontIcon Glyph="&#xE8C8;" FontSize="13"/></Button>
+       <!-- Which assistant this conversation belongs to: the same contact can be open under several accounts. -->
+       <Border Grid.Column="2" x:Name="OwnerChip" VerticalAlignment="Center" CornerRadius="11" Padding="8,2" BorderThickness="1" Background="{ThemeResource NexusCanvasBrush}"
+               ToolTipService.ToolTip="当前以此账号收发消息">
+        <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse x:Name="OwnerDot" Width="8" Height="8" VerticalAlignment="Center"/><TextBlock x:Name="OwnerLabel" FontSize="12" VerticalAlignment="Center"/></StackPanel>
+       </Border>
       </Grid><TextBlock x:Name="HeaderPhone" Visibility="Collapsed" Style="{StaticResource WorkspaceCaption}" IsTextSelectionEnabled="True"/><TextBlock x:Name="CustomerLabels" Visibility="Collapsed" FontSize="12" Foreground="{ThemeResource NexusAccentBrush}" TextWrapping="Wrap"/><TextBlock x:Name="HistoryState" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/></StackPanel>
       <ToggleButton x:Name="FindToggle" Grid.Column="2" Checked="FindClick" Unchecked="FindClick" AutomationProperties.Name="查找聊天记录" ToolTipService.ToolTip="查找聊天记录"><FontIcon Glyph="&#xE721;" FontSize="16"/></ToggleButton>
       <Button Grid.Column="3" x:Name="History" Content="同步历史" Click="HistoryClick"/>
@@ -203,39 +248,62 @@
        <TextBlock x:Name="MatchStatus" Visibility="Collapsed" Margin="16,5" Style="{StaticResource WorkspaceCaption}"/>
       <Button x:Name="Older" HorizontalAlignment="Center" Content="更早记录" Click="OlderClick"/>
       </StackPanel>
-      <ListView Grid.Row="1" x:Name="Timeline" Margin="12,6" SelectionMode="None" AutomationProperties.Name="私聊内容">
+      <ListView Grid.Row="1" x:Name="Timeline" Margin="12,4" SelectionMode="None" AutomationProperties.Name="私聊内容">
        <ListView.ItemContainerStyle><Style TargetType="ListViewItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListView.ItemContainerStyle>
        <ListView.ItemTemplate><DataTemplate><StackPanel>
         <Border HorizontalAlignment="Center" CornerRadius="10" Padding="10,2" Margin="0,6,0,7" Background="{ThemeResource NexusSurfaceBrush}" Visibility="{Binding ShowDay}"><TextBlock Text="{Binding Day}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}"/></Border>
-        <StackPanel HorizontalAlignment="{Binding Alignment}" MaxWidth="560" Spacing="4" Margin="2,5">
-        <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="{Binding Alignment}">
-         <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center"/>
-         <Button Content="{Binding PinAction}" Click="PinBubble" Padding="4,0" MinHeight="22" MinWidth="26" FontSize="11"/>
-         <Button Padding="4,1" MinWidth="24" MinHeight="22" Visibility="{Binding ShowCopy}" AutomationProperties.Name="复制整条消息" ToolTipService.ToolTip="复制整条消息" Click="CopyBubble"><FontIcon Glyph="&#xE8C8;" FontSize="12"/></Button>
-        </StackPanel>
-        <Border Background="{Binding Background}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Padding="13,8" CornerRadius="10"><StackPanel Spacing="4"><TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><local:InlineChatTranslation/><local:ChatAttachmentView Visibility="{Binding ShowAttachment}"/></StackPanel></Border>
-       </StackPanel></StackPanel></DataTemplate></ListView.ItemTemplate>
+        <!-- Pin and copy appear while the pointer or keyboard focus is on a message; translation stays in the bubble. -->
+        <Grid HorizontalAlignment="{Binding Alignment}" MaxWidth="620" Margin="2,3" Background="Transparent"
+              PointerEntered="ShowBubbleActions" PointerExited="HideBubbleActions" GotFocus="ShowBubbleActions" LostFocus="HideBubbleActions">
+         <StackPanel Spacing="3">
+          <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="{Binding Alignment}">
+           <FontIcon Glyph="&#xE840;" FontSize="11" Foreground="{ThemeResource NexusAccentBrush}" VerticalAlignment="Center" Visibility="{Binding Pinned,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="已置顶"/>
+           <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center"/>
+           <StackPanel x:Name="BubbleActions" Orientation="Horizontal" Opacity="0">
+            <Button Style="{StaticResource RowCommand}" Click="PinBubble" ToolTipService.ToolTip="{Binding PinAction}" AutomationProperties.Name="{Binding PinAction}"><FontIcon Glyph="{Binding PinGlyph}" FontSize="12"/></Button>
+            <Button Style="{StaticResource RowCommand}" Visibility="{Binding ShowCopy}" AutomationProperties.Name="复制整条消息" ToolTipService.ToolTip="复制整条消息" Click="CopyBubble"><FontIcon Glyph="&#xE8C8;" FontSize="12"/></Button>
+           </StackPanel>
+          </StackPanel>
+          <Border Background="{Binding Background}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Padding="13,8" CornerRadius="10"><StackPanel Spacing="4"><TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><local:InlineChatTranslation/><local:ChatAttachmentView Visibility="{Binding ShowAttachment}"/></StackPanel></Border>
+         </StackPanel>
+        </Grid>
+       </StackPanel></DataTemplate></ListView.ItemTemplate>
       </ListView>
       <StackPanel x:Name="EmptyTimeline" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsHitTestVisible="False">
        <FontIcon Glyph="&#xE8BD;" Foreground="{ThemeResource NexusAccentBrush}" FontSize="26"/>
        <TextBlock x:Name="EmptyTimelineLabel" HorizontalAlignment="Center" Style="{StaticResource WorkspaceCaption}"/>
       </StackPanel>
      </Grid>
-     <Thumb Grid.Row="2" x:Name="ComposerGrip" Style="{StaticResource DeskDivider}" AutomationProperties.Name="调整输入区高度" ToolTipService.ToolTip="拖动或用上下键调整输入区高度" DragDelta="ResizeDeskPane" DragCompleted="FinishResize" KeyDown="DividerKey">
+     <!-- Per-conversation send outcome. It stays until the user resolves it, unlike the transient feedback bar. -->
+     <StackPanel Grid.Row="2" Padding="12,0,12,4" Spacing="4">
+      <InfoBar x:Name="SendNotice" IsOpen="False" Closed="SendNoticeClosed" AutomationProperties.Name="发送结果">
+       <InfoBar.ActionButton><Button x:Name="SendNoticeAction" Click="SendNoticeActionClick"/></InfoBar.ActionButton>
+      </InfoBar>
+      <Grid x:Name="DraftTranslated" Visibility="Collapsed" ColumnSpacing="8" Padding="10,4" CornerRadius="6" Background="{ThemeResource NexusSelectedSurfaceBrush}">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock x:Name="DraftTranslatedLabel" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+       <HyperlinkButton Grid.Column="1" Content="还原原文" Padding="2,0" Click="RestoreDraftClick" AutomationProperties.Name="还原翻译前的草稿"/>
+      </Grid>
+     </StackPanel>
+     <Thumb Grid.Row="3" x:Name="ComposerGrip" Style="{StaticResource DeskDivider}" AutomationProperties.Name="调整输入区高度" ToolTipService.ToolTip="拖动或用上下键调整输入区高度" DragDelta="ResizeDeskPane" DragCompleted="FinishResize" KeyDown="DividerKey">
       <Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Background="Transparent"><Border Height="3" Width="36" CornerRadius="2" Background="{ThemeResource NexusDividerBrush}"/></Grid></ControlTemplate></Thumb.Template>
      </Thumb>
-     <Grid Grid.Row="3" ColumnSpacing="8" Padding="14,10" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource NexusDividerBrush}" Background="{ThemeResource NexusSurfaceBrush}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <Grid Grid.Row="4" ColumnSpacing="8" RowSpacing="4" Padding="14,8,14,10" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource NexusDividerBrush}" Background="{ThemeResource NexusSurfaceBrush}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="2,0,0,0">
+       <Ellipse x:Name="ComposerDot" Width="8" Height="8" VerticalAlignment="Center"/>
+       <TextBlock x:Name="ComposerOwner" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12"/>
+       <TextBlock x:Name="ComposerState" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite"/>
+      </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
        <Button x:Name="Reconnect" Content="恢复连接" Visibility="Collapsed" Click="ConnectClick"/>
        <Button x:Name="Attach" ToolTipService.ToolTip="发送附件或录音" AutomationProperties.Name="发送附件或录音"><FontIcon Glyph="&#xE723;" FontSize="15"/>
         <Button.Flyout><MenuFlyout><MenuFlyoutItem Text="图片" Tag="image" Click="PickMediaClick"/><MenuFlyoutItem Text="文件" Tag="document" Click="PickMediaClick"/><MenuFlyoutItem Text="语音文件" Tag="audio" Click="PickMediaClick"/><MenuFlyoutSeparator/><MenuFlyoutItem Text="录制语音…" Click="RecordVoiceClick"/></MenuFlyout></Button.Flyout>
        </Button>
-      <Button x:Name="TranslateDraft" Content="翻译草稿" Click="TranslateComposer" Padding="7,2" ToolTipService.ToolTip="将草稿翻译成发送语言，可编辑后发送"/>
-      <Button x:Name="Phrases" Content="常用回复" Click="PhrasesClick" Padding="8,2" Margin="0,0,0,5" AutomationProperties.Name="当前账号常用回复"/></StackPanel>
-      <TextBlock x:Name="ComposerOwner" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="2,0,0,6" FontSize="12" Foreground="{ThemeResource NexusSecondaryContentBrush}"/>
+      <Button x:Name="TranslateDraft" Content="翻译草稿" Click="TranslateComposer" Padding="8,3" ToolTipService.ToolTip="将草稿翻译成发送语言，可编辑后发送；原文可还原"/>
+      <Button x:Name="Phrases" Content="常用回复" Click="PhrasesClick" Padding="8,3" AutomationProperties.Name="当前账号常用回复"/></StackPanel>
       <TextBox Grid.Row="1" x:Name="Draft" AcceptsReturn="True" MaxLength="16000" VerticalAlignment="Stretch" TextWrapping="Wrap" PlaceholderText="写消息…  Enter 发送，Shift+Enter 换行" TextChanged="DraftChanged"/>
-      <Button Grid.Column="1" VerticalAlignment="Bottom" x:Name="Send" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="发送" Click="SendClick" Grid.Row="1" ToolTipService.ToolTip="Enter 发送，Shift+Enter 换行"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock Text="发送"/></StackPanel></Button>
+      <Button Grid.Column="1" VerticalAlignment="Bottom" x:Name="Send" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="发送" Click="SendClick" Grid.Row="1" ToolTipService.ToolTip="Enter 发送，Shift+Enter 换行"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock x:Name="SendLabel" Text="发送"/></StackPanel></Button>
      </Grid>
     </Grid>
     <Grid x:Name="ClosedConversation" Visibility="Collapsed" Background="{ThemeResource NexusCanvasBrush}">

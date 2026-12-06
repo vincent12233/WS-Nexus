@@ -17,6 +17,7 @@ public sealed partial class PrivateDesk : UserControl
         public long MessageId {get;init;}
         public bool Pinned {get;init;}
         public string PinAction=>Pinned?"取消置顶":"置顶";
+        public string PinGlyph=>Pinned?"\uE77A":"\uE718";
         public string Translation {get;init;}="";
         public Visibility ShowCopy=>Body.Length>0?Visibility.Visible:Visibility.Collapsed;
         public Visibility ShowAttachment=>Kind.Length==0?Visibility.Collapsed:Visibility.Visible;
@@ -44,17 +45,31 @@ public sealed partial class PrivateDesk : UserControl
     {
         if(CategoryFilter?.ItemsPanelRoot is not ItemsWrapGrid panel || CategoryFilter.ActualWidth<=0)return;
         var width=CategoryFilter.ActualWidth;
-        var columns=width>=249?3:2;
+        var columns=Math.Clamp((int)(width/66),3,5);
         panel.ItemWidth=Math.Floor(width/columns);
+    }
+    private const string CategoryPreference="inbox.categories.open";
+    private void ApplyCategoryPanel(bool open)
+    {
+        CategoryFilter.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(CategoryToggle,open?"收起客户分类":"展开客户分类");
+        CategoryChevron.Glyph=open?"\uE70E":"\uE70D";
+    }
+    private void CategoryToggleClick(object sender,RoutedEventArgs args)
+    {
+        bool open=CategoryFilter.Visibility!=Visibility.Visible;
+        ApplyCategoryPanel(open);
+        try{CrmStore.Current.SavePreference(CategoryPreference,open?"1":"0");}
+        catch(Exception){Error("分类面板已切换，偏好未能保存。");}
     }
 
     private void SearchChanged(object sender,TextChangedEventArgs args)
     {
-        if(active && !updating)RefreshThreads(current==null?null:(current.Account,current.Phone));
+        if(active && !updating)ApplyThreads(current==null?null:(current.Account,current.Phone));
     }
     private void InboxViewChanged(object sender,SelectionChangedEventArgs args)
     {
-        if(active && !updating)RefreshThreads(current==null?null:(current.Account,current.Phone));
+        if(active && !updating)ApplyThreads(current==null?null:(current.Account,current.Phone));
     }
     private void NewChatClick(object sender,RoutedEventArgs e)
     {
@@ -128,10 +143,15 @@ public sealed partial class PrivateDesk : UserControl
         saveTimer.Stop();
         bool changed=drafts.Count>0;
         foreach(var pair in drafts.ToArray()){
-            try{CrmStore.Current.SaveDraft(pair.Key.Account,pair.Key.Phone,pair.Value);drafts.Remove(pair.Key);}
+            try{
+                CrmStore.Current.SaveDraft(pair.Key.Account,pair.Key.Phone,pair.Value);drafts.Remove(pair.Key);
+                // Mirror the stored preview until the background reload lands, so the draft filter never flickers.
+                var preview=pair.Value.Trim();if(preview.Length>70)preview=preview[..70];
+                threadCache=threadCache.Select(x=>x.Account==pair.Key.Account && x.Phone==pair.Key.Phone?x with{DraftPreview=preview}:x).ToArray();
+            }
             catch(Exception){Error("此账号的草稿未保存。");}
         }
-        if(active && changed)RefreshThreads(current==null?null:(current.Account,current.Phone),false);
+        if(active && changed)ReloadThreads(false);
     }
     private readonly HashSet<(string,string)> sending=new();
     internal event Action? Back;
@@ -150,7 +170,9 @@ public sealed partial class PrivateDesk : UserControl
     private string Assistant(string key)=>assistantNames.GetValueOrDefault(key,key);
     private void LoadAssistants(string owner)
     {
-        var choices=CrmStore.Current.AssistantAccounts().Where(a=>a.ThirdParty==ThirdPrivate).ToArray();
+        var all=CrmStore.Current.AssistantAccounts();
+        AccountTone.Register(all.Select(a=>a.Key));
+        var choices=all.Where(a=>a.ThirdParty==ThirdPrivate).ToArray();
         assistantNames=choices.ToDictionary(x=>x.Key,x=>x.Label);
         Accounts.ItemsSource=choices;
         Accounts.SelectedItem=choices.FirstOrDefault(x=>x.Key==owner)??choices.FirstOrDefault();
@@ -211,12 +233,15 @@ public sealed partial class PrivateDesk : UserControl
         public string? Key { get; }=key;
         public string Label=>Key??"不限";
         public int Count { get; private set; }
+        // Empty categories stay in place (positions are muscle memory) but recede visually.
+        public double Emphasis=>Count>0 || Key==null?1:.5;
         public event PropertyChangedEventHandler? PropertyChanged;
         internal void UpdateCount(int count)
         {
             if(Count==count)return;
             Count=count;
             PropertyChanged?.Invoke(this,new(nameof(Count)));
+            PropertyChanged?.Invoke(this,new(nameof(Emphasis)));
         }
         public override string ToString()=>$"{Label}，{Count} 个会话";
     }
@@ -241,22 +266,24 @@ public sealed partial class PrivateDesk : UserControl
             try{
                 categoryRefreshPending |= categoryChanges.HasChanges();
                 if(categoryRefreshPending){
-                    RefreshProfile();
-                    RefreshThreads(current==null?null:(current.Account,current.Phone),false,true);
                     categoryRefreshPending=false;
+                    RefreshProfile();
+                    ReloadThreads(false,true);
                 }
             }catch(Microsoft.Data.Sqlite.SqliteException ex) when(ex.SqliteErrorCode is 5 or 6){ /* Refresh after the writer releases its lock. */ }
         };
         saveTimer.Tick+=(_,_)=>FlushDrafts();Unloaded+=(_,_)=>Leave();
-        refreshTimer.Tick+=(_,_)=>{refreshTimer.Stop();if(active)RefreshThreads(current==null?null:(current.Account,current.Phone));};
+        refreshTimer.Tick+=(_,_)=>{refreshTimer.Stop();if(active)ReloadThreads();};
     }
     internal void Enter(string account,(string Account,string Phone)? selected=null,bool useSourceAccount=false)
     {
         if(!active){
             ReadDeskLayout();
+            ApplyCategoryPanel(CrmStore.Current.Preference(CategoryPreference,"1")=="1");
             WsDeviceSession.PrivateStateChanged+=RenderControls;
             WsDeviceSession.PrivateStateChanged+=QueueRowPortraits;
             WsDeviceSession.PrivateDataChanged+=DataChanged;
+            InlineChatTranslation.Saved+=TranslationSaved;
             active=true;
             categoryChanges=new(CrmStore.Current);categoryTimer.Start();
         }
@@ -345,8 +372,9 @@ public sealed partial class PrivateDesk : UserControl
         StopChatTranslation();
         profileGeneration++;profileOwner=profilePhone=null;contactOriginal=null;portraitViewer?.Close();
         categoryTimer.Stop();categoryChanges?.Dispose();categoryChanges=null;
-        RememberDraft();active=false;renderVersion++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;
+        RememberDraft();active=false;renderVersion++;threadLoad++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;
         WsDeviceSession.PrivateStateChanged-=QueueRowPortraits;
+        InlineChatTranslation.Saved-=TranslationSaved;
         ResetRowPortraits();
         currentQr=null;Qr.Source=null;Pairing.Visibility=Visibility.Collapsed;
     }
@@ -370,12 +398,38 @@ public sealed partial class PrivateDesk : UserControl
     {
         if(active && !IsGroupLane && (account.Length==0 || assistantNames.ContainsKey(account)) && !refreshTimer.IsEnabled)refreshTimer.Start();
     }
+    private CrmStore.DeskThread[] threadCache=[];
+    private int threadLoad;
+    // Navigation that must select a row at once reads the rail synchronously.
     private void RefreshThreads((string Account,string Phone)? select,bool refreshMessages=true,bool onlyWhenChanged=false)
     {
         if(IsGroupLane)return;
-        var list=CrmStore.Current.PrivateThreads(ThirdPrivate);
+        threadLoad++;
+        threadCache=CrmStore.Current.PrivateThreads(ThirdPrivate);
+        ApplyThreads(select,refreshMessages,onlyWhenChanged);
+    }
+    // Data changes re-read the rail off the UI thread; at 3000+ conversations the query takes tens of milliseconds.
+    // A newer load or navigation supersedes an older one, and the selection is taken when the result lands.
+    private async void ReloadThreads(bool refreshMessages=true,bool onlyWhenChanged=false)
+    {
+        if(!active || IsGroupLane)return;
+        int ticket=++threadLoad;bool third=ThirdPrivate;var store=CrmStore.Current;
+        CrmStore.DeskThread[] rows;
+        try{rows=await Task.Run(()=>store.PrivateThreads(third));}
+        catch(Microsoft.Data.Sqlite.SqliteException ex) when(ex.SqliteErrorCode is 5 or 6){categoryRefreshPending=true;return;}
+        catch(Exception){if(active && ticket==threadLoad)Error("会话列表暂未更新，稍后会自动重试。");categoryRefreshPending=true;return;}
+        if(!active || ticket!=threadLoad || IsGroupLane || third!=ThirdPrivate || !ReferenceEquals(store,CrmStore.Current))return;
+        threadCache=rows;
+        ApplyThreads(current==null?null:(current.Account,current.Phone),refreshMessages,onlyWhenChanged);
+        VerifySendIssues();
+    }
+    // Search, filters and account choice only re-filter the cached rail.
+    private void ApplyThreads((string Account,string Phone)? select,bool refreshMessages=true,bool onlyWhenChanged=false)
+    {
+        if(IsGroupLane)return;
         var search=Search.Text.Trim();
-        var scoped=list.Select(x=>x with {Assistant=Assistant(x.Account)}).Select(x=>drafts.TryGetValue((x.Account,x.Phone),out var pending)?x with {DraftPreview=pending}:x)
+        var scoped=threadCache.Select(x=>x with {Assistant=Assistant(x.Account),SendWarning=sendIssues.ContainsKey((x.Account,x.Phone))})
+            .Select(x=>drafts.TryGetValue((x.Account,x.Phone),out var pending)?x with {DraftPreview=pending}:x)
             .Where(x=>InboxView.SelectedIndex switch{1=>x.NeedsReply,2=>x.HasDraft,_=>true})
             .Where(x=>search.Length==0 || x.Title.Contains(search,StringComparison.CurrentCultureIgnoreCase) ||
                 x.Phone.Contains(search,StringComparison.Ordinal) || x.Assistant.Contains(search,StringComparison.CurrentCultureIgnoreCase));
@@ -394,6 +448,8 @@ public sealed partial class PrivateDesk : UserControl
         }
         foreach(var option in categoryOptions)
             option.UpdateCount(option.Key is null?total:counts.GetValueOrDefault(option.Key));
+        var chosen=CategoryFilter.SelectedItem as ChatCategory??categoryOptions[0];
+        CategoryToggleLabel.Text="分类 · "+chosen.Label+" "+chosen.Count;
         var visible=matches.ToArray();
         var existing=Threads.ItemsSource as System.Collections.ObjectModel.ObservableCollection<CrmStore.DeskThread>;
         if(onlyWhenChanged && existing!=null && existing.SequenceEqual(visible))return;
@@ -414,13 +470,16 @@ public sealed partial class PrivateDesk : UserControl
         var selected=Threads.SelectedItem as CrmStore.DeskThread;
         bool previewTranslated=current!=null && selected!=null && current.PreviewMessageId==selected.PreviewMessageId &&
             current.Translation!=selected.Translation;
-        SetThread(selected,refreshMessages || previewTranslated);
+        // Any writer (device, background receiver, import) that adds a message to the open conversation redraws it.
+        bool newTail=current!=null && selected!=null && current.Account==selected.Account && current.Phone==selected.Phone &&
+            (current.PreviewMessageId!=selected.PreviewMessageId || current.At!=selected.At);
+        SetThread(selected,refreshMessages || previewTranslated || newTail);
     }
     private void AccountSelected(object sender,SelectionChangedEventArgs e)
     {
         if(active && !updating){
             RememberAssistant();
-            Feedback.IsOpen=false;RefreshThreads(null);
+            Feedback.IsOpen=false;ApplyThreads(null);
         }
     }
     private void RememberAssistant()
@@ -442,7 +501,7 @@ public sealed partial class PrivateDesk : UserControl
         if(!same && current!=null)RememberDraft();
         updating=true;current=item;
         if(!same){
-            StopChatTranslation();PinsView.IsChecked=false;PinsView.Visibility=Visibility.Collapsed;
+            StopChatTranslation();draftTranslation=null;PinsView.IsChecked=false;PinsView.Visibility=Visibility.Collapsed;
             limit=80;findQuery="";FindTerm.Text="";FindToggle.IsChecked=false;FindBar.Visibility=Visibility.Collapsed;
             Draft.Text=item==null?"":drafts.TryGetValue((item.Account,item.Phone),out var draft)?draft:
                 CrmStore.Current.Query("SELECT body FROM draft WHERE account=$p0 AND phone=$p1",item.Account,item.Phone).FirstOrDefault()?[0]??"";
@@ -457,6 +516,7 @@ public sealed partial class PrivateDesk : UserControl
         if(!same || profileOwner!=item?.Account || profilePhone!=item?.Phone)RefreshProfile();
         if(!same)Timeline.ItemsSource=null;
         if(!same || refreshMessages)RenderTimeline();
+        ShowSendNotice();
         RenderControls();
     }
     private async void RenderTimeline()
@@ -468,7 +528,9 @@ public sealed partial class PrivateDesk : UserControl
         HeaderPhone.Text=thread.Phone;
         HeaderPhone.Visibility=thread.Title==thread.Phone?Visibility.Collapsed:Visibility.Visible;
         Title.Text=thread.Title;ChatPhoto.Initials=thread.Initial;ChatPhoto.DisplayName=thread.Title;
-        ComposerOwner.Text="发送"+PrivateRole+" · "+thread.Assistant+"     /     "+thread.Phone;
+        var tone=AccountTone.For(thread.Account);
+        OwnerDot.Fill=ComposerDot.Fill=OwnerChip.BorderBrush=tone;OwnerLabel.Text=thread.Assistant;
+        ComposerOwner.Text=thread.Assistant+" 发送给 "+(thread.Title==thread.Phone?thread.Phone:thread.Title+" · "+thread.Phone);
         bool searching=findQuery.Length>0;
         var query=findQuery;int count=limit+1;bool pinsOnly=PinsView.IsChecked==true;
         try{
@@ -538,13 +600,20 @@ public sealed partial class PrivateDesk : UserControl
         Disconnect.IsEnabled=device.Busy;
         ReceiveAttachments.IsEnabled=AutoDiscover.IsEnabled;
         ReceiveAttachments.IsChecked=Account.Length>0 && CrmStore.Current.ReceiveMediaEnabled(Account);
-        bool ready=current!=null && Account==current.Account && device.State=="online";
-        Reconnect.Visibility=current!=null && !device.Busy && !CrmStore.DemoMode?Visibility.Visible:Visibility.Collapsed;
+        bool online=OnlineOverride?.Invoke(Account)??device.State=="online";
+        bool ready=current!=null && Account==current.Account && online;
+        Reconnect.Visibility=current!=null && !device.Busy && !CrmStore.DemoMode && !online?Visibility.Visible:Visibility.Collapsed;
         Reconnect.Content=device.HasSavedSession()?"恢复连接":"扫码登录";
-        Attach.IsEnabled=ready && !sending.Contains((Account,current!.Phone));
+        bool inFlight=current!=null && sending.Contains((current.Account,current.Phone));
+        Attach.IsEnabled=ready && !inFlight;
         UpdateChatTools();
-        Send.IsEnabled=ready && !draftBlocked && translationRequest==null && !string.IsNullOrWhiteSpace(Draft.Text) && !sending.Contains((Account,current!.Phone));
-        Send.Content=draftBlocked?"含中文":current!=null && sending.Contains((Account,current.Phone))?"发送中…":"发送";
+        Send.IsEnabled=ready && !draftBlocked && translationRequest==null && !string.IsNullOrWhiteSpace(Draft.Text) && !inFlight;
+        SendLabel.Text=draftBlocked?"含中文":inFlight?"发送中…":"发送";
+        // Say why sending is unavailable where the user is typing, not only in the header pill.
+        ComposerState.Text=current==null?"":inFlight?"· 正在等待 WhatsApp 确认":
+            !online?(CrmStore.DemoMode?"· 演示数据，不会真实发送":"· "+state+"，草稿已自动保存"):
+            draftBlocked?"· 含中文，此账号禁止发送中文，可先翻译":
+            translationRequest!=null?"· 正在翻译草稿":"";
         Draft.IsEnabled=current!=null;History.IsEnabled=ready;
         var history=current==null?"":device.History(current.Phone);
         HistoryState.Text=current!=null && current.Preview.Length>0 && history=="等待设备提供此会话的消息"
@@ -664,18 +733,14 @@ public sealed partial class PrivateDesk : UserControl
     {
         if(draftBlocked){Error("草稿含中文，当前助理已开启禁止发送中文。可以先翻译草稿。");return;}
         if(!active || IsGroupLane || current==null || Account!=current.Account || !assistantNames.ContainsKey(Account) || !Send.IsEnabled)return;
-        var key=(current.Account,current.Phone);string body=Draft.Text;
+        var key=(current.Account,current.Phone);string body=Draft.Text;string contact=current.Title;
         if(!sending.Add(key))return;
         Feedback.IsOpen=false;RenderControls();
         try{
-            await WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body);
-            if(!drafts.TryGetValue(key,out var latest) || latest==body){
-                CrmStore.Current.ClearSentDraft(key.Account,key.Phone,body);
-                drafts.Remove(key);
-            }
-            if(current?.Account==key.Account && current.Phone==key.Phone && Draft.Text==body)Draft.Text="";
-        }catch(ArgumentException ex){if(current?.Account==key.Account && current.Phone==key.Phone)Error(ex.Message);}
-        catch(Exception){if(current?.Account==key.Account && current.Phone==key.Phone)Error(Assistant(key.Account)+" 的发送未获确认。草稿已保留，请恢复连接并核对记录后再发送。");}
+            await (SendOverride?.Invoke(key.Account,key.Phone,body)??WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body));
+            ClearDelivered(key,body);
+            ResolveSend(key);
+        }catch(Exception ex){ReportSendFailure(key,contact,body,ex,media:false);}
         finally{sending.Remove(key);RenderControls();}
     }
     private async void HistoryClick(object sender,RoutedEventArgs e)

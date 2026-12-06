@@ -68,6 +68,8 @@ export function privateChannel(phone,seed,emit,active,autoBackfill=()=>true,perm
             if(cmd.action==='history'){if(cmd.anchor && (!oldest || cmd.anchor.at<oldest.at))oldest=cmd.anchor;if(oldest)await history();else status('anchor');return;}
             if(cmd.action!=='send' || !/^[A-F0-9]{32}$/.test(cmd.id) || typeof cmd.text!=='string' ||
                 !cmd.text.trim() || cmd.text.length>16000)throw Error('invalid send');
+            // From here on the request may have reached WhatsApp, so a failure is reported as unconfirmed rather than unsent.
+            cmd.dispatched=true;
             const sent=await socket.sendMessage(peer,{text:cmd.text},{messageId:cmd.id});
             if(!active())return;
             if(sent?.key?.id!==cmd.id || sent.key.fromMe!==true || !record(sent))throw Error('unconfirmed send');
