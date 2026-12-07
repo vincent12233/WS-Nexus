@@ -287,6 +287,19 @@ public sealed partial class CustomerCenter : UserControl
     }
 
     private bool pulseStacked;
+    private bool sheetHeadingStacked;
+    private void SheetHeadingChanged(object sender,SizeChangedEventArgs e)=>ArrangeSheetHeading(e.NewSize.Width);
+    private void ArrangeSheetHeading(double width)
+    {
+        bool stacked=width<820;
+        if(stacked==sheetHeadingStacked)return;
+        sheetHeadingStacked=stacked;
+        Grid.SetRow(SheetActions,stacked?1:0);
+        Grid.SetColumn(SheetActions,stacked?0:1);
+        Grid.SetColumnSpan(SheetActions,stacked?2:1);
+        SheetActions.HorizontalAlignment=stacked?HorizontalAlignment.Left:HorizontalAlignment.Right;
+        SheetActions.Margin=stacked?new Thickness(0,2,0,0):new Thickness(0);
+    }
     private void ArrangePulse(double width)
     {
         bool stacked=width<660;

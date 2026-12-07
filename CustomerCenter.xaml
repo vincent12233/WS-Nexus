@@ -160,17 +160,18 @@
                     </StackPanel>
                 </Grid>
             </Border>
-            <Border x:Name="Sheet" CornerRadius="12" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+            <Border x:Name="Sheet" CornerRadius="12" BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" SizeChanged="SheetHeadingChanged">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-                    <Grid Margin="18,14,18,8" ColumnSpacing="10">
+                    <Grid x:Name="SheetHeading" Margin="18,14,18,8" ColumnSpacing="10" RowSpacing="6">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
                         <TextBlock x:Name="SectionTitle" FontSize="20" FontWeight="SemiBold"/>
                         <TextBlock x:Name="CountText" Grid.Column="1" VerticalAlignment="Center" Style="{StaticResource ColumnTitle}" TextWrapping="Wrap"/>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                        <StackPanel x:Name="SheetActions" Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
                             <ToggleButton x:Name="ExtendedColumns" Content="扩展列" Click="ChangeColumns" ToolTipService.ToolTip="切换主档基础字段和完整归属资料"/>
                             <Button x:Name="NewCustomerButton" Style="{StaticResource AccentButtonStyle}" Content="＋ 新建主档" Click="CreateCustomer"/>
                             <Button x:Name="CategoryActions" Content="名单操作 ▾">
