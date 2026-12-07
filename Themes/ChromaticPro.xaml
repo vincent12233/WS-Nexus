@@ -15,6 +15,9 @@
   <SolidColorBrush x:Key="NexusAccentSurfaceBrush" Color="#c0e7e2"/>
   <SolidColorBrush x:Key="NexusSummarySurfaceBrush" Color="#164a49"/>
   <SolidColorBrush x:Key="NexusChartBrush" Color="#539f95"/>
+  <!-- Hero cards keep white text on the brand gradient; the secondary tint is the caption on those cards. -->
+  <SolidColorBrush x:Key="NexusHeroTextBrush" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="NexusHeroSecondaryTextBrush" Color="#E6FFFFFF"/>
   <Thickness x:Key="NexusPanelPadding">20</Thickness>
   <CornerRadius x:Key="NexusPanelRadius">10</CornerRadius>
   <Style x:Key="NexusPanelTitle" TargetType="TextBlock">

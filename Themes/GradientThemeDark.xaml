@@ -17,6 +17,9 @@
   <SolidColorBrush x:Key="NexusAccentSurfaceBrush" Color="#2B2650"/>
   <SolidColorBrush x:Key="NexusSummarySurfaceBrush" Color="#2A2266"/>
   <SolidColorBrush x:Key="NexusChartBrush" Color="#8E7DFF"/>
+  <!-- Hero cards keep white text on the brand gradient; the secondary tint is the caption on those cards. -->
+  <SolidColorBrush x:Key="NexusHeroTextBrush" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="NexusHeroSecondaryTextBrush" Color="#E6FFFFFF"/>
   <SolidColorBrush x:Key="NexusGlassBrush" Color="#D9151825"/>
   <LinearGradientBrush x:Key="NexusCanvasGradientBrush" StartPoint="0,0" EndPoint="1,1">
     <GradientStop Color="#0B0D15" Offset="0"/>
@@ -30,8 +33,8 @@
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="NexusHeroGradientBrush" StartPoint="0,0" EndPoint="1,0">
     <GradientStop Color="#6A5CF6" Offset="0"/>
-    <GradientStop Color="#A96BE8" Offset="0.45"/>
-    <GradientStop Color="#D9669B" Offset="1"/>
+    <GradientStop Color="#8E5BC4" Offset="0.45"/>
+    <GradientStop Color="#B0537D" Offset="1"/>
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="NexusHeroSoftBrush" StartPoint="0,0" EndPoint="1,0">
     <GradientStop Color="#2A2450" Offset="0"/>
