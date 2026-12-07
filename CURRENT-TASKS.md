@@ -91,6 +91,8 @@ V18 增加会话附件。图片、文档及语音保存在同一加密资料库�
 
 群组监控新增当日画像条：今日进群、今日退群按 `member_event` 的事件时间折算本机日期计数；待确认提醒只数 `member_notice` 中未处理的记录；在群关系只数 `member.present=1`。切换专用账号或群目录变化时刷新。原生专项 `--ui-check --group-check` 在独立合成工作区通过，断言画像与直接 SQL 一致，并要求当日进群、退群均大于零。
 
+群组监控的成员名册与进退群记录新增行首状态图形：进群为绿色入群箭头、退群为红色离群箭头、同一客户在同一群先退后进标为蓝色「重新进群」；待核对身份、待匹配退群、处理异常改用橙色或红色提醒图形。待确认提醒与白名单改为独立徽标，不再覆盖事件类型图标，日常进群不会看起来像告警。成员名册为 VIP 客户加金色徽标，可建档、待核对号码与白名单各有对应徽标。宽窗口（不小于 1000 像素）在记录右侧显示详情栏，列出选中记录的状态、队列、来源与成员，并提供查看主档、建立主档和切换名册/进退群的入口；未选择时显示空状态说明，窄窗口自动收起。记录列表与群组列表都补上空状态文案，不再留下整片空白。原生专项 `--ui-check --group-check`、`--ui-check --group-workbench-check`、`--ui-check --group-speech-check`、`--ui-check --group-links-check`、`--ui-check --group-deposit-check`、`--ui-check --inbox-isolation-check` 与 `--ui-check --customer-records-check` 在独立合成工作区通过。
+
 消息工作台改用 Gradient 画布渐变与玻璃顶栏，未连接引导的主图标使用品牌渐变；会话行、气泡与客户资料面板继续沿用主题资源。原生专项 `--ui-check --inbox-flow-check` 与 `--ui-check --visual-check` 在独立合成工作区通过。
 
 客户运营中心与数据分析的页面画布在 Gradient Theme 下改用同一画布渐变；周 K 线卡片换用主题表面、分隔线与面板圆角。原生专项 `--ui-check --customer-records-check`、`--ui-check --analysis-links-check` 与 `--ui-check --visual-check` 在独立合成工作区通过。

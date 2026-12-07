@@ -159,8 +159,9 @@ internal sealed partial class CrmStore
     {
         string direction=descending?"DESC":"ASC";
         return Query(token,$"""
-            SELECT m.customer_id,m.name,m.label,COALESCE(g.state,CASE m.present WHEN 1 THEN '在群' ELSE '已退群' END),m.at,m.identity,m.disposition
+            SELECT m.customer_id,m.name,m.label,COALESCE(g.state,CASE m.present WHEN 1 THEN '在群' ELSE '已退群' END),m.at,m.identity,m.disposition,COALESCE(c.vip,0)
             FROM group_roster m LEFT JOIN customer_group_state g ON g.customer_id=m.customer_id AND g.account=m.account AND g.group_id=m.group_id
+            LEFT JOIN current_customer c ON c.id=m.customer_id
             WHERE m.account=$p0 AND m.group_id=$p1 AND ($p2='' OR instr(m.name,$p2)>0 OR instr(m.label,$p2)>0)
               AND ($p7='' OR m.identity=$p7) AND ($p6=0 OR m.customer_id=$p6) AND ($p3<1 OR ($p3=1 AND m.present=1) OR ($p3=2 AND m.present=0))
             ORDER BY m.present DESC,m.name {direction},m.customer_id,m.label,m.identity LIMIT $p4 OFFSET $p5

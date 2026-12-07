@@ -33,8 +33,21 @@ public sealed class GroupChoice(string id,string title,string caption) : System.
 }
 public sealed record GroupDetail(int CustomerId,string Title,string Detail,string Status,string Key="",string MemberName="",string EventId="",string RelatedAction="",string SectionTitle="",string Queue="",string Identity="")
 {
+    // Filled in on the UI thread by ApplyFilter: a row built off the UI thread cannot hold brushes or geometry.
+    public string Marker {get;init;}="";
+    public string MarkerLabel {get;init;}="";
+    public string MarkerTone {get;init;}="";
+    public string Badge {get;init;}="";
+    public string BadgeTone {get;init;}="";
+    public Microsoft.UI.Xaml.Media.Geometry? MarkerGeometry {get;init;}
+    public Microsoft.UI.Xaml.Media.Brush? MarkerInk {get;init;}
+    public Microsoft.UI.Xaml.Media.Brush? MarkerWash {get;init;}
+    public Microsoft.UI.Xaml.Media.Brush? BadgeInk {get;init;}
+    public Microsoft.UI.Xaml.Media.Brush? BadgeWash {get;init;}
     public Visibility ProfileVisibility=>CustomerId>0?Visibility.Visible:Visibility.Collapsed;
     public Visibility SectionVisibility=>SectionTitle.Length>0?Visibility.Visible:Visibility.Collapsed;
+    public Visibility MarkerVisibility=>Marker.Length>0?Visibility.Visible:Visibility.Collapsed;
+    public Visibility BadgeVisibility=>Badge.Length>0?Visibility.Visible:Visibility.Collapsed;
     public Visibility RelatedVisibility=>RelatedAction.Length>0 && (CustomerId>0 || Identity.Length>0 || Status=="等待回执")?Visibility.Visible:Visibility.Collapsed;
     public Visibility FilingVisibility=>Queue=="可建档"?Visibility.Visible:Visibility.Collapsed;
     public string RelatedLabel=>RelatedAction+" · "+(MemberName.Length>0?MemberName:Title);
@@ -406,7 +419,9 @@ public sealed partial class GroupWorkspace : UserControl
         ClearMember.Visibility=Visibility.Collapsed;
         records=[];Rows.ItemsSource=null;Profile.IsEnabled=false;TargetsButton.Visibility=Visibility.Collapsed;PreviousPage.IsEnabled=false;NextPage.IsEnabled=false;
         Context.Text=Account;GroupTitle.Text="未选择群组";Notice.Text="";
+        RowsEmpty.Visibility=Visibility.Collapsed;
         UpdateRegistrationCommands();
+        UpdateDetailPane(null);
     }
     private async Task LoadDetails(GroupDetail? select=null,bool focus=false)
     {
@@ -416,7 +431,7 @@ public sealed partial class GroupWorkspace : UserControl
         ClearDetails();
         try
         {
-            if(!active||account.Length==0||Groups.SelectedItem is not GroupChoice choice)return;
+            if(!active||account.Length==0||Groups.SelectedItem is not GroupChoice choice){UpdateEmptyState(0);return;}
             Context.Text=account+"  /  "+group;GroupTitle.Text=choice.Title;Notice.Text="正在读取…";
             var message=drill;string condition=Tab==1?EventFilter.SelectedItem as string??"":ReadFilter.SelectedItem as string??"";
             if(condition=="全部")condition="";var key=Search.Text.Trim();int status=StatusPicker.SelectedIndex,start=offset;bool descending=SortRoster.IsChecked==true;
@@ -469,24 +484,52 @@ public sealed partial class GroupWorkspace : UserControl
         if(tab==3)return store.ReadGroupSpeech(account,group,key,start,PageSize+1,token).Select(r=>
             new GroupDetail(int.Parse(r[1]),MemberTitle(r[2],r[3])+" · "+Stamp(r[4]),r[5],"",Key:r[0],MemberName:MemberTitle(r[2],r[3]),EventId:r[0])).ToArray();
         if(tab==0)return store.ReadRoster(account,group,key,status,start,PageSize+1,descending,token,memberId,identity)
-            .Select(r=>new GroupDetail(int.Parse(r[0]),MemberTitle(r[1],r[2])+"  ·  "+r[3],r[2]+"  ·  "+r[6]+"  ·  "+Stamp(r[4]),r[3],MemberName:MemberTitle(r[1],r[2]),Queue:r[6],Identity:r[5])).ToArray();
+            .Select(r=>{
+                bool live=r[3]!="已退群";
+                string disposition=r[6];
+                string badge=r[7]=="1"?"VIP" : disposition switch{"可建档"=>"可建档","待核对号码"=>"待核对","白名单 · 跳过建档"=>"白名单",_=>""};
+                string badgeTone=badge switch{"VIP"=>"Gold","可建档"=>"Blue","待核对"=>"Orange",_=>""};
+                return new GroupDetail(int.Parse(r[0]),MemberTitle(r[1],r[2])+"  ·  "+r[3],r[2]+"  ·  "+r[6]+"  ·  "+Stamp(r[4]),r[3],MemberName:MemberTitle(r[1],r[2]),Queue:r[6],Identity:r[5]){
+                    Marker=live?"GroupJoin":"GroupLeave",MarkerLabel=live?"在群":"已退群",MarkerTone=live?"Green":"Red",
+                    Badge=badge,BadgeTone=badgeTone};
+            }).ToArray();
         if(tab==1)return store.Query(token,"""
-            SELECT e.customer_id,c.name,c.phone,e.kind,e.at,e.event_id,coalesce(f.profile,'历史关联')||' · '||coalesce(f.relation,'历史关系')||COALESCE(' · 跨群重复进群 · 已在群：'||x.other_groups,'')||' · '||CASE n.handled WHEN 1 THEN '通知已确认' WHEN 0 THEN '通知待确认' ELSE '无通知' END,'' AS retry_id,CASE n.handled WHEN 1 THEN '已确认提醒' WHEN 0 THEN '待确认提醒' ELSE '' END AS queue,'' AS identity_key FROM member_event e JOIN reporting_customer c ON c.id=e.customer_id LEFT JOIN member_effect f USING(account,group_id,event_id) LEFT JOIN member_notice n USING(account,group_id,event_id) LEFT JOIN cross_join_notice x USING(account,group_id,event_id)
+            SELECT e.customer_id,c.name,c.phone,e.kind,e.at,e.event_id,coalesce(f.profile,'历史关联')||' · '||coalesce(f.relation,'历史关系')||COALESCE(' · 跨群重复进群 · 已在群：'||x.other_groups,'')||' · '||CASE n.handled WHEN 1 THEN '通知已确认' WHEN 0 THEN '通知待确认' ELSE '无通知' END,'' AS retry_id,CASE n.handled WHEN 1 THEN '已确认提醒' WHEN 0 THEN '待确认提醒' ELSE '' END AS queue,'' AS identity_key,CASE WHEN e.kind='进群' AND EXISTS(SELECT 1 FROM member_event p WHERE p.account=e.account AND p.group_id=e.group_id AND p.customer_id=e.customer_id AND p.kind='退群' AND (p.at<e.at OR (p.at=e.at AND p.event_id<e.event_id))) THEN 1 ELSE 0 END AS reentry FROM member_event e JOIN reporting_customer c ON c.id=e.customer_id LEFT JOIN member_effect f USING(account,group_id,event_id) LEFT JOIN member_notice n USING(account,group_id,event_id) LEFT JOIN cross_join_notice x USING(account,group_id,event_id)
               WHERE e.account=$p0 AND e.group_id=$p1 AND ($p2=0 OR e.customer_id=$p2)
-            UNION ALL SELECT 0,'白名单',x.phone,x.kind,x.at,x.event_id,'已保留事件 · 跳过建档','','',COALESCE((SELECT i.identity FROM identity_event i WHERE i.account=x.account AND i.group_id=x.group_id AND i.source_id=x.event_id),'') FROM excluded_join_event x
+            UNION ALL SELECT 0,'白名单',x.phone,x.kind,x.at,x.event_id,'已保留事件 · 跳过建档','','',COALESCE((SELECT i.identity FROM identity_event i WHERE i.account=x.account AND i.group_id=x.group_id AND i.source_id=x.event_id),''),0 FROM excluded_join_event x
                 WHERE x.account=$p0 AND x.group_id=$p1 AND $p2=0 AND NOT EXISTS(SELECT 1 FROM excluded z WHERE z.phone=x.phone)
                 AND NOT EXISTS(SELECT 1 FROM archived a JOIN customer c ON c.id=a.customer_id WHERE c.phone=x.phone)
-            UNION ALL SELECT 0,'待核对',p.phone,'退群',p.at,p.event_id,'待匹配进群记录','','待匹配退群','' FROM pending_departure p WHERE p.account=$p0 AND p.group_id=$p1 AND $p2=0
+            UNION ALL SELECT 0,'待核对',p.phone,'退群',p.at,p.event_id,'待匹配进群记录','','待匹配退群','',0 FROM pending_departure p WHERE p.account=$p0 AND p.group_id=$p1 AND $p2=0
             UNION ALL SELECT 0,i.identity,COALESCE(m.phone,''),i.kind,i.at,i.source_id,
                 CASE WHEN m.phone IS NULL THEN '尚无可靠号码' ELSE '当前绑定 '||m.phone||' · 来源报告 '||
                     (SELECT group_concat(reported) FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity) END,
-                '','待核对身份',i.identity FROM identity_event i LEFT JOIN identity_map m USING(account,identity)
+                '','待核对身份',i.identity,0 FROM identity_event i LEFT JOIN identity_map m USING(account,identity)
                 WHERE i.account=$p0 AND i.group_id=$p1 AND $p2=0 AND (m.phone IS NULL OR EXISTS(
                     SELECT 1 FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity))
                 AND NOT EXISTS(SELECT 1 FROM member_event e WHERE e.account=i.account AND e.group_id=i.group_id AND e.event_id=i.source_id)
-            UNION ALL SELECT 0,'待处理',member_key,type,occurred,source_id,result||' · 已尝试 '||attempts||'/3'||CASE WHEN attempts>=3 THEN ' · 已达重试上限' ELSE '' END,CASE WHEN attempts<3 THEN CAST(seq AS TEXT) ELSE '' END,'处理异常','' FROM group_inbox WHERE account=$p0 AND group_id=$p1 AND state='异常' AND $p2=0
+            UNION ALL SELECT 0,'待处理',member_key,type,occurred,source_id,result||' · 已尝试 '||attempts||'/3'||CASE WHEN attempts>=3 THEN ' · 已达重试上限' ELSE '' END,CASE WHEN attempts<3 THEN CAST(seq AS TEXT) ELSE '' END,'处理异常','',0 FROM group_inbox WHERE account=$p0 AND group_id=$p1 AND state='异常' AND $p2=0
             ORDER BY 5 DESC,6
-            """,account,group,memberId).Where(r=>(identity.Length==0||r[9]==identity) && (condition.Length==0||r[3]==condition||r[8]==condition)).Select(r=>new GroupDetail(int.Parse(r[0]),r[3]+"  ·  "+MemberTitle(r[1],r[2]),Stamp(r[4])+"  ·  "+r[2]+"  ·  "+r[6]+"  ·  "+r[5],r[3],r[7],MemberTitle(r[1],r[2]),r[5],Queue:r[8],Identity:r[9])).ToArray();
+            """,account,group,memberId).Where(r=>(identity.Length==0||r[9]==identity) && (condition.Length==0||r[3]==condition||r[8]==condition)).Select(r=>{
+                string kind=r[3],queue=r[8];bool reentry=r[10]=="1";bool white=r[1]=="白名单";
+                // The icon states what happened (进群/退群/重新进群); a pending notice or an unreadable
+                // identity is a separate badge, so a routine join never looks like a warning.
+                var (marker,label,tone)=queue switch{
+                    "处理异常"=>( "GroupAlert","处理异常","Red"),
+                    "待核对身份"=>( "GroupAlert","待核对身份","Orange"),
+                    "待匹配退群"=>( "GroupLeave","待匹配退群","Orange"),
+                    _=>kind switch{
+                        "进群" when reentry=>( "GroupJoin","重新进群","Blue"),
+                        "进群"=>( "GroupJoin","进群","Green"),
+                        "退群"=>( "GroupLeave","退群","Red"),
+                        _=>("","","")}};
+                string badge=white?"白名单":queue switch{
+                    "待确认提醒"=>"待确认","处理异常"=>"异常","待核对身份"=>"待核对","待匹配退群"=>"待匹配",_=>""};
+                string badgeTone=white?"Indigo":queue switch{
+                    "待确认提醒"=>"Gold","处理异常"=>"Red","待核对身份"=>"Orange","待匹配退群"=>"Orange",_=>""};
+                string title=(reentry?"重新进群":kind)+"  ·  "+MemberTitle(r[1],r[2]);
+                return new GroupDetail(int.Parse(r[0]),title,Stamp(r[4])+"  ·  "+r[2]+"  ·  "+r[6]+"  ·  "+r[5],kind,r[7],MemberTitle(r[1],r[2]),r[5],Queue:r[8],Identity:r[9]){
+                    Marker=marker,MarkerLabel=label,MarkerTone=tone,Badge=badge,BadgeTone=badgeTone};
+            }).ToArray();
         if(message.Length>0)return store.TrackingMembers(account,group,message,key,condition,start,token)
             .Select(r=>new GroupDetail(int.Parse(r[0]),MemberTitle(r[1],r[2])+" · "+r[3],
                 r[2]+" · "+(r[4].Length==0?"无逐人回执":(r[5]=="已送达"?"仅已送达 · ":"")+Stamp(r[4])),r[3],MemberName:MemberTitle(r[1],r[2]))).ToArray();
@@ -528,6 +571,21 @@ public sealed partial class GroupWorkspace : UserControl
     private void Previous(object sender,RoutedEventArgs e){offset=Math.Max(0,offset-PageSize);ContentReady=detailLoading=LoadDetails();}
     private void Next(object sender,RoutedEventArgs e){offset+=PageSize;ContentReady=detailLoading=LoadDetails();}
     private void ChangeSort(object sender,RoutedEventArgs e){offset=0;ContentReady=detailLoading=LoadDetails();}
+    // A Geometry instance can be attached to one Path only; every row and the detail pane get their own copy.
+    private static Microsoft.UI.Xaml.Media.Geometry? MarkerGeometry(string design)
+    {
+        if(design.Length==0)return null;
+        if(Application.Current.Resources["ModuleIcon"+design] is not string path)return null;
+        return (Microsoft.UI.Xaml.Media.Geometry)Microsoft.UI.Xaml.Markup.XamlBindingHelper.ConvertValue(
+            typeof(Microsoft.UI.Xaml.Media.Geometry),path);
+    }
+    private static (Microsoft.UI.Xaml.Media.Brush? Ink,Microsoft.UI.Xaml.Media.Brush? Wash) Tone(string tone)
+    {
+        string key=tone switch{"Green"=>"Green","Red"=>"Red","Blue"=>"Blue","Indigo"=>"Indigo","Gold"=>"Gold","Orange"=>"Orange",_=>""};
+        if(key.Length==0)return (null,null);
+        return (Application.Current.Resources["Glyph"+key+"Ink"] as Microsoft.UI.Xaml.Media.Brush,
+            Application.Current.Resources["Glyph"+key+"Wash"] as Microsoft.UI.Xaml.Media.Brush);
+    }
     private void ApplyFilter()
     {
         var key=Search.Text.Trim();var status=StatusPicker.SelectedItem as string;
@@ -539,22 +597,82 @@ public sealed partial class GroupWorkspace : UserControl
         {
             var row=shown[index];
             bool section=Tab==2 && drill.Length>0 && ReadFilter.SelectedIndex<=0 && row.Status!=previousStatus;
-            shown[index]=row with {RelatedAction=action,SectionTitle=section?row.Status:""};
+            var marker=Tone(row.MarkerTone);
+            var badge=Tone(row.BadgeTone);
+            shown[index]=row with {RelatedAction=action,SectionTitle=section?row.Status:"",
+                MarkerGeometry=MarkerGeometry(row.Marker),MarkerInk=marker.Ink,MarkerWash=marker.Wash,
+                BadgeInk=badge.Ink,BadgeWash=badge.Wash};
             previousStatus=row.Status;
         }
         Rows.ItemsSource=shown;
         ClearMember.Visibility=memberScope!=null?Visibility.Visible:Visibility.Collapsed;
         Notice.Text=Group.Length==0?"未选择群组":Tab==3?(shown.Length==0?"暂无符合条件的群发言":"第 "+(offset/PageSize+1)+" 页 · "+shown.Length+" 条群发言")+" · 跳过建档白名单":Tab==2 && drill.Length==0?$"{shown.Length} 条追踪及异常记录 · 未收到回执的成员状态为未知。":$"第 {offset/PageSize+1} 页 · {shown.Length} 条 · {Account} / {Group}";
         if(memberScope!=null)Notice.Text=memberScope.Name+" · "+Notice.Text;
+        UpdateEmptyState(shown.Length);
+        UpdateDetailPane(Rows.SelectedItem as GroupDetail);
+    }
+    private void UpdateEmptyState(int rows)
+    {
+        bool visible=rows==0;
+        if(Group.Length==0){
+            RowsEmptyTitle.Text="选择一个群组";
+            RowsEmptyHint.Text="从左侧列表选择群组后，这里显示成员名册和进退群事件。";
+        }else switch(Tab){
+            case 0:RowsEmptyTitle.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"没有符合条件的成员":"此群暂无成员记录";
+                RowsEmptyHint.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"调整搜索或筛选条件后再试。":"勾选群组监控后，同步到的成员会出现在这里。";break;
+            case 1:RowsEmptyTitle.Text="暂无进退群事件";RowsEmptyHint.Text="开启群监控后，成员进出会按时间记录在这里。";break;
+            case 2:RowsEmptyTitle.Text="暂无追踪记录";RowsEmptyHint.Text="登记追踪消息后，这里显示逐人阅读回执。";break;
+            default:RowsEmptyTitle.Text="暂无群发言";RowsEmptyHint.Text="选定群组并同步消息后，群发言会出现在这里。";break;
+        }
+        RowsEmpty.Visibility=visible?Visibility.Visible:Visibility.Collapsed;
     }
     private void RowChanged(object sender,SelectionChangedEventArgs e){
         var item=Rows.SelectedItem as GroupDetail;
         ConfirmNotice.Visibility=Tab==1 && item?.Queue=="待确认提醒"?Visibility.Visible:Visibility.Collapsed;
         VerifyIdentity.Visibility=Tab==1 && item?.Queue=="待核对身份" && item.Identity.Length>0?Visibility.Visible:Visibility.Collapsed;
-        UpdateRegistrationCommands();Profile.IsEnabled=Rows.SelectedItem is GroupDetail {CustomerId:>0};RetryEvent.Visibility=Tab==1 && Rows.SelectedItem is GroupDetail retry && long.TryParse(retry.Key,out _)?Visibility.Visible:Visibility.Collapsed;TargetsButton.Visibility=Tab==2 && Rows.SelectedItem is GroupDetail {Status:"等待回执"}?Visibility.Visible:Visibility.Collapsed;}
+        UpdateRegistrationCommands();Profile.IsEnabled=Rows.SelectedItem is GroupDetail {CustomerId:>0};RetryEvent.Visibility=Tab==1 && Rows.SelectedItem is GroupDetail retry && long.TryParse(retry.Key,out _)?Visibility.Visible:Visibility.Collapsed;TargetsButton.Visibility=Tab==2 && Rows.SelectedItem is GroupDetail {Status:"等待回执"}?Visibility.Visible:Visibility.Collapsed;
+        UpdateDetailPane(item);
+    }
+    // The row detail pane fills the space a single list leaves empty on a wide window. Below 1000 px it
+    // folds away so the records keep the full width, matching how the rail collapses.
+    private void UpdateDetailPane(GroupDetail? row)
+    {
+        if(DetailPane==null)return;
+        bool show=ActualWidth>=1000 && Group.Length>0 && Tab is 0 or 1;
+        DetailPane.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        DetailColumn.Width=show?new GridLength(300):new GridLength(0);
+        if(!show)return;
+        bool empty=row==null;
+        DetailEmpty.Visibility=empty?Visibility.Visible:Visibility.Collapsed;
+        DetailBody.Visibility=empty?Visibility.Collapsed:Visibility.Visible;
+        if(row==null)return;
+        DetailMark.Visibility=row.MarkerVisibility;
+        DetailMark.Background=row.MarkerWash;
+        DetailIcon.Data=MarkerGeometry(row.Marker);
+        DetailIcon.Fill=row.MarkerInk;
+        DetailTitle.Text=row.Title;
+        DetailSub.Text=row.MemberName.Length>0 && row.MemberName!=row.Title?row.MemberName:"";
+        DetailSub.Visibility=DetailSub.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
+        DetailStatus.Text=row.Status.Length>0?row.Status:row.Title;
+        DetailQueue.Text=row.Queue;
+        DetailQueueBorder.Visibility=row.Queue.Length>0?Visibility.Visible:Visibility.Collapsed;
+        DetailText.Text=row.Detail;
+        DetailProfile.IsEnabled=row.CustomerId>0;
+        DetailFile.Visibility=row.Queue=="可建档"?Visibility.Visible:Visibility.Collapsed;
+        DetailRelated.Visibility=row.CustomerId>0||row.Identity.Length>0?Visibility.Visible:Visibility.Collapsed;
+        DetailRelated.Content=Tab==0?"查看该成员进退群":"查看该成员名册";
+    }
+    private void CloseDetail(object sender,RoutedEventArgs e)=>Rows.SelectedItem=null;
+    private void FileSelectedProfile(object sender,RoutedEventArgs e){if(Rows.SelectedItem is GroupDetail row)FileRow(row);}
+    private void OpenSelectedRelated(object sender,RoutedEventArgs e){if(Rows.SelectedItem is GroupDetail row)OpenRelated(row);}
     private async void FileMemberProfile(object sender,RoutedEventArgs e)
     {
-        if(sender is not FrameworkElement {DataContext:GroupDetail row} || !Rows.Items.Contains(row) || Tab!=0 || row.Queue!="可建档")return;
+        if(sender is not FrameworkElement {DataContext:GroupDetail row})return;
+        await FileRow(row);
+    }
+    private async Task FileRow(GroupDetail row)
+    {
+        if(!Rows.Items.Contains(row) || Tab!=0 || row.Queue!="可建档")return;
         var origin=Location(row);
         try{
             int id=await Task.Run(()=>CrmStore.Current.FileRosterCustomer(origin.Account,origin.Group,row.Identity));
@@ -564,7 +682,11 @@ public sealed partial class GroupWorkspace : UserControl
     }
     private void OpenRelated(object sender,RoutedEventArgs e)
     {
-        if(sender is not FrameworkElement {DataContext:GroupDetail row} || !Rows.Items.Contains(row))return;
+        if(sender is FrameworkElement {DataContext:GroupDetail row})OpenRelated(row);
+    }
+    private void OpenRelated(GroupDetail row)
+    {
+        if(!Rows.Items.Contains(row))return;
         if(Tab==2 && drill.Length==0){OpenTargets(row);return;}
         if(row.CustomerId<=0 && row.Identity.Length==0)return;
         var receiptOrigin=Tab==2?Location(row):readOrigin;
@@ -693,5 +815,6 @@ public sealed partial class GroupWorkspace : UserControl
     private void AdjustLayout(object sender,SizeChangedEventArgs e)
     {
         if(RailToggle!=null && Splitter!=null)ApplyRail(e.NewSize.Width);
+        if(DetailPane!=null)UpdateDetailPane(Rows.SelectedItem as GroupDetail);
     }
 }
