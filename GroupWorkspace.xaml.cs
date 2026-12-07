@@ -11,11 +11,14 @@ using Windows.Storage.Pickers;
 
 namespace WSNexus;
 
-public sealed class GroupChoice(string id,string title,string caption) : System.ComponentModel.INotifyPropertyChanged
+public sealed class GroupChoice(string id,string title,string caption,string activity="",int members=0) : System.ComponentModel.INotifyPropertyChanged
 {
     public string Id {get;}=id;
     public string Title {get;}=title;
     public string Caption {get;}=caption;
+    // Raw UTC stamp of the newest local record for this group; ordinal compare orders it.
+    public string Activity {get;}=activity;
+    public int Members {get;}=members;
     public string Channel {get;private set;}="";
     public string ChannelCaption=>Channel.Length==0?"设置渠道":"渠道 · "+Channel;
     internal void SetChannel(string value){
@@ -340,6 +343,9 @@ public sealed partial class GroupWorkspace : UserControl
             SortRoster.IsChecked=view.Descending;
             offset=view.Offset;drill=view.Drill;
             AttentionOnly.IsChecked=Account.Length>0 && CrmStore.Current.Preference("ws.group.attention/"+Account,"")=="1";
+            GroupSort.SelectedIndex=Account.Length>0
+                && int.TryParse(CrmStore.Current.Preference("ws.group.sort/"+Account,""),NumberStyles.Integer,CultureInfo.InvariantCulture,out var sort)
+                && sort>=0 && sort<GroupSort.Items.Count?sort:0;
         }finally{restoring=false;}
     }
     private async Task LoadGroups(string previous,bool exact=false,GroupLocation? location=null,bool focus=false)
@@ -362,7 +368,10 @@ public sealed partial class GroupWorkspace : UserControl
             var selected=live?CrmStore.Current.GroupWatches(account).Select(r=>r[0]).ToHashSet():[];
             var channels=live?CrmStore.Current.GroupChannels(account).ToDictionary(r=>r[0],r=>r[1]):new System.Collections.Generic.Dictionary<string,string>();
             catalog=data.Select(r=>{
-                var row=new GroupChoice(r[0],r[3],r[2]=="0"?r[0]+"  ·  暂无本地成员记录":$"{r[0]}  ·  {r[1]} 人在群"){
+                int members=int.TryParse(r[1],NumberStyles.Integer,CultureInfo.InvariantCulture,out var count)?count:0;
+                string caption=r[2]=="0"?"暂无本地成员记录":members+" 人在群";
+                caption+=r[4].Length==0?"  ·  暂无同步记录":"  ·  最近活动 "+Stamp(r[4]);
+                var row=new GroupChoice(r[0],r[3],caption,r[4],members){
                     CanWatch=scope!=null && device.AllowsWatch(scope,r[0]) && CrmStore.RealGroupId(r[0])};
                 row.UpdateAttention(int.Parse(r[5]),int.Parse(r[6]),int.Parse(r[7]));
                 if(channels.TryGetValue(row.Id,out var channel))row.SetChannel(channel);
@@ -416,10 +425,22 @@ public sealed partial class GroupWorkspace : UserControl
     {
         var value=lastGroupFilter=GroupSearch.Text.Trim();
         bool attention=AttentionOnly.IsChecked==true;
-        var available=catalog.Where(g=>(g.Title.Contains(value,StringComparison.OrdinalIgnoreCase)||g.Id.Contains(value,StringComparison.OrdinalIgnoreCase))
-            && (!attention || g.Attention>0)).ToArray();
+        var available=SortGroups(catalog.Where(g=>(g.Title.Contains(value,StringComparison.OrdinalIgnoreCase)||g.Id.Contains(value,StringComparison.OrdinalIgnoreCase))
+            && (!attention || g.Attention>0)).ToArray());
         Groups.ItemsSource=available;
         Groups.SelectedItem=available.FirstOrDefault(g=>g.Id==previous)??(exact?null:available.FirstOrDefault());
+    }
+    // Groups without local activity stay at the bottom instead of sorting as if they were oldest.
+    private GroupChoice[] SortGroups(GroupChoice[] items)=>GroupSort.SelectedIndex switch{
+        1=>items.OrderBy(g=>g.Title,StringComparer.CurrentCulture).ToArray(),
+        2=>items.OrderByDescending(g=>g.Members).ThenBy(g=>g.Title,StringComparer.CurrentCulture).ToArray(),
+        3=>items.OrderByDescending(g=>g.Attention).ThenByDescending(g=>g.Activity,StringComparer.Ordinal).ThenBy(g=>g.Title,StringComparer.CurrentCulture).ToArray(),
+        _=>items.OrderByDescending(g=>g.Activity,StringComparer.Ordinal).ThenBy(g=>g.Title,StringComparer.CurrentCulture).ToArray()};
+    private void SortGroupList(object sender,SelectionChangedEventArgs e)
+    {
+        if(restoring)return;
+        if(Account.Length>0)CrmStore.Current.SavePreference("ws.group.sort/"+Account,GroupSort.SelectedIndex.ToString(CultureInfo.InvariantCulture));
+        if(active)ShowGroups(Group);
     }
     private void FilterGroups(object sender,TextChangedEventArgs e){if(active && !restoring && GroupSearch.Text.Trim()!=lastGroupFilter)ShowGroups(Group);}
     private void FilterAttention(object sender,RoutedEventArgs e)
