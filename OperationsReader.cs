@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +26,9 @@ public sealed partial class OperationsPage
     {
         directoryTheme=style;
         ReportDirectory?.ApplyStyle(style);
-        WorkSurface.Background=CustomerCenter.Brush(CustomerCenter.Palettes[style].Canvas);
+        WorkSurface.Background=(ThemeId)style==ThemeId.GradientTheme
+            ?(Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["NexusCanvasGradientBrush"]
+            :CustomerCenter.Brush(CustomerCenter.Palettes[style].Canvas);
         Heading.FontSize=style==1?30:style==2?24:27;
         LayoutReader();
     }

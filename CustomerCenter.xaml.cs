@@ -139,7 +139,9 @@ public sealed partial class CustomerCenter : UserControl
     {
         theme = selectedTheme;
         RequestedTheme = WorkspaceAppearance.IsDark((ThemeId)theme) ? ElementTheme.Dark : ElementTheme.Light;
-        CanvasRoot.Background = Brush(Colors.Canvas);
+        CanvasRoot.Background = (ThemeId)theme == ThemeId.GradientTheme
+            ? (Brush)Application.Current.Resources["NexusCanvasGradientBrush"]
+            : Brush(Colors.Canvas);
         Sheet.Background = DetailPane.Background = Brush(Colors.Surface);
         HeaderBand.Background = (ThemeId)theme == ThemeId.GradientTheme
             ? (Brush)Application.Current.Resources["NexusNavigationBrush"]
