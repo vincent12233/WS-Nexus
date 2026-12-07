@@ -99,11 +99,34 @@ public sealed partial class GroupWorkspace
         try{
             var session=WsDeviceSession.ForMonitor(Account);
             bool readable=session.TryDirectoryScope(out var scope);
-            var mode=new ComboBox{Name="DirectoryMode",Header=owner+" 的群目录",ItemsSource=new[]{"自动识别已加入的群","暂停同步"},SelectedIndex=scope.Mode=="off"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};
-            var help=new TextBlock{Text=(readable?"":"原设置无法读取。")+"登录后自动获取当前号码的群目录。勾选群组后才开始同步成员与进退群事件。",TextWrapping=TextWrapping.Wrap,Style=(Style)Application.Current.Resources["WorkspaceCaption"]};
-            var stack=new StackPanel{Spacing=10,MinWidth=340,Children={mode,help}};
+            var mode=new ComboBox{Name="DirectoryMode",Header=owner+" 的群目录",HorizontalAlignment=HorizontalAlignment.Stretch,
+                ItemsSource=new[]{"自动识别已加入的群","只同步指定群","暂停同步"}};
+            var title=new TextBox{Header="群名称",MaxLength=256,PlaceholderText="与手机上显示的群名一致"};
+            var jid=new TextBox{Header="群编号（选填）",PlaceholderText="120363000000000000@g.us"};
+            var singleHelp=new TextBlock{Text="只同步这个群的成员和进退群事件。填写群编号后按编号匹配，群名变更也不会跟错群。",TextWrapping=TextWrapping.Wrap};
+            var single=new StackPanel{Spacing=8,Visibility=Visibility.Collapsed,Children={title,jid,singleHelp}};
+            var help=new TextBlock{TextWrapping=TextWrapping.Wrap,Style=(Style)Application.Current.Resources["WorkspaceCaption"]};
+            var error=new TextBlock{TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed,
+                Foreground=(Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["GlyphRedInk"]};
+            var stack=new StackPanel{Spacing=10,MinWidth=340,Children={mode,single,help,error}};
             var dialog=new ContentDialog{Title="群同步设置",XamlRoot=XamlRoot,Content=stack,PrimaryButtonText="保存",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
-            WsDeviceSession.GroupScope Selected()=>new(mode.SelectedIndex==0?"all":"off");
+            WsDeviceSession.GroupScope Selected()=>mode.SelectedIndex switch{
+                0=>new("all"),1=>new("single",title.Text.Trim(),jid.Text.Trim()),_=>new("off")};
+            void ShowMode(){
+                single.Visibility=mode.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
+                help.Text=(readable?"":"原设置无法读取。")+(mode.SelectedIndex==1
+                    ?"只读取指定群的成员与进退群事件，其余群不会进入同步队列。"
+                    :"登录后自动获取当前号码的群目录。勾选群组后才开始同步成员与进退群事件。");
+                error.Visibility=Visibility.Collapsed;
+            }
+            mode.SelectedIndex=scope.Mode=="single"?1:scope.Mode=="off"?2:0;
+            if(scope.Mode=="single"){title.Text=scope.Title;jid.Text=scope.Jid;}
+            ShowMode();
+            mode.SelectionChanged+=(_,_)=>ShowMode();
+            dialog.PrimaryButtonClick+=(_,args)=>{
+                try{Selected().Validate();}
+                catch(Exception ex){args.Cancel=true;error.Text=ex.Message;error.Visibility=Visibility.Visible;}
+            };
             if(await dialog.ShowAsync()==ContentDialogResult.Primary && Account==owner){
                 await session.ConfigureGroups(Selected());UpdateLoginButton();RefreshWhenReady();
                 if(!session.HasSavedSession() && Selected().Mode!="off")Notice.Text="已保存范围。点击 WS 登录，连接后将自动同步。";

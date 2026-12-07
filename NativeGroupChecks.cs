@@ -323,8 +323,26 @@ public sealed partial class AppShell
         Check(rows.Items.Count==1 && ((GroupDetail)rows.Items[0]).CustomerId==1,"按已读筛选并关联客户");
         await CaptureCenter(Path.Combine(path,"目标名单.png"));
         Invoke((Button)GroupDesk.FindName("ReadBack"));await NextPaint();await GroupDesk.ContentReady;
+        store.ApplySyntheticBatch([new CrmStore.GroupInput(a,g,"native-old","进群",start.AddDays(-40),"+12028888888","旧成员")]);
+        GroupDesk.Refresh();await GroupDesk.ContentReady;
         GroupDesk.SelectTab(1);await GroupDesk.ContentReady;
         Check(rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("新建主档")),"进群显示可验证的建档结果");
+        Check(rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("+12028888888")),"全部时间包含历史进群");
+        var time=(ComboBox)GroupDesk.FindName("TimeFilter");
+        time.SelectedIndex=3;await GroupDesk.ContentReady;
+        Check(rows.Items.Count>0 && rows.Items.Cast<GroupDetail>().All(x=>!x.Detail.Contains("+12028888888")),"近 30 天排除历史进群");
+        time.SelectedIndex=0;await GroupDesk.ContentReady;
+        var exportRows=GroupDesk.VisibleRows;
+        var csv=GroupWorkspace.Csv(exportRows);
+        Check(csv.StartsWith("记录,详情,状态,事件编号,成员,身份,主档编号\r\n",StringComparison.Ordinal),"导出表头");
+        Check(csv.TrimEnd('\r','\n').Split("\r\n").Length==exportRows.Length+1,"导出行数与当前筛选一致");
+        var csvFile=Path.Combine(path,"进退群.csv");await GroupWorkspace.WriteCsv(csvFile,csv);
+        var bytes=await File.ReadAllBytesAsync(csvFile);
+        Check(bytes.Length>3 && bytes[0]==0xEF && bytes[1]==0xBB && bytes[2]==0xBF && File.ReadAllText(csvFile).Contains("+12028888888"),"导出为带 BOM 的 UTF-8 CSV");
+        bool rejected=false;
+        try{new WsDeviceSession.GroupScope("single"," ","bad").Validate();}catch(InvalidDataException){rejected=true;}
+        Check(rejected,"单群同步拒绝空群名与无效编号");
+        new WsDeviceSession.GroupScope("single","同行群","120363000000000000@g.us").Validate();
         await CaptureCenter(Path.Combine(path,"进退群.png"));
         GroupDesk.SelectAccount("专用 B");await GroupDesk.ContentReady;
         Check(rows.Items.Count==0 && GroupDesk.Group=="","无群账号清空");

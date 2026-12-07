@@ -2,9 +2,12 @@
 using Microsoft.UI.Xaml.Controls;
 using System;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 
 namespace WSNexus;
 
@@ -56,12 +59,13 @@ public sealed record GroupDetail(int CustomerId,string Title,string Detail,strin
 
 internal sealed record MemberScope(int Id,string Name,string Identity="");
 internal sealed record GroupLocation(string Account,string Group,int Tab,string GroupSearch,string Search,int Status,
-    int EventFilter,int ReadFilter,bool Descending,int Offset,string Tracking,MemberScope? Member,GroupDetail? Selected,GroupLocation? ReadOrigin,GroupNotice? NoticeOrigin);
+    int EventFilter,int TimeFilter,int ReadFilter,bool Descending,int Offset,string Tracking,MemberScope? Member,GroupDetail? Selected,GroupLocation? ReadOrigin,GroupNotice? NoticeOrigin);
 
 public sealed partial class GroupWorkspace : UserControl
 {
     private GroupChoice[] catalog=[];
     private GroupDetail[] records=[];
+    private GroupDetail[] visibleRows=[];
     private CancellationTokenSource? accountQuery,detailQuery;
     private bool active,restoring;
     private MemberScope? memberScope;
@@ -280,14 +284,14 @@ public sealed partial class GroupWorkspace : UserControl
         RefreshPulse();
         ContentReady=LoadGroups(view.Group,view.Group.Length>0,view.Location(Account));
     }
-    private sealed record GroupView(string Group,string GroupSearch,string Search,int Status,int EventFilter,int ReadFilter,
+    private sealed record GroupView(string Group,string GroupSearch,string Search,int Status,int EventFilter,int TimeFilter,int ReadFilter,
         bool Descending,int Tab,int Offset,string Drill)
     {
-        internal GroupLocation Location(string account)=>new(account,Group,Tab,GroupSearch,Search,Status,EventFilter,ReadFilter,
+        internal GroupLocation Location(string account)=>new(account,Group,Tab,GroupSearch,Search,Status,EventFilter,TimeFilter,ReadFilter,
             Descending,Offset,Drill,null,null,null,null);
     }
     private static string ViewPreference(string account)=>"ws.group.view/"+account;
-    private static GroupView EmptyView=>new("","","",0,0,0,false,0,0,"");
+    private static GroupView EmptyView=>new("","","",0,0,0,0,false,0,0,"");
     private GroupView SavedView(string account)
     {
         if(account.Length==0)return EmptyView;
@@ -301,7 +305,7 @@ public sealed partial class GroupWorkspace : UserControl
         try{
             CrmStore.Current.SavePreference(ViewPreference(account),System.Text.Json.JsonSerializer.Serialize(
                 new GroupView(Group,GroupSearch.Text,Search.Text,StatusPicker.SelectedIndex,EventFilter.SelectedIndex,
-                    ReadFilter.SelectedIndex,SortRoster.IsChecked==true,Tab,offset,drill)));
+                    TimeFilter.SelectedIndex,ReadFilter.SelectedIndex,SortRoster.IsChecked==true,Tab,offset,drill)));
         }catch(Microsoft.Data.Sqlite.SqliteException){}
     }
     private void ApplyView(GroupView view)
@@ -312,6 +316,7 @@ public sealed partial class GroupWorkspace : UserControl
             StatusPicker.SelectedIndex=view.Status>=0 && view.Status<StatusPicker.Items.Count?view.Status:0;
             SelectTab(view.Tab);
             EventFilter.SelectedIndex=Math.Max(0,Math.Min(view.EventFilter,EventFilter.Items.Count-1));
+            TimeFilter.SelectedIndex=Math.Max(0,Math.Min(view.TimeFilter,TimeFilter.Items.Count-1));
             ReadFilter.SelectedIndex=Math.Max(0,Math.Min(view.ReadFilter,ReadFilter.Items.Count-1));
             SortRoster.IsChecked=view.Descending;
             offset=view.Offset;drill=view.Drill;
@@ -374,6 +379,7 @@ public sealed partial class GroupWorkspace : UserControl
             Search.Text=location.Search;
             StatusPicker.SelectedIndex=location.Status;
             EventFilter.SelectedIndex=location.EventFilter;
+            TimeFilter.SelectedIndex=Math.Max(0,Math.Min(location.TimeFilter,TimeFilter.Items.Count-1));
             ReadFilter.SelectedIndex=location.ReadFilter;
             SortRoster.IsChecked=location.Descending;
             memberScope=Group.Length>0?location.Member:null;
@@ -407,7 +413,8 @@ public sealed partial class GroupWorkspace : UserControl
         readOrigin=null;memberScope=null;offset=0;drill="";Tab=tab;Roster.IsChecked=tab==0;Events.IsChecked=tab==1;Reads.IsChecked=tab==2;Speech.IsChecked=tab==3;
         StatusPicker.Visibility=Profile.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
         ReadFilter.Visibility=Visibility.Collapsed;EventFilter.Visibility=tab==1?Visibility.Visible:Visibility.Collapsed;
-        ReadBack.Visibility=Visibility.Collapsed;EventFilter.SelectedIndex=0;ReadFilter.SelectedIndex=0;
+        TimeFilter.Visibility=EventFilter.Visibility;
+        ReadBack.Visibility=Visibility.Collapsed;EventFilter.SelectedIndex=0;TimeFilter.SelectedIndex=0;ReadFilter.SelectedIndex=0;
         Pager.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
         PageChanged?.Invoke();
         if(active && !restoring)ContentReady=detailLoading=LoadDetails();
@@ -417,7 +424,8 @@ public sealed partial class GroupWorkspace : UserControl
         ReadBack.Visibility=ReceiptHeading.Visibility=ReceiptCounts.Visibility=Visibility.Collapsed;
         BackToNotices.Visibility=VerifyIdentity.Visibility=ConfirmNotice.Visibility=RetryEvent.Visibility=Visibility.Collapsed;
         ClearMember.Visibility=Visibility.Collapsed;
-        records=[];Rows.ItemsSource=null;Profile.IsEnabled=false;TargetsButton.Visibility=Visibility.Collapsed;PreviousPage.IsEnabled=false;NextPage.IsEnabled=false;
+        records=[];visibleRows=[];Rows.ItemsSource=null;Profile.IsEnabled=false;TargetsButton.Visibility=Visibility.Collapsed;PreviousPage.IsEnabled=false;NextPage.IsEnabled=false;
+        ExportAction.IsEnabled=false;
         Context.Text=Account;GroupTitle.Text="未选择群组";Notice.Text="";
         RowsEmpty.Visibility=Visibility.Collapsed;
         UpdateRegistrationCommands();
@@ -435,11 +443,12 @@ public sealed partial class GroupWorkspace : UserControl
             Context.Text=account+"  /  "+group;GroupTitle.Text=choice.Title;Notice.Text="正在读取…";
             var message=drill;string condition=Tab==1?EventFilter.SelectedItem as string??"":ReadFilter.SelectedItem as string??"";
             if(condition=="全部")condition="";var key=Search.Text.Trim();int status=StatusPicker.SelectedIndex,start=offset;bool descending=SortRoster.IsChecked==true;
+            int timeFilter=Tab==1?TimeFilter.SelectedIndex:0;
             var memberId=memberScope?.Id??0;
             var identity=memberScope?.Identity??"";
             bool targets=tab==2 && message.Length>0;
             var (data,summary)=await Task.Run(()=>{
-                var rows=ReadDetails(account,group,tab,query.Token,key,status,start,descending,message,condition,memberId,identity);
+                var rows=ReadDetails(account,group,tab,query.Token,key,status,start,descending,message,condition,memberId,identity,timeFilter);
                 var tracking=targets?CrmStore.Current.TrackingSummary(account,group,query.Token,message).SingleOrDefault():null;
                 return (rows,tracking);
             },query.Token);
@@ -478,7 +487,7 @@ public sealed partial class GroupWorkspace : UserControl
         finally{if(ReferenceEquals(detailQuery,query))detailQuery=null;}
     }
     private static string MemberTitle(string name,string phone)=>string.IsNullOrWhiteSpace(name)?phone:name;
-    private static GroupDetail[] ReadDetails(string account,string group,int tab,CancellationToken token,string key,int status,int start,bool descending,string message,string condition,int memberId,string identity)
+    private static GroupDetail[] ReadDetails(string account,string group,int tab,CancellationToken token,string key,int status,int start,bool descending,string message,string condition,int memberId,string identity,int timeFilter)
     {
         var store=CrmStore.Current;
         if(tab==3)return store.ReadGroupSpeech(account,group,key,start,PageSize+1,token).Select(r=>
@@ -509,7 +518,7 @@ public sealed partial class GroupWorkspace : UserControl
                 AND NOT EXISTS(SELECT 1 FROM member_event e WHERE e.account=i.account AND e.group_id=i.group_id AND e.event_id=i.source_id)
             UNION ALL SELECT 0,'待处理',member_key,type,occurred,source_id,result||' · 已尝试 '||attempts||'/3'||CASE WHEN attempts>=3 THEN ' · 已达重试上限' ELSE '' END,CASE WHEN attempts<3 THEN CAST(seq AS TEXT) ELSE '' END,'处理异常','',0 FROM group_inbox WHERE account=$p0 AND group_id=$p1 AND state='异常' AND $p2=0
             ORDER BY 5 DESC,6
-            """,account,group,memberId).Where(r=>(identity.Length==0||r[9]==identity) && (condition.Length==0||r[3]==condition||r[8]==condition)).Select(r=>{
+            """,account,group,memberId).Where(r=>(identity.Length==0||r[9]==identity) && (condition.Length==0||r[3]==condition||r[8]==condition) && WithinTime(r[4],timeFilter)).Select(r=>{
                 string kind=r[3],queue=r[8];bool reentry=r[10]=="1";bool white=r[1]=="白名单";
                 // The icon states what happened (进群/退群/重新进群); a pending notice or an unreadable
                 // identity is a separate badge, so a routine join never looks like a warning.
@@ -571,6 +580,40 @@ public sealed partial class GroupWorkspace : UserControl
     private void Previous(object sender,RoutedEventArgs e){offset=Math.Max(0,offset-PageSize);ContentReady=detailLoading=LoadDetails();}
     private void Next(object sender,RoutedEventArgs e){offset+=PageSize;ContentReady=detailLoading=LoadDetails();}
     private void ChangeSort(object sender,RoutedEventArgs e){offset=0;ContentReady=detailLoading=LoadDetails();}
+    internal GroupDetail[] VisibleRows=>visibleRows;
+    // Export the rows the operator is actually looking at, with the filters still applied.
+    internal static string Csv(GroupDetail[] rows)
+    {
+        var text=new System.Text.StringBuilder("记录,详情,状态,事件编号,成员,身份,主档编号\r\n");
+        foreach(var row in rows)
+            text.Append(string.Join(",",Cell(row.Title),Cell(row.Detail),Cell(row.Status),Cell(row.Key),
+                Cell(row.MemberName),Cell(row.Identity),row.CustomerId>0?row.CustomerId.ToString(CultureInfo.InvariantCulture):""))
+                .Append("\r\n");
+        return text.ToString();
+    }
+    private static string Cell(string value)=>value.IndexOfAny([',','"','\r','\n'])>=0?"\""+value.Replace("\"","\"\"")+"\"":value;
+    internal static byte[] CsvBytes(string csv)=>new byte[]{0xEF,0xBB,0xBF}.Concat(new System.Text.UTF8Encoding(false).GetBytes(csv)).ToArray();
+    internal static Task WriteCsv(string path,string csv)=>File.WriteAllBytesAsync(path,CsvBytes(csv));
+    private string ExportName()
+    {
+        string kind=Tab switch{0=>"成员名册",1=>"进退群",2=>"指定阅读",_=>"群发言"};
+        string group=GroupTitle.Text.Length>0?GroupTitle.Text:Group;
+        var clean=new string(group.Where(c=>!Path.GetInvalidFileNameChars().Contains(c)).ToArray());
+        return $"{kind}_{clean}_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+    }
+    private async void ExportRows(object sender,RoutedEventArgs e)
+    {
+        if(visibleRows.Length==0){Notice.Text="当前没有可导出的记录。";return;}
+        try{
+            var picker=new FileSavePicker{SuggestedFileName=ExportName()};
+            WinRT.Interop.InitializeWithWindow.Initialize(picker,App.WindowHandle);
+            picker.FileTypeChoices.Add("CSV 表格",new[]{".csv"});
+            var file=await picker.PickSaveFileAsync();
+            if(file==null)return;
+            await FileIO.WriteBytesAsync(file,CsvBytes(Csv(visibleRows)));
+            Notice.Text="已导出 "+visibleRows.Length+" 条当前列表记录。";
+        }catch(Exception ex){Notice.Text="导出未完成 · "+ex.Message;}
+    }
     // A Geometry instance can be attached to one Path only; every row and the detail pane get their own copy.
     private static Microsoft.UI.Xaml.Media.Geometry? MarkerGeometry(string design)
     {
@@ -605,6 +648,7 @@ public sealed partial class GroupWorkspace : UserControl
             previousStatus=row.Status;
         }
         Rows.ItemsSource=shown;
+        visibleRows=shown;ExportAction.IsEnabled=shown.Length>0;
         ClearMember.Visibility=memberScope!=null?Visibility.Visible:Visibility.Collapsed;
         Notice.Text=Group.Length==0?"未选择群组":Tab==3?(shown.Length==0?"暂无符合条件的群发言":"第 "+(offset/PageSize+1)+" 页 · "+shown.Length+" 条群发言")+" · 跳过建档白名单":Tab==2 && drill.Length==0?$"{shown.Length} 条追踪及异常记录 · 未收到回执的成员状态为未知。":$"第 {offset/PageSize+1} 页 · {shown.Length} 条 · {Account} / {Group}";
         if(memberScope!=null)Notice.Text=memberScope.Name+" · "+Notice.Text;
@@ -620,7 +664,7 @@ public sealed partial class GroupWorkspace : UserControl
         }else switch(Tab){
             case 0:RowsEmptyTitle.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"没有符合条件的成员":"此群暂无成员记录";
                 RowsEmptyHint.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"调整搜索或筛选条件后再试。":"勾选群组监控后，同步到的成员会出现在这里。";break;
-            case 1:RowsEmptyTitle.Text="暂无进退群事件";RowsEmptyHint.Text="开启群监控后，成员进出会按时间记录在这里。";break;
+            case 1:RowsEmptyTitle.Text=TimeFilter.SelectedIndex>0?"该时间范围内暂无进退群事件":"暂无进退群事件";RowsEmptyHint.Text=TimeFilter.SelectedIndex>0?"切换到全部时间，或检查群监控是否在线。":"开启群监控后，成员进出会按时间记录在这里。";break;
             case 2:RowsEmptyTitle.Text="暂无追踪记录";RowsEmptyHint.Text="登记追踪消息后，这里显示逐人阅读回执。";break;
             default:RowsEmptyTitle.Text="暂无群发言";RowsEmptyHint.Text="选定群组并同步消息后，群发言会出现在这里。";break;
         }
@@ -663,7 +707,7 @@ public sealed partial class GroupWorkspace : UserControl
         DetailRelated.Content=Tab==0?"查看该成员进退群":"查看该成员名册";
     }
     private void CloseDetail(object sender,RoutedEventArgs e)=>Rows.SelectedItem=null;
-    private void FileSelectedProfile(object sender,RoutedEventArgs e){if(Rows.SelectedItem is GroupDetail row)FileRow(row);}
+    private void FileSelectedProfile(object sender,RoutedEventArgs e){if(Rows.SelectedItem is GroupDetail row)_=FileRow(row);}
     private void OpenSelectedRelated(object sender,RoutedEventArgs e){if(Rows.SelectedItem is GroupDetail row)OpenRelated(row);}
     private async void FileMemberProfile(object sender,RoutedEventArgs e)
     {
@@ -708,7 +752,7 @@ public sealed partial class GroupWorkspace : UserControl
         Search.Focus(FocusState.Programmatic);
     }
     private GroupLocation Location(GroupDetail? selected)=>new(Account,Group,Tab,GroupSearch.Text,Search.Text,StatusPicker.SelectedIndex,
-        EventFilter.SelectedIndex,ReadFilter.SelectedIndex,SortRoster.IsChecked==true,offset,drill,memberScope,selected,readOrigin,noticeOrigin);
+        EventFilter.SelectedIndex,TimeFilter.SelectedIndex,ReadFilter.SelectedIndex,SortRoster.IsChecked==true,offset,drill,memberScope,selected,readOrigin,noticeOrigin);
     private void RequestProfile(GroupDetail row)
     {
         if(!active || row.CustomerId<=0 || !Rows.Items.Contains(row))return;
@@ -812,6 +856,18 @@ public sealed partial class GroupWorkspace : UserControl
             width<780?new GridLength(180):new GridLength(2,GridUnitType.Star);
     }
     private static string Stamp(string value)=>DateTimeOffset.TryParse(value,out var time)?time.ToLocalTime().ToString("yyyy-MM-dd HH:mm"):value;
+    // Time ranges follow the local calendar day, matching the timestamps shown in the list.
+    private static bool WithinTime(string value,int filter)
+    {
+        if(filter<=0)return true;
+        if(!DateTimeOffset.TryParse(value,out var parsed))return false;
+        var local=parsed.ToLocalTime();var now=DateTimeOffset.Now;
+        return filter switch{
+            1=>local.Date==now.LocalDateTime.Date,
+            2=>local>=now.AddDays(-7),
+            3=>local>=now.AddDays(-30),
+            _=>true};
+    }
     private void AdjustLayout(object sender,SizeChangedEventArgs e)
     {
         if(RailToggle!=null && Splitter!=null)ApplyRail(e.NewSize.Width);
