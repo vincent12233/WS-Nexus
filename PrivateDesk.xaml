@@ -195,8 +195,9 @@
         <!-- A sent preview is marked like WhatsApp's tick so the rail shows who wrote the last message. -->
         <Grid ColumnSpacing="4">
          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
-         <FontIcon Glyph="&#xE73E;" FontSize="11" VerticalAlignment="Center" Foreground="{ThemeResource NexusSecondaryContentBrush}"
-                   Visibility="{Binding Outgoing,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="最后一条由我发送"/>
+         <TextBlock Text="{Binding PreviewPrefix}" FontSize="12" VerticalAlignment="Center" Foreground="{ThemeResource NexusAccentBrush}"
+                    AutomationProperties.Name="最后一条由我发送" Visibility="{Binding Outgoing,Converter={StaticResource FlagVisibility}}"
+                    ToolTipService.ToolTip="最后一条是本账号发送的"/>
          <TextBlock Grid.Column="1" Text="{Binding Summary}" MaxLines="1" Style="{StaticResource WorkspaceCaption}" TextTrimming="CharacterEllipsis"/>
         </Grid>
         <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,2,0,0">

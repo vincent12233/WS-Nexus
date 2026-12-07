@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -88,4 +89,54 @@ internal sealed partial class CrmStore
             _=>false};
     }
     private static string Field(JsonElement item,string name)=>item.TryGetProperty(name,out var value) && value.ValueKind==JsonValueKind.String?value.GetString()??"":"";
+
+    // Applies the customer's own answers to empty profile fields without opening a review dialog.
+    // An existing value is never overwritten, and suggestions without a profile stay in the queue,
+    // so automation cannot replace a verified field or invent a customer.
+    internal (int Applied,int Held) AutoApplyDialogue(string account,string phone)
+    {
+        int applied=0,held=0;
+        Write(db=>{
+            RequireRole(db,account,"普通 WS");
+            List<(long Id,string Field,string Value,long Message,int Customer,string Current)> rows=[];
+            using(var cmd=Command(db,"""
+                SELECT s.id,s.field,s.value,m.id,c.id,c.city,c.profession,c.age,c.years
+                FROM suggestion s JOIN message m ON m.id=s.message_id
+                JOIN customer c ON c.phone=m.phone
+                WHERE s.status='待审核' AND m.account=$p0 AND m.phone=$p1
+                ORDER BY s.field,m.at DESC,m.id DESC,s.id DESC
+                """,account,phone))
+            using(var r=cmd.ExecuteReader())
+                while(r.Read()){
+                    string field=r.GetString(1);
+                    string current=field switch{
+                        "城市"=>r.IsDBNull(5)?"":r.GetString(5),
+                        "职业"=>r.IsDBNull(6)?"":r.GetString(6),
+                        "年龄"=>r.IsDBNull(7)?"":r.GetString(7),
+                        "投资年限"=>r.IsDBNull(8)?"":r.GetString(8),
+                        _=>""};
+                    rows.Add((r.GetInt64(0),field,r.GetString(2),r.GetInt64(3),r.GetInt32(4),current));
+                }
+            var appliedValues=new Dictionary<string,string>();
+            foreach(var row in rows){
+                string? column=row.Field switch{"城市"=>"city","职业"=>"profession","年龄"=>"age","投资年限"=>"years",_=>null};
+                if(column==null)continue;
+                if(row.Current.Length>0){held++;continue;}
+                if(appliedValues.TryGetValue(row.Field,out var already)){
+                    // The same answer from another message is already in the profile; clear the duplicate.
+                    if(already==row.Value)Run(db,"UPDATE suggestion SET status='已采纳' WHERE id=$p0",row.Id);
+                    else held++;
+                    continue;
+                }
+                try{CheckMessageUse(db,row.Message);}catch(InvalidOperationException){continue;}
+                if(Run(db,$"UPDATE customer SET {column}=$p0 WHERE id=$p1 AND ({column} IS NULL OR {column}='')",row.Value,row.Customer)!=1){held++;continue;}
+                Run(db,"UPDATE suggestion SET status='已采纳' WHERE id=$p0",row.Id);
+                RecordHistory(db,row.Customer,"自动补档 · "+row.Field,row.Value+" / 建议编号 "+row.Id);
+                appliedValues[row.Field]=row.Value;
+                applied++;
+            }
+            if(applied>0||held>0)Audit(db,"自动应用补档建议",account+" / "+phone+" / 写入 "+applied+" 项 / 待核对 "+held+" 项");
+        });
+        return(applied,held);
+    }
 }

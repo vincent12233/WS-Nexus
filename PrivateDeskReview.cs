@@ -29,17 +29,19 @@ public sealed partial class PrivateDesk
         AnalysisOverride is {} analyse?analyse(prompt,token):new WorkspaceLanguageService(model).Assist("对话补档",prompt,token);
 
     // One conversation, one tail: the prompt, the model answer and the analyzed mark stay together.
-    private static async Task<int> AnalyzeDialogueTail(string account,string phone,long through,string model,
+    private static async Task<(int Added,int Applied)> AnalyzeDialogueTail(string account,string phone,long through,string model,
         System.Threading.CancellationToken token)
     {
         var store=CrmStore.Current;
         string prompt=await Task.Run(()=>store.DialoguePrompt(account,phone),token);
-        if(prompt.Length==0)return 0;
+        if(prompt.Length==0)return(0,0);
         string result=await AssistDialogue(model,prompt,token);
         int n=await Task.Run(()=>store.AddDialogueSuggestions(account,phone,result),token);
+        // Empty fields are filled straight away; anything that would overwrite known data stays queued.
+        var (applied,_)=await Task.Run(()=>store.AutoApplyDialogue(account,phone),token);
         // Only the tail that entered the prompt is marked; a reply arriving meanwhile triggers its own pass.
         await Task.Run(()=>store.MarkDialogueAnalyzed(account,phone,through),token);
-        return n;
+        return(n,applied);
     }
 
     // Opening a conversation or receiving a new reply schedules one analysis of the new tail; no click required.
@@ -65,9 +67,10 @@ public sealed partial class PrivateDesk
             string model=CrmStore.Current.Preference("model","");
             if(model.Length==0 || cancel.IsCancellationRequested || !Showing(thread))return;
             DialogueState.Text="正在自动分析此会话…";
-            int n=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
+            var outcome=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
             if(!Showing(thread))return;
-            DialogueState.Text=n>0?$"已自动生成 {n} 条待审核补档建议。":"";
+            DialogueState.Text=outcome.Applied>0?$"已自动补档 {outcome.Applied} 项资料。" :
+                outcome.Added>0?$"已自动生成 {outcome.Added} 条待核对补档建议。":"";
         }
         catch(OperationCanceledException){}
         catch(Exception){
@@ -97,10 +100,15 @@ public sealed partial class PrivateDesk
             if(prompt.Length==0)throw new InvalidOperationException("此会话还没有可分析的本地文字。");
             Feedback.Severity=InfoBarSeverity.Informational;Feedback.Message="正在分析此会话的对话…";Feedback.ShowBriefly();
             using var cancel=new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(2));
-            int n=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
+            var outcome=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
             if(!Reviewing(thread))return;
-            if(n>0){
-                Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已生成 {n} 条待审核补档建议。";Feedback.ShowBriefly();
+            int pending=Math.Max(0,outcome.Added-outcome.Applied);
+            if(outcome.Applied>0 && pending==0){
+                Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已自动补档 {outcome.Applied} 项资料。";Feedback.ShowBriefly();
+            }else if(outcome.Added>0){
+                Feedback.Severity=InfoBarSeverity.Informational;
+                Feedback.Message=(outcome.Applied>0?$"已自动补档 {outcome.Applied} 项资料；":"")+$"另有 {pending} 条与现有资料不一致，保留待核对。";
+                Feedback.ShowBriefly();
                 await ShowProfileSuggestions(thread);
             }else{
                 Feedback.Severity=InfoBarSeverity.Informational;Feedback.Message="此会话没有识别到客户明确回答的资料。";Feedback.ShowBriefly();
@@ -128,7 +136,7 @@ public sealed partial class PrivateDesk
         if(model.Length==0)return;
         var cancel=new System.Threading.CancellationTokenSource();
         sweepCancel=cancel;sweeping=1;
-        int done=0,added=0;
+        int done=0,added=0,applied=0;
         try{
             while(active && !IsGroupLane && !cancel.IsCancellationRequested){
                 CrmStore.DialogueTask[] queue;
@@ -139,8 +147,8 @@ public sealed partial class PrivateDesk
                 if(next==null)break;
                 if(current is {} shown && next.Account==shown.Account && next.Phone==shown.Phone)continue;
                 try{
-                    int n=await AnalyzeDialogueTail(next.Account,next.Phone,next.Through,model,cancel.Token);
-                    done++;added+=n;
+                    var outcome=await AnalyzeDialogueTail(next.Account,next.Phone,next.Through,model,cancel.Token);
+                    done++;added+=outcome.Added;applied+=outcome.Applied;
                 }
                 catch(OperationCanceledException){break;}
                 catch(Exception){
@@ -162,8 +170,11 @@ public sealed partial class PrivateDesk
             cancel.Dispose();
         }
         if(done>0 && active && !IsGroupLane){
-            Feedback.Severity=added>0?InfoBarSeverity.Success:InfoBarSeverity.Informational;
-            Feedback.Message=added>0?$"已自动分析 {done} 个会话，新增 {added} 条待审核补档建议。":$"已自动分析 {done} 个会话，没有新的可补档资料。";
+            Feedback.Severity=applied>0?InfoBarSeverity.Success:InfoBarSeverity.Informational;
+            int pending=Math.Max(0,added-applied);
+            Feedback.Message=(applied>0||pending>0)
+                ?$"已自动分析 {done} 个会话，自动补档 {applied} 项资料"+(pending>0?$"，{pending} 条保留待核对。":"。")
+                :$"已自动分析 {done} 个会话，没有新的可补档资料。";
             Feedback.ShowBriefly();
         }
     }

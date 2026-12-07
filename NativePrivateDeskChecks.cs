@@ -106,7 +106,8 @@ public sealed partial class AppShell
                 " accounts="+accounts.Items.Count+" cache="+cache+" lane="+desk.InboxTitle);
         }
         var rail=threads.Items.Cast<CrmStore.DeskThread>().ToList();
-        Check(rail.Single(x=>x.Account==a) is {Outgoing:true,Summary:"A 的测试答复"} && rail.Single(x=>x.Account==b).NeedsReply,
+        Check(rail.Single(x=>x.Account==a) is {Outgoing:true,Summary:"A 的测试答复",PreviewPrefix:"你："} &&
+            rail.Single(x=>x.Account==b) is {NeedsReply:true,PreviewPrefix:""},
             "列表最后一条区分本人发送与客户来信");
         Check(store.UnreadCounts().Any(u=>u.Account==b && u.Peer==phone && u.Count==1),"新来信在列表显示未读数量");
         Check(threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b).Unread==1,"会话行绑定未读数字");
@@ -154,6 +155,25 @@ public sealed partial class AppShell
         finally{PrivateDesk.AnalysisOverride=null;}
         Check(((CrmStore.DeskThread)threads.SelectedItem).Account==b,"后台补档不改变当前打开的会话");
         Check(analyses==1,"后台补档对每个会话只分析一次");
+        // 自动补档：客户明确回答且主档字段为空时直接写入；已有资料不被覆盖，冲突保留待核对。
+        const string autoPhone="+12025550122";
+        store.AllowPrivatePeer(a,autoPhone);
+        store.AcceptPrivateText(a,autoPhone,"auto-q","你住在哪个城市？",true,t,true);
+        store.AcceptPrivateText(a,autoPhone,"auto-a","我住杭州",false,t+1,true);
+        long autoId=long.Parse(store.Query("SELECT id FROM message WHERE account=$p0 AND phone=$p1 AND body='我住杭州'",a,autoPhone)[0][0]);
+        int autoCustomer=store.AddCustomer(autoPhone,"自动补档客户");
+        Check(store.AddDialogueSuggestions(a,autoPhone,
+            "{\"建议\":[{\"id\":"+autoId+",\"field\":\"城市\",\"value\":\"杭州\"}]}")==1,"对话分析生成城市建议");
+        Check(store.AutoApplyDialogue(a,autoPhone).Applied==1 && store.FindCustomer(autoCustomer)!.City=="杭州",
+            "空字段的客户回答自动写入主档");
+        Check(store.ReviewEvidence(true,a,autoPhone).Length==0,"自动写入后不再出现在人工审核队列");
+        store.AcceptPrivateText(a,autoPhone,"auto-c","我其实住上海",false,t+2,true);
+        long conflictId=long.Parse(store.Query("SELECT id FROM message WHERE account=$p0 AND phone=$p1 AND body='我其实住上海'",a,autoPhone)[0][0]);
+        store.AddDialogueSuggestions(a,autoPhone,
+            "{\"建议\":[{\"id\":"+conflictId+",\"field\":\"城市\",\"value\":\"上海\"}]}");
+        var held=store.AutoApplyDialogue(a,autoPhone);
+        Check(held.Applied==0 && store.FindCustomer(autoCustomer)!.City=="杭州" && store.ReviewEvidence(true,a,autoPhone).Length==1,
+            "与已有资料不一致的建议保留待核对，不覆盖人工值");
         accounts.SelectedItem=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a);
         await AwaitCenterState(()=>input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");checks.Add("返回 A 恢复 A 的记录和草稿");
         Check(!((Button)desk.FindName("Send")).IsEnabled,"未连接的账号不能发送");
@@ -203,7 +223,7 @@ public sealed partial class AppShell
         var dialogue=(TextBlock)desk.FindName("DialogueState");
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         await AwaitCenterState(()=>dialogue.Text.Contains("自动补档未完成"),"自动补档失败提示可重试");
-        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==a);
+        threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==a && x.Phone==phone);
         await AwaitCenterState(()=>threads.SelectedItem is CrmStore.DeskThread {Account: var owner} && owner==a,"切换到另一账号");
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         dialogue.Text="";

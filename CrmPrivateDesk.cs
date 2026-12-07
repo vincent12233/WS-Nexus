@@ -91,6 +91,9 @@ internal sealed partial class CrmStore
         public string Initial=>Name.Length==0?(Phone.Length>=2?Phone[^2..]:Phone):System.Globalization.StringInfo.GetNextTextElement(Name);
         public bool NeedsReply=>LastDirection=="收件";
         public bool Outgoing=>LastDirection=="发件";
+        // Spelled out rather than a lone tick: at a glance the rail must say whose message the
+        // preview is, matching Telegram's "You:" convention.
+        public string PreviewPrefix=>Outgoing?"你：":"";
         public bool HasDraft=>!string.IsNullOrWhiteSpace(DraftPreview);
         public string[] Categories=>CategoryLabel.Split(" · ",StringSplitOptions.RemoveEmptyEntries);
         // The rail always shows the latest message so an incoming reply is never hidden behind a draft.
