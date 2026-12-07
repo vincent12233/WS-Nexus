@@ -224,6 +224,14 @@ public sealed partial class AppShell : UserControl
         // disabled; clicking them no longer fails with "请先选择一条记录。".
         OpenCenterPage(CenterPage.Find("数据中心","封存档案"));
     }
+    internal void OpenBridgeDemo()
+    {
+        OpenCenterPage(CenterPage.Find("系统管理","工作区设置"));
+        // The settings list restores its own selection after the page lands; ask for the group once
+        // the list has settled so the demo opens on the bridge form itself.
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+            ()=>Operations.SettingsCenter.SelectSettings("接入方式"));
+    }
     internal void OpenReadingDemo()
     {
         const string account="专用 A",group="SG-01",message="DEMO-READ-02";
