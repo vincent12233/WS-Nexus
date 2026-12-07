@@ -114,16 +114,8 @@ public sealed partial class AppShell
         Check(timeline.Items.Cast<PrivateDesk.Bubble>().Select(x=>x.Alignment).SequenceEqual(new[]{HorizontalAlignment.Left,HorizontalAlignment.Right}),"收件和发件分别显示在左、右侧");
         input.Text="A 的草稿";
         // The window may have lost the foreground to the launching console; a background window must
-        // not report a conversation as read. Attach to the foreground thread so Windows accepts the switch.
-        void OwnForeground(){
-            var hwnd=App.WindowHandle;
-            if(hwnd==IntPtr.Zero)return;
-            var foreground=GetForegroundWindow();
-            uint process;uint owner=foreground==IntPtr.Zero?0:GetWindowThreadProcessId(foreground,out process),mine=GetCurrentThreadId();
-            bool attached=owner!=0 && owner!=mine && AttachThreadInput(mine,owner,true);
-            try{BringWindowToTop(hwnd);SetForegroundWindow(hwnd);}
-            finally{if(attached)AttachThreadInput(mine,owner,false);}
-        }
+        // not report a conversation as read, so the shared helper takes the foreground back.
+        void OwnForeground()=>ClaimChatForeground();
         OwnForeground();
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="B 的测试收件"),"B 的聊天气泡实际绘制");

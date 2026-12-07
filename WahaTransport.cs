@@ -31,11 +31,18 @@ internal sealed record WahaSettings(string Url,string Key,string Session)
             string url=root.TryGetProperty("url",out var u)?u.GetString()??"":"";
             string key=root.TryGetProperty("key",out var k)?k.GetString()??"":"";
             string session=root.TryGetProperty("session",out var s)?s.GetString()??"":"";
-            if(!TryNormalize(url,out var normalized) || key.Length>256 || key.Any(char.IsControl))return null;
-            if(session.Length==0)session="wsnexus";
-            return SessionName.IsMatch(session)?new(normalized,key,session):null;
+            return TryCreate(url,key,session,out var settings)?settings:null;
         }
         catch(JsonException){return null;}
+    }
+    internal static bool TryCreate(string url,string key,string session,out WahaSettings settings)
+    {
+        settings=null!;
+        if(!TryNormalize(url,out var normalized) || key.Length>256 || key.Any(char.IsControl))return false;
+        if(session.Length==0)session="wsnexus";
+        if(!SessionName.IsMatch(session))return false;
+        settings=new(normalized,key,session);
+        return true;
     }
     internal void Save(string account)=>CrmStore.Current.SavePreference(Prefix+account,
         JsonSerializer.Serialize(new{url=Url,key=Key,session=Session}));

@@ -31,6 +31,18 @@ public sealed partial class AppShell
             WorkspaceTray.Show(window);
         }finally{if(attached)AttachThreadInput(mine,owner,false);}
     }
+    // Checks that assert foreground-only behaviour (read receipts) share one way back to the foreground.
+    // Attaching to the current foreground thread makes Windows accept the switch from a check process.
+    private static void ClaimChatForeground()
+    {
+        var hwnd=App.WindowHandle;
+        if(hwnd==IntPtr.Zero)return;
+        var foreground=GetForegroundWindow();
+        uint process;uint owner=foreground==IntPtr.Zero?0:GetWindowThreadProcessId(foreground,out process),mine=GetCurrentThreadId();
+        bool attached=owner!=0 && owner!=mine && AttachThreadInput(mine,owner,true);
+        try{BringWindowToTop(hwnd);SetForegroundWindow(hwnd);}
+        finally{if(attached)AttachThreadInput(mine,owner,false);}
+    }
     private async Task CheckChatNotices(string docs)
     {
         var store=CrmStore.Current;
@@ -128,6 +140,14 @@ public sealed partial class AppShell
                 Require(ActivateWindowsNotice(titleWindow!,args),"通知路由恢复窗口并选中会话 · "+owner);
             }
             remaining--;
+            // Windows may hand the foreground to another window between two notifications. A read
+            // receipt only exists while the chat window owns it, so claim it back while waiting
+            // instead of reporting a focus change as a product failure.
+            var readWatch=System.Diagnostics.Stopwatch.StartNew();
+            while(store.UnreadCounts().Any(r=>r.Account==owner) && readWatch.Elapsed.TotalSeconds<8){
+                if(!App.ChatWindowActive)ClaimChatForeground();
+                await Task.Delay(50);
+            }
             try{await AwaitCenterState(()=>store.UnreadCounts().Length==remaining && !store.UnreadCounts().Any(r=>r.Account==owner),
                 "当前会话已显示并销读 · "+owner);}
             catch(InvalidOperationException e){

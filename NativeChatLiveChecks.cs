@@ -51,15 +51,25 @@ public sealed partial class AppShell
             await Wait(()=>Ui<FrameworkElement>("ChatArea").Visibility==Visibility.Visible && Bubbles().Any(b=>b.Body=="预置消息"),"打开本地会话");
             draft.Text="测试发送状态";
             await Wait(()=>send.IsEnabled,"本地会话输入后可以发送");
+            // The clock status lives only until the first device receipt, and the automation invoke may
+            // land a frame later than the call. Slow the channel down for this step so a busy frame
+            // cannot step over the clock; restore the fast cadence once it has been observed.
+            LocalChatChannel.Speed=10;
             Invoke(send);
             await Wait(()=>Bubbles().Any(b=>b.Body=="测试发送状态" && b.Status==ChatStatus.Sending),"发送后立即出现带时钟的气泡");
+            LocalChatChannel.Speed=0.3;
             await Wait(()=>Bubbles().Any(b=>b.Body=="测试发送状态" && b.Status==ChatStatus.Sent),"设备确认后变成已发送");
             // Leaving the conversation must not stop the incoming answer from reaching the rail.
             desk.OpenPeer(account,other);
             await Wait(()=>Row(peer).Unread>0,"对方回复后列表显示未读");
             // The window has to own the foreground before it may report the conversation as read.
-            BringWindowToTop(App.WindowHandle);SetForegroundWindow(App.WindowHandle);
+            ClaimChatForeground();
             desk.OpenPeer(account,peer);
+            var readWatch=System.Diagnostics.Stopwatch.StartNew();
+            while(store.UnreadCounts().Any(u=>u.Account==account && u.Peer==peer && u.Count>0) && readWatch.Elapsed.TotalSeconds<8){
+                if(!App.ChatWindowActive)ClaimChatForeground();
+                await Task.Delay(50);
+            }
             await Wait(()=>store.UnreadCounts().All(u=>!(u.Account==account && u.Peer==peer && u.Count>0)),"打开会话后未读清零");
             await Wait(()=>Bubbles().Any(b=>!b.Outgoing && b.Body!="预置消息" && b.Body.Length>0),"会话里出现对方的本地回复");
             await Wait(()=>Bubbles().Any(b=>b.Body=="测试发送状态" && b.Status==ChatStatus.Read),"对方阅读后气泡显示已读");

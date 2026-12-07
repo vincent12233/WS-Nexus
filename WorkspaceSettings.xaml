@@ -43,6 +43,24 @@
           <Button x:Name="ProviderSetup" Content="选择模型服务…" Click="ConfigureProvider"/>
           <Button Content="保存模型配置" Click="SaveModels"/>
         </StackPanel>
+        <StackPanel x:Name="Bridges" Spacing="12">
+          <ComboBox x:Name="BridgeAccount" Header="账号" Width="260" SelectionChanged="BridgeAccountChanged" a:AutomationProperties.Name="接入账号"/>
+          <ComboBox x:Name="BridgeChoice" Header="接入方式" Width="300" SelectionChanged="BridgeChoiceChanged" a:AutomationProperties.Name="接入方式">
+            <ComboBoxItem Content="设备登录（本机扫码）" Tag="device"/>
+            <ComboBoxItem Content="WAHA（WhatsApp HTTP API）" Tag="waha"/>
+          </ComboBox>
+          <StackPanel x:Name="WahaFields" Spacing="10">
+            <TextBox x:Name="WahaUrl" Header="WAHA 地址" PlaceholderText="http://127.0.0.1:3000" MaxLength="300" a:AutomationProperties.Name="WAHA 地址"/>
+            <PasswordBox x:Name="WahaKey" Header="API Key" PlaceholderText="留空则保持已保存的 Key" MaxLength="256" a:AutomationProperties.Name="WAHA API Key"/>
+            <TextBox x:Name="WahaSession" Header="会话名称" PlaceholderText="wsnexus" MaxLength="64" a:AutomationProperties.Name="WAHA 会话名称"/>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button x:Name="SaveBridge" Content="保存接入设置" Click="SaveBridgeClick" a:AutomationProperties.Name="保存接入设置"/>
+              <Button x:Name="CheckBridge" Content="读取会话状态" Click="CheckBridgeState" a:AutomationProperties.Name="读取会话状态"/>
+            </StackPanel>
+            <TextBlock Text="WAHA 部署在你自己的电脑或服务器上。消息、回执和附件仍只保存在本机加密库；API Key 只发给这个地址。" TextWrapping="Wrap" Opacity="0.75"/>
+          </StackPanel>
+          <TextBlock x:Name="BridgeState" TextWrapping="Wrap" a:AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
         <StackPanel x:Name="ActionGroup" Spacing="10"><TextBlock x:Name="Description" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><Button x:Name="OpenAction" Click="Visit"/></StackPanel>
         <TextBlock x:Name="Feedback" TextWrapping="Wrap" a:AutomationProperties.LiveSetting="Polite"/>
         <Button x:Name="CheckUpdateButton" Content="检查更新" Visibility="Collapsed" Click="CheckDesktopUpdate"/>

@@ -117,5 +117,38 @@ public sealed partial class AppShell
         Invoke((Button)settings.FindName("OpenAction"));
         await Wait(()=>Operations.ActiveTab=="加密备份","设置打开原生备份页");
         Check(true,"合并设置可进入备份恢复");
+        // 接入设置：账号选择设备登录或 WAHA，地址先校验再保存，保存后网关按新方式重建。
+        NavigateModule("系统设置");
+        await Wait(()=>Operations.ActiveTab=="工作区设置","返回工作区设置");
+        settings=Operations.SettingsCenter;
+        title=(TextBlock)settings.FindName("Title");
+        filter=(TextBox)settings.FindName("Filter");
+        groups=(ListView)settings.FindName("Groups");
+        settings.SelectSettings("接入方式");
+        var openWatch=System.Diagnostics.Stopwatch.StartNew();
+        while(title.Text!="接入方式" && openWatch.Elapsed.TotalSeconds<6)await Task.Delay(50);
+        if(title.Text!="接入方式")
+            throw new InvalidOperationException("打开接入设置：title="+title.Text+" filter="+filter.Text+
+                " items="+groups.Items.Count+" sel="+groups.SelectedItem+" source="+groups.ItemsSource);
+        var bridgeAccount=(ComboBox)settings.FindName("BridgeAccount");
+        var choice=(ComboBox)settings.FindName("BridgeChoice");
+        var url=(TextBox)settings.FindName("WahaUrl");
+        var bridgeState=(TextBlock)settings.FindName("BridgeState");
+        var saveBridge=(Button)settings.FindName("SaveBridge");
+        bridgeAccount.SelectedIndex=0;
+        await Wait(()=>bridgeAccount.SelectedItem is string && choice.SelectedIndex>=0,"接入设置加载账号与当前方式");
+        string owner=(string)bridgeAccount.SelectedItem;
+        choice.SelectedIndex=1;
+        url.Text="ftp://bad";
+        Invoke(saveBridge);
+        Check(BridgeGateway.KindFor(owner)!=BridgeKind.Waha && bridgeState.Text.Contains("http"),"接入设置拒绝无效地址");
+        url.Text="http://127.0.0.1:9";
+        Invoke(saveBridge);
+        Check(BridgeGateway.KindFor(owner)==BridgeKind.Waha && WahaSettings.Read(owner)?.Url=="http://127.0.0.1:9","接入设置保存 WAHA 地址");
+        await SaveWindowImage(Path.Combine(docs,"bridge-settings.png"));
+        choice.SelectedIndex=0;
+        Invoke(saveBridge);
+        Check(BridgeGateway.KindFor(owner)==BridgeKind.Device && BridgeGateway.Private(owner).Kind==BridgeKind.Device,"接入设置可切回设备登录并立即生效");
+        BridgeGateway.Forget(owner);
     }
 }
