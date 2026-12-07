@@ -52,6 +52,7 @@ public sealed partial class AppShell
         if(Environment.GetCommandLineArgs().Contains("--chat-live-check")){await CheckChatLive(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--chat-actions-check")){await CheckChatActions(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--bridge-contract-check")){await CheckBridgeContract(docs);return;}
+        if(Environment.GetCommandLineArgs().Contains("--waha-check")){await CheckWahaBridge(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--monitor-login-check")){await CheckMonitorLogin(docs);return;}
     if(Environment.GetCommandLineArgs().Contains("--inbox-isolation-check")){await CheckInboxIsolation(docs);return;}
         if(Environment.GetCommandLineArgs().Contains("--workbench-check")){await CheckWorkbench(docs);return;}

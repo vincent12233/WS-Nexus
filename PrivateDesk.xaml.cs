@@ -326,12 +326,17 @@ public sealed partial class PrivateDesk : UserControl
 
         PresentInbox();RefreshThreads(selected);
         RenderControls();RefreshProfile();QueueRowPortraits();
+        // The device bridge resumes itself; a configured WAHA endpoint connects when its desk opens.
+        var bridge=BridgeGateway.Private(Account);
+        if(bridge.Kind==BridgeKind.Waha && !bridge.Busy && bridge.HasSavedSession() &&
+            CrmStore.Current.Preference("ws.paused/"+Account,"0")!="1")bridge.Start();
     }
     internal string InboxTitle=>InboxMode.SelectedIndex switch{1=>"客服群聊",2=>"VIP 群聊",3=>"三方私聊",_=>"助理私聊"};
     private bool PrivateViewOwns(string account,string peer)=>active && App.ChatWindowActive && !IsGroupLane &&
         current?.Account==account && current?.Phone==peer && findQuery.Length==0 && PinsView.IsChecked!=true;
     internal bool IsReading(string account,string peer)=>IsGroupLane
         ?active && GroupDesk.IsReading(account,peer):PrivateViewOwns(account,peer) && readViewport.AtEnd;
+    internal string ReadDebug=>readViewport.DebugState;
     internal void ReadVisible(){
         if(!active || !App.ChatWindowActive)return;
         if(IsGroupLane)GroupDesk.ReadVisible();
@@ -660,6 +665,7 @@ public sealed partial class PrivateDesk : UserControl
         var state=device.State switch{
             "online"=>"已连接","paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
             "identity-conflict"=>"登录号码与已有账号绑定冲突。请切回原账号，或为新号码添加独立账号。","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
+            "unconfigured"=>"WAHA 接入未配置，请在接入设置填写地址","unauthorized"=>"WAHA 服务拒绝了 API Key，请检查接入设置",
             "store-error"=>"无法打开本地加密会话","replaced"=>"连接被另一设备会话替代","session-error"=>"登录会话异常","failed"=>"连接中断",_=>"未连接"};
         Connection.Text=Assistant(Account)+" · "+state;
         AutoDiscover.IsEnabled=Account.Length>0 && !CrmStore.DemoMode;

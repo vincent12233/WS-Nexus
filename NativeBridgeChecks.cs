@@ -31,12 +31,16 @@ public sealed partial class AppShell
 
         store.SavePreference("bridge.kind/"+account,"waha");
         Check(BridgeGateway.KindFor(account)==BridgeKind.Waha,"保存的接入方式可被读取");
-        var fallback=BridgeGateway.Private(account);
-        Check(fallback.Kind==BridgeKind.Device,"未实现的提供方回退到设备桥而不是假装已连接");
-        Check(ReferenceEquals(fallback,first),"回退不产生第二套实例");
+        BridgeGateway.Forget(account);
+        var waha=BridgeGateway.Private(account);
+        Check(waha.Kind==BridgeKind.Waha && waha is WahaTransport,"WAHA 接入方式使用 WAHA 适配器");
+        Check(waha.State=="unconfigured" && !waha.Busy,"没有地址时明确未配置而不是假装已连接");
+        Check(BridgeGateway.Private(account)==waha,"WAHA 适配器同样按账号复用");
         Check(BridgeGateway.KindKey(BridgeKind.Waha)=="waha" && BridgeGateway.KindKey(BridgeKind.Device)=="device","接入方式键名可往返");
         store.SavePreference("bridge.kind/"+account,"device");
+        BridgeGateway.Forget(account);
         Check(BridgeGateway.KindFor(account)==BridgeKind.Device,"接入方式恢复为设备桥");
+        Check(BridgeGateway.Private(account).Kind==BridgeKind.Device,"恢复后重新使用设备登录桥");
 
         await File.WriteAllLinesAsync(Path.Combine(docs,"bridge-contract.txt"),checks);
     }

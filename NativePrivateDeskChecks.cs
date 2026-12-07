@@ -113,14 +113,32 @@ public sealed partial class AppShell
         await AwaitCenterState(()=>((TextBlock)desk.FindName("DialogueState")).Text.Contains("本机模型"),"未配置模型时说明自动补档条件");
         Check(timeline.Items.Cast<PrivateDesk.Bubble>().Select(x=>x.Alignment).SequenceEqual(new[]{HorizontalAlignment.Left,HorizontalAlignment.Right}),"收件和发件分别显示在左、右侧");
         input.Text="A 的草稿";
+        // The window may have lost the foreground to the launching console; a background window must
+        // not report a conversation as read. Attach to the foreground thread so Windows accepts the switch.
+        void OwnForeground(){
+            var hwnd=App.WindowHandle;
+            if(hwnd==IntPtr.Zero)return;
+            var foreground=GetForegroundWindow();
+            uint process;uint owner=foreground==IntPtr.Zero?0:GetWindowThreadProcessId(foreground,out process),mine=GetCurrentThreadId();
+            bool attached=owner!=0 && owner!=mine && AttachThreadInput(mine,owner,true);
+            try{BringWindowToTop(hwnd);SetForegroundWindow(hwnd);}
+            finally{if(attached)AttachThreadInput(mine,owner,false);}
+        }
+        OwnForeground();
         threads.SelectedItem=threads.Items.Cast<CrmStore.DeskThread>().Single(x=>x.Account==b);
         await AwaitCenterState(()=>Under<TextBlock>(timeline).Any(x=>x.Text=="B 的测试收件"),"B 的聊天气泡实际绘制");
         Check(((CrmStore.AssistantAccount)accounts.SelectedItem).Key==b && timeline.Items.Count==1 && input.Text=="","点击会话同时切换发送账号、记录和草稿");
+        var readWatch=System.Diagnostics.Stopwatch.StartNew();
+        while(store.UnreadCounts().Any(u=>u.Account==b && u.Peer==phone) && readWatch.Elapsed.TotalSeconds<8){
+            if(!App.ChatWindowActive)OwnForeground();
+            await NextPaint();
+        }
         try{await AwaitCenterState(()=>!store.UnreadCounts().Any(u=>u.Account==b && u.Peer==phone),"打开会话后清除该会话未读数量");}
         catch(InvalidOperationException){
             throw new InvalidOperationException("打开会话后清除该会话未读数量：unread="+
                 string.Join(",",store.UnreadCounts().Select(u=>u.Account+"/"+u.Peer+"/"+u.Count))+
-                " threads="+threads.Items.Count+" atEnd="+desk.IsReading(b,phone)+" list="+timeline.Items.Count);
+                " threads="+threads.Items.Count+" atEnd="+desk.IsReading(b,phone)+" list="+timeline.Items.Count+
+                " view="+desk.ReadDebug);
         }
         Check(((Button)desk.FindName("DialogueProfile")).Visibility==Microsoft.UI.Xaml.Visibility.Visible,"客户资料提供 AI 分析对话补档入口");
         accounts.SelectedItem=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a);

@@ -71,8 +71,8 @@ internal sealed class WsDeviceTransport(string account) : IBridgeTransport
     public string History(string phone)=>Session.History(phone);
 }
 
-// Chooses the transport for an account. Only the device bridge exists today; a stored provider choice
-// is reported for the settings UI but still falls back to the device transport until its adapter lands.
+// Chooses the transport for an account. The kind is read once per account and kept until the settings
+// UI calls Forget after a change, so per-keystroke calls do not open the database.
 internal static class BridgeGateway
 {
     private const string KindPrefix="bridge.kind/";
@@ -93,9 +93,17 @@ internal static class BridgeGateway
     {
         lock(cache){
             if(cache.TryGetValue(account,out var existing))return existing;
-            var transport=new WsDeviceTransport(account);
+            IBridgeTransport transport=KindFor(account)==BridgeKind.Waha?
+                new WahaTransport(account):new WsDeviceTransport(account);
             cache[account]=transport;
             return transport;
+        }
+    }
+    // Called by the settings UI and the checks after the provider choice or its endpoint changes.
+    internal static void Forget(string account)
+    {
+        lock(cache){
+            if(cache.Remove(account,out var transport))transport.Stop();
         }
     }
 }

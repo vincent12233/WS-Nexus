@@ -30,7 +30,9 @@ internal sealed class InboxReadViewport
         this.receipt=receipt;
         pendingRead.Tick+=(_,_)=>{
             if(!list.IsLoaded || snapshot==null){pendingRead.Stop();return;}
-            if(App.ChatWindowActive)ReadVisible();
+            // Re-discover the scroll container on every tick: a dropped low-priority callback must not
+            // leave the snapshot waiting forever with no viewer attached.
+            CheckAfterLayout();
         };
         list.Loaded+=(_,_)=>{if(snapshot!=null){pendingRead.Start();CheckAfterLayout();}};
         list.Unloaded+=(_,_)=>{
@@ -42,6 +44,10 @@ internal sealed class InboxReadViewport
 
     internal bool AtEnd=>list.IsLoaded && list.ActualHeight>0 && scroll is {ViewportHeight:>0}
         && scroll.ScrollableHeight-scroll.VerticalOffset<=2;
+    // Read state shown in check failures; it explains why a receipt did not clear the unread count.
+    internal string DebugState=>$"loaded={list.IsLoaded} height={list.ActualHeight:F0} items={list.Items.Count} "+
+        $"active={App.ChatWindowActive} scroll={(scroll==null?"none":$"vh={scroll.ViewportHeight:F0} sh={scroll.ScrollableHeight:F0} off={scroll.VerticalOffset:F0}")} "+
+        $"through={(snapshot==null?"none":snapshot.Value.Through.ToString())} queued={queued}";
 
     private void Forget()
     {

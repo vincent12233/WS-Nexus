@@ -115,6 +115,8 @@ AI 与翻译的运营问答改为渐变头卡：品牌渐变图标框、模型�
 
 需求原文见 PRODUCT-REQUIREMENTS.md。历史版本的下一步只用于追溯。本文是 V5 唯一开发清单。
 
+接入层第二阶段新增 WAHA 适配器：按账号保存接入地址、API Key 与会话名称，地址只接受不带账号口令的 http/https；适配器通过 REST 读取会话状态与二维码，可用后核对登录号码并绑定账号、按需同步会话目录、轮询文字消息写入本机，发送走 `sendText`、已读走 `sendSeen`、附件走 `sendFile`，回执沿用本地待补队列并在确认后移除。本机发出的消息按会话与正文在短时间内去重，轮询不会重复堆叠；未填地址、API Key 被拒绝、目录或发送失败分别显示明确状态，不会回退成设备登录或假装已连接。接入方式按账号缓存，设置变化时由网关 Forget 后重建；已配置 WAHA 的账号在打开私聊或工作区恢复时连接该适配器，不再启动第二套设备登录。消息视口的未读清理在定时复查中重新寻找滚动容器，验收在断言前主动取回前台，消除偶发的「已打开但未读不清除」。原生专项 `--ui-check --waha-check` 在本机回环模拟服务上通过（30 项：状态、身份绑定、目录、轮询、发送、去重、回执、附件、未配置与拒绝 Key），不连接真实账号；`--bridge-contract-check`、`--private-desk-ui`、`--chat-live-check`、`--chat-actions-check`、`--workbench-check`、`--business-flow-check`、`--sidebar-check`、`--visual-check`、`--private-category-check` 与 `--ux-paths` 一起通过。当前 WAHA 通道只轮询文字，附件可发不可收，webhook 与接入设置界面尚未提供。
+
 ## 已实施的业务批次
 
 - 以独立重建工程 df7acd53ef3bd016dad2ab641c1285de04b3c4c7 及其当时未提交的产品代码和设计为基础。0.8.0、既有重建工程、知客和它们的运行目录独立保留。

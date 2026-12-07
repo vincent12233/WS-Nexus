@@ -42,7 +42,16 @@ internal sealed partial class WsDeviceSession
         if(CrmStore.Current.Preference("ws.device.binding/"+Account,"")=="legacy/unverified" &&
            CrmStore.Current.Preference(CrmStore.LegacyMonitorDevice,"").Length==0 && ForMonitor(Account).HasSavedSession())
             CrmStore.Current.AdoptLegacyMonitorDevice();
-        foreach(var assistant in CrmStore.Current.AssistantAccounts())Resume(ForPrivate(assistant.Key));
+        foreach(var assistant in CrmStore.Current.AssistantAccounts()){
+            // An account switched to WAHA resumes that bridge instead of starting a second device login.
+            if(BridgeGateway.KindFor(assistant.Key)==BridgeKind.Waha){
+                var bridge=BridgeGateway.Private(assistant.Key);
+                if(bridge.HasSavedSession() && CrmStore.Current.Preference("ws.paused/"+assistant.Key,"0")!="1" && !bridge.Busy)
+                    bridge.Start();
+                continue;
+            }
+            Resume(ForPrivate(assistant.Key));
+        }
         foreach(var seat in CrmStore.Current.GroupSeats(CrmStore.SupportInbox).Concat(CrmStore.Current.GroupSeats(CrmStore.VipInbox)))Resume(ForGroupInbox(seat));
         foreach(var name in CrmStore.Current.MonitorAccounts()){
             var device=ForMonitor(name);
@@ -66,6 +75,9 @@ internal sealed partial class WsDeviceSession
     internal static void StopAll(){foreach(var device in ordinary.Values.Concat(groupInboxes.Values).Concat(monitors.Values))device.Stop();}
     internal static event Action<string,string>? PrivateDataChanged;
     internal static event Action? PrivateStateChanged;
+    // Other transports (WAHA) publish the same desk events without owning the device session.
+    internal static void NotifyPrivateState()=>PrivateStateChanged?.Invoke();
+    internal static void NotifyPrivateData(string account,string phone)=>PrivateDataChanged?.Invoke(account,phone);
     private readonly string owner;
     private readonly bool isPrivate;
     private readonly Dictionary<string,TaskCompletionSource<bool>> sends=new();
