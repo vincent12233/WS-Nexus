@@ -41,6 +41,7 @@ public sealed partial class OperationsPage
         if(tab=="接收范围"){FeedJobs(rows);return;}
         var rules=Store.LocalRules();
         if(tab=="执行记录"){RunHistoryRows(rows,rules);return;}
+        RecordEmpty.Visibility=Visibility.Collapsed;
         Summary.Text=(Store.Preference("automation.background","on")=="on"?"后台执行已开启":"后台执行已暂停")+" · 客户条件按客户去重，群事件按来源事件去重";
         foreach(var rule in rules)
             rows.Add(new(rule.Id.ToString(),rule.Title,(rule.Enabled?"已启用":"已暂停")+" · "+rule.Condition+" · "+rule.Days+" 天后到期"));
@@ -52,7 +53,7 @@ public sealed partial class OperationsPage
                 int.TryParse(days.Text,out int n)?n:-1),segment,title,days);
         });
         if(sourceRun is {} source)ActionButton("返回执行记录",Symbol.Back,()=>Done(()=>RestoreRun(source)));
-        if(rules.Length==0)return;
+        if(rules.Length==0){ShowRuleEmpty();return;}
         LocalRule SelectedRule()=>rules.Single(r=>r.Id.ToString()==Selected().Key);
         ActionButton("本规则执行记录",Symbol.Clock,()=>Done(()=>OpenRunHistory(new(SelectedRule().Id))));
         ActionButton("预览命中",Symbol.Preview,async ()=>{
@@ -71,6 +72,16 @@ public sealed partial class OperationsPage
             int created=await Task.Run(()=>Store.RunAutomaticRules(rule.Id));
             Notify("本次创建 "+created+" 项跟进。");
         });
+    }
+
+    private void ShowRuleEmpty()
+    {
+        RecordAccountLinks.Children.Clear();
+        RecordEmpty.Visibility=Visibility.Visible;
+        RecordEmptyTitle.Text="还没有本地规则";
+        RecordEmptyHint.Text="规则把已登记的业务和群事件变成跟进任务。"+Environment.NewLine+
+            "新建规则时先保持暂停，用「预览命中」确认会影响哪些客户，再启用并按需立即执行。"+Environment.NewLine+
+            "到期日从匹配当天起算；同一客户的条件只创建一条任务。";
     }
 
     private void RunHistoryRows(List<ActivityItem> rows,LocalRule[] rules)

@@ -149,7 +149,7 @@ public sealed partial class CustomerCenter : UserControl
         Sheet.CornerRadius = DetailPane.CornerRadius = new CornerRadius(Colors.Radius);
         DetailHeader.CornerRadius = new CornerRadius(Math.Max(10, Colors.Radius - 2));
         Workspace.RowSpacing = 12;
-        ArrangeWorkspace(ActualWidth);
+        ArrangeWorkspace(ActualWidth,ActualHeight);
         RefreshTabs();
         RenderTable();
         if (editing == null && ActualWidth >= SideBySideWidth && !DetailsOpen &&
@@ -272,10 +272,10 @@ public sealed partial class CustomerCenter : UserControl
     private void LayoutChanged(object sender, SizeChangedEventArgs e)
     {
         if (!ready) return;
-        ArrangeWorkspace(e.NewSize.Width);
+        ArrangeWorkspace(e.NewSize.Width,e.NewSize.Height);
     }
 
-    private void ArrangeWorkspace(double width)
+    private void ArrangeWorkspace(double width,double height)
     {
         ArrangeCategories(Workspace.ActualWidth);
         Workspace.Margin = width < 660 ? new Thickness(10) : new Thickness(24,18,24,18);
@@ -283,15 +283,30 @@ public sealed partial class CustomerCenter : UserControl
         if(width>=SideBySideWidth && editing==null && RowList.Items.FirstOrDefault() is Grid { Tag:DirectoryRow first })
             OpenCustomer(first.Customer,first.Entry);
         CopyNumbers.Content = width < 580 ? "复制" : "复制所选号码";
-        ArrangePulse(width);
+        ArrangePulse(width,height);
     }
 
+    internal string DirectoryGeometry() =>
+        $"工作区 {Workspace.ActualHeight:0.#} 脉冲 {PulseBand.ActualHeight:0.#} · 表格 {Sheet.ActualHeight:0.#} · 视口 {RowsViewport.ActualHeight:0.#} · 固定区 {VerticalTable.ActualHeight:0.#}/{VerticalTable.ViewportHeight:0.#} 偏移 {VerticalTable.VerticalOffset:0.#} 可滚 {VerticalTable.ScrollableHeight:0.#}";
+
     private bool pulseStacked;
+    private bool pulseCompact;
+    private bool pulseHidden;
     private bool sheetHeadingStacked;
-    private void SheetHeadingChanged(object sender,SizeChangedEventArgs e)=>ArrangeSheetHeading(e.NewSize.Width);
+    private void SheetHeadingChanged(object sender,SizeChangedEventArgs e)
+    {
+        ArrangeSheetHeading(e.NewSize.Width);
+        // A notice banner or a shorter window can push the opened row out of view; keep it reachable.
+        if(DetailsOpen && editing is int id)RevealDirectoryRow(id);
+    }
+    private void RevealDirectoryRow(int id)
+    {
+        if(RowList.Items.OfType<Grid>().FirstOrDefault(g=>g.Tag is DirectoryRow r && r.Customer.Id==id) is {} row)
+            RowList.ScrollIntoView(row);
+    }
     private void ArrangeSheetHeading(double width)
     {
-        bool stacked=width<820;
+        bool stacked=width<560;
         if(stacked==sheetHeadingStacked)return;
         sheetHeadingStacked=stacked;
         Grid.SetRow(SheetActions,stacked?1:0);
@@ -300,11 +315,25 @@ public sealed partial class CustomerCenter : UserControl
         SheetActions.HorizontalAlignment=stacked?HorizontalAlignment.Left:HorizontalAlignment.Right;
         SheetActions.Margin=stacked?new Thickness(0,2,0,0):new Thickness(0);
     }
-    private void ArrangePulse(double width)
+    private void ArrangePulse(double width,double height)
     {
-        bool stacked=width<660;
-        if(stacked==pulseStacked)return;
+        // A narrow or short window must keep the roster usable, so the pulse band drops
+        // its captions and shrinks, then leaves the page entirely, before it ever takes
+        // the room the customer list needs. Both values are summaries, not controls.
+        bool hidden=height<520;
+        if(hidden!=pulseHidden)
+        {
+            pulseHidden=hidden;
+            PulseBand.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
+            AccountCaption.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
+        }
+        if(hidden)return;
+        bool stacked=width<440;
+        bool compact=width<820;
+        AccountCaption.Visibility=height<560 ? Visibility.Collapsed : Visibility.Visible;
+        if(stacked==pulseStacked && compact==pulseCompact)return;
         pulseStacked=stacked;
+        pulseCompact=compact;
         PulseBand.ColumnDefinitions.Clear();
         PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
         if(!stacked)PulseBand.ColumnDefinitions.Add(new ColumnDefinition());
@@ -314,6 +343,12 @@ public sealed partial class CustomerCenter : UserControl
             ? [(PulseNewCard,0,0),(PulseTaskCard,1,0),(PulseDepositCard,0,1),(PulseRelationCard,1,1)]
             : [(PulseNewCard,0,0),(PulseTaskCard,1,0),(PulseDepositCard,2,0),(PulseRelationCard,3,0)];
         foreach(var (card,column,row) in layout){Grid.SetColumn(card,column);Grid.SetRow(card,row);}
+        foreach(var card in new FrameworkElement[]{PulseNewCard,PulseTaskCard,PulseDepositCard,PulseRelationCard})
+            if(card is Border border)border.Padding=compact?new Thickness(12,7,12,7):new Thickness(16,11,16,11);
+        foreach(var note in new FrameworkElement[]{PulseNewNote,PulseTaskNote,PulseDepositNote,PulseRelationNote})
+            note.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        foreach(var value in new TextBlock[]{PulseNewValue,PulseTaskValue,PulseDepositValue,PulseRelationValue})
+            value.FontSize=compact?18:23;
     }
 
     internal void RefreshPulse()
@@ -862,7 +897,7 @@ public sealed partial class CustomerCenter : UserControl
     internal void ShowProfile(int id)
     {
         RefreshDirectory();
-        if(CrmStore.Current.FindCustomer(id) is {} customer)OpenCustomer(customer);
+        if(CrmStore.Current.FindCustomer(id) is {} customer){OpenCustomer(customer);RevealDirectoryRow(id);}
     }
     private async void EditFields(object sender,RoutedEventArgs e)
     {

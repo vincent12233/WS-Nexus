@@ -55,7 +55,7 @@ public sealed partial class AppShell
         }
         var panel=(StackPanel)Customers.FindName("FlagRows");
         var rowIds=string.Join(",",panel.Children.OfType<Grid>().Select(row=>row.Tag));
-        throw new TimeoutException($"固定标记布局未完成，客户 {id} · 可见性 {Customers.Visibility}/{panel.Visibility} · 行 {rowIds} · 标记区 {panel.ActualWidth}×{panel.ActualHeight} · 最后位置 {previous} · 窗口 {ActualWidth}×{ActualHeight}");
+        throw new TimeoutException($"固定标记布局未完成，客户 {id} · 可见性 {Customers.Visibility}/{panel.Visibility} · 行 {rowIds} · 标记区 {panel.ActualWidth}×{panel.ActualHeight} · 最后位置 {previous} · 窗口 {ActualWidth}×{ActualHeight} · {Customers.DirectoryGeometry()} · 通知 {FeedNotice.ActualHeight:0.#} 顶栏 {TopBar.ActualHeight:0.#}");
     }
     private async Task CheckCustomerFlags()
     {

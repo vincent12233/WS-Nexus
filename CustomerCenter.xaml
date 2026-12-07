@@ -54,21 +54,21 @@
                     <StackPanel Spacing="1">
                         <TextBlock Text="待跟进" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
                         <TextBlock x:Name="PulseTaskValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
-                        <TextBlock Text="未完成的跟进任务" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PulseTaskNote" Text="未完成的跟进任务" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Border>
                 <Border x:Name="PulseDepositCard" Grid.Column="2" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
                     <StackPanel Spacing="1">
                         <TextBlock Text="本周入金" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
                         <TextBlock x:Name="PulseDepositValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
-                        <TextBlock Text="入金台账 · 本周登记" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PulseDepositNote" Text="入金台账 · 本周登记" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Border>
                 <Border x:Name="PulseRelationCard" Grid.Column="3" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
                     <StackPanel Spacing="1">
                         <TextBlock Text="群组关系" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
                         <TextBlock x:Name="PulseRelationValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
-                        <TextBlock Text="在群客户与群的关系数" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PulseRelationNote" Text="在群客户与群的关系数" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Border>
             </Grid>

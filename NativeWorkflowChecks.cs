@@ -471,10 +471,13 @@ public sealed partial class AppShell
             Invoke((Button)settings.FindName("SaveStartupOptions"));await Wait(()=>store.Preference("shell.start","")=="本地自动化","保存启动与后台策略");
             Assert(store.Preference("automation.background","")=="off","系统设置可保存启动页并暂停后台规则");
             Sidebar("本地自动化");await Wait(()=>HasCommand("新建规则"),"自动化规则");
+            Assert(((ScrollViewer)Operations.FindName("RecordEmpty")).Visibility==Visibility.Visible &&
+                ((TextBlock)Operations.FindName("RecordEmptyTitle")).Text=="还没有本地规则","规则为空时给出新建说明");
             Invoke(Command("新建规则"));await Wait(()=>OpenDialog()!=null,"规则表单");
             var rule=OpenDialog()!;Under<TextBox>(rule).Single(x=>Equals(x.Header,"跟进事项")).Text="侧栏验收规则";
             Invoke(Under<Button>(rule).First(b=>Equals(b.Content,rule.PrimaryButtonText)));
             await Wait(()=>OpenDialog()==null&&!Operations.IsWorking&&HasCommand("预览命中"),"保存规则");
+            Assert(((ScrollViewer)Operations.FindName("RecordEmpty")).Visibility==Visibility.Collapsed,"新建规则后收起空态");
             Invoke(Command("预览命中"));await Wait(()=>OpenDialog()!=null || VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Any(),"预览命中");
             await Task.Delay(150);
             var preview=VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).SelectMany(p=>Under<ContentDialog>(p.Child)).First(d=>Equals(d.CloseButtonText,"关闭"));
