@@ -344,6 +344,8 @@ public sealed partial class AppShell
         store.ProcessGroupEvent(errorSeq);
         GroupDesk.Refresh();await GroupDesk.ContentReady;
         var groups=(ListView)GroupDesk.FindName("Groups");
+        var accountLabel=(TextBlock)GroupDesk.FindName("AccountLabel");
+        Check(GroupDesk.FindName("Accounts")==null && accountLabel.Text==a,"群组监控只显示当前专用登录");
         var attention=groups.Items.Cast<GroupChoice>().First(x=>x.Id==g);
         int notices=int.Parse(store.Query("SELECT COUNT(*) FROM member_notice WHERE account=$p0 AND group_id=$p1 AND handled=0",a,g).Single()[0]);
         Check(attention.PendingNotices==notices && attention.PendingIdentities==1 && attention.Failures==1,"群列表待处理计数与库一致");

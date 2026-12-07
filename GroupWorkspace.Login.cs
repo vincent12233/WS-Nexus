@@ -139,7 +139,7 @@ public sealed partial class GroupWorkspace
         try{
             var store=CrmStore.Current;
             string seat=store.BeginMonitorReplacement(Account);
-            Accounts.ItemsSource=store.MonitorAccounts();Accounts.SelectedItem=seat;
+            SetAccount(seat);
             await ShowDeviceLogin();
         }catch(Exception ex){Notice.Text=ex.Message;}
     }

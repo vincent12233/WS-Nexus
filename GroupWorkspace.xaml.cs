@@ -104,7 +104,8 @@ public sealed partial class GroupWorkspace : UserControl
     internal int Tab {get; private set;}
     internal event Action? PageChanged;
     internal string CurrentPageTitle=>T(Tab switch{0=>"Roster",1=>"Events",3=>"Speech",_=>"Reads"});
-    internal string Account=>Accounts.SelectedItem as string??"";
+    private string account="";
+    internal string Account=>account;
     internal string Group=>(Groups.SelectedItem as GroupChoice)?.Id??"";
     internal Task ContentReady {get; private set;}=Task.CompletedTask;
     internal Func<CancellationToken,Task>? BeforePublish {get;set;}
@@ -162,9 +163,8 @@ public sealed partial class GroupWorkspace : UserControl
         SimulateButton.Visibility=CrmQaWorkspace.Root!=null && CrmStore.DemoMode?Visibility.Visible:Visibility.Collapsed;
         SetGroupLanguage(CrmStore.Current.Preference("group.language","zh-CN"));
         var accounts=CrmStore.Current.MonitorAccounts();
-        Accounts.ItemsSource=accounts;
         string preferred=CrmStore.Current.Preference("ws.monitor.active",slot);
-        Accounts.SelectedItem=accounts.Contains(preferred)?preferred:accounts.Contains(slot)?slot:accounts.FirstOrDefault();
+        SetAccount(accounts.Contains(preferred)?preferred:accounts.Contains(slot)?slot:accounts.FirstOrDefault()??"");
         active=true;
         RefreshPulse();
         var view=SavedView(Account);
@@ -256,7 +256,7 @@ public sealed partial class GroupWorkspace : UserControl
     }
     internal void SelectAccount(string name)
     {
-        Accounts.SelectedItem=Accounts.Items.Contains(name)?name:null;
+        SetAccount(name.Length>0 && CrmStore.Current.MonitorAccounts().Contains(name)?name:"");
     }
     internal void Leave()
     {
@@ -285,8 +285,7 @@ public sealed partial class GroupWorkspace : UserControl
     }
     private void FollowMonitorLogin(string previous,string current){
         if(!active || Account!=previous)return;
-        Accounts.ItemsSource=CrmStore.Current.MonitorAccounts();
-        Accounts.SelectedItem=current;
+        SetAccount(current);
     }
     private bool HasMonitor=>Account.Length>0 && !CrmStore.DemoMode;
     private void ResumeMonitor(){
@@ -294,10 +293,14 @@ public sealed partial class GroupWorkspace : UserControl
         var session=WsDeviceSession.ForMonitor(Account);
         if(!session.Busy && CrmStore.Current.Preference("ws.paused/"+Account,"0")!="1" && session.HasSavedSession() && session.TryDirectoryScope(out var scope) && scope.Mode!="off")session.Start(Account);
     }
-    private void ChangeAccount(object sender,SelectionChangedEventArgs e)
+    // 群组监控只用一个专用 WS 登录：界面显示当前号，切号只来自登录或从提醒进入。
+    private void ShowAccount()=>AccountLabel.Text=account.Length==0?"未登录专用 WS":account;
+    private void SetAccount(string name)
     {
+        if(account==name){ShowAccount();return;}
+        if(active && account.Length>0)RememberView(account);
+        account=name;ShowAccount();
         if(!active)return;
-        if(e.RemovedItems.OfType<string>().FirstOrDefault() is {} leaving)RememberView(leaving);
         var view=SavedView(Account);
         ApplyView(view);
         if(HasMonitor)CrmStore.Current.SavePreference("ws.monitor.active",Account);
