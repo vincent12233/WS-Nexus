@@ -2,8 +2,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:automation="using:Microsoft.UI.Xaml.Automation">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Border VerticalAlignment="Top" Padding="18" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8"
-                BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
+        <Border VerticalAlignment="Top" Padding="18" Background="{ThemeResource NexusSurfaceBrush}" CornerRadius="{StaticResource NexusPanelRadius}"
+                BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}">
             <StackPanel Spacing="12">
                 <TextBlock Text="业务登记周 K 线" FontSize="21" FontWeight="SemiBold"/>
                 <StackPanel Orientation="Horizontal" Spacing="10">

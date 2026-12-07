@@ -89,20 +89,39 @@
             </Grid>
         </ScrollViewer>
         <local:PhoneRegistry x:Name="RegistryPanel" Grid.Row="4" Visibility="Collapsed"/>
-        <ScrollViewer x:Name="AssistantPanel" Grid.Row="4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="AssistantPanel" Grid.Row="4" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left">
-                <TextBlock Text="GPT 运营助手" Style="{StaticResource NexusPanelTitle}"/>
-                <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock x:Name="AssistantEngine" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Content="选择模型…" Click="SelectOperationsModel"/></StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <Button Content="今日简报" Click="PresetQuestion"/><Button Content="跟进优先级" Click="PresetQuestion"/>
-                    <Button Content="业务分布" Click="PresetQuestion"/>
-                </StackPanel>
-                <ComboBox x:Name="AssistantRecent" Header="本次会话的最近问答" DisplayMemberPath="Question" Visibility="Collapsed" SelectionChanged="RecallAnswer"/>
-                <TextBox x:Name="AssistantQuestion" Header="运营问题" PlaceholderText="例如：今天有哪些跟进需要优先处理？" MaxLength="2400"
-                         MinWidth="250" MinHeight="72" AcceptsReturn="True" TextWrapping="Wrap"/>
-                <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="AskAssistant" Content="生成答复" Click="AnswerQuestion" Style="{StaticResource AccentButtonStyle}"/>
-                    <Button x:Name="CopyAnswer" Content="复制答复" IsEnabled="False" Click="CopyAssistantAnswer"/></StackPanel>
-                <TextBlock x:Name="AssistantAnswer" IsTextSelectionEnabled="True" TextWrapping="Wrap" automation:AutomationProperties.LiveSetting="Polite"/>
+                <Border Background="{ThemeResource NexusHeroSoftBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="14" Padding="18,16">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Width="44" Height="44" CornerRadius="12" Background="{ThemeResource NexusBrandGradientBrush}">
+                                <local:ModuleMark Design="Assistant" Width="24" Height="24" Foreground="White"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="GPT 运营助手" Style="{StaticResource NexusPanelTitle}"/>
+                                <TextBlock x:Name="AssistantEngine" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Content="选择模型…" VerticalAlignment="Center" Click="SelectOperationsModel" AutomationProperties.Name="选择运营问答模型"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="快速提问" VerticalAlignment="Center" Style="{StaticResource WorkspaceCaption}" Margin="0,0,4,0"/>
+                            <Button Content="今日简报" Click="PresetQuestion"/><Button Content="跟进优先级" Click="PresetQuestion"/>
+                            <Button Content="业务分布" Click="PresetQuestion"/>
+                        </StackPanel>
+                        <ComboBox x:Name="AssistantRecent" Header="本次会话的最近问答" DisplayMemberPath="Question" Visibility="Collapsed" SelectionChanged="RecallAnswer"/>
+                        <TextBox x:Name="AssistantQuestion" Header="运营问题" PlaceholderText="例如：今天有哪些跟进需要优先处理？" MaxLength="2400"
+                                 MinWidth="250" MinHeight="72" AcceptsReturn="True" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="AskAssistant" Content="生成答复" Click="AnswerQuestion" Style="{StaticResource AccentButtonStyle}"/>
+                            <Button x:Name="CopyAnswer" Content="复制答复" IsEnabled="False" Click="CopyAssistantAnswer"/></StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="AnswerCard" Visibility="Collapsed" Background="{ThemeResource NexusGlassBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14">
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="答复" Style="{StaticResource NexusPanelTitle}" FontSize="14"/>
+                        <TextBlock x:Name="AssistantAnswer" IsTextSelectionEnabled="True" TextWrapping="Wrap" Foreground="{ThemeResource NexusContentBrush}" automation:AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
         <ContentControl x:Name="DirectoryHost" Grid.Row="4" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>

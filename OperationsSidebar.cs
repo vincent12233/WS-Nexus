@@ -26,9 +26,14 @@ public sealed partial class OperationsPage
 
     private sealed record RecentAnswer(string Question,string Answer);
     private readonly System.Collections.ObjectModel.ObservableCollection<RecentAnswer> recentAnswers=new();
+    private void ShowAnswer(string text)
+    {
+        AssistantAnswer.Text=text;
+        AnswerCard.Visibility=string.IsNullOrWhiteSpace(text)?Visibility.Collapsed:Visibility.Visible;
+    }
     private void RecallAnswer(object sender,SelectionChangedEventArgs args){
         if(AssistantRecent.SelectedItem is not RecentAnswer r)return;
-        assistantRequest?.Cancel();AssistantQuestion.Text=r.Question;AssistantAnswer.Text=r.Answer;CopyAnswer.IsEnabled=true;
+        assistantRequest?.Cancel();AssistantQuestion.Text=r.Question;ShowAnswer(r.Answer);CopyAnswer.IsEnabled=true;
     }
     private void PresetQuestion(object sender,RoutedEventArgs e)
     {
@@ -42,7 +47,7 @@ public sealed partial class OperationsPage
         if(question.Length==0){AssistantQuestion.Focus(FocusState.Programmatic);return;}
         assistantRequest?.Cancel();
         using var request=new CancellationTokenSource();
-        assistantRequest=request;AskAssistant.IsEnabled=CopyAnswer.IsEnabled=false;AssistantAnswer.Text="正在读取工作区数据…";
+        assistantRequest=request;AskAssistant.IsEnabled=CopyAnswer.IsEnabled=false;ShowAnswer("正在读取工作区数据…");
         try
         {
             string day=TodayKey;
@@ -64,7 +69,7 @@ public sealed partial class OperationsPage
                 if(!await WorkspaceForms.Form(this,"发送到 "+cloud.Caption,"确认发送",()=>{},
                     new TextBlock{Text=$"下列问题和汇总将发送至 {cloud.Provider.Name}，可能产生 API 费用。",TextWrapping=TextWrapping.Wrap},
                     new TextBlock{Text=payload,TextWrapping=TextWrapping.Wrap,IsTextSelectionEnabled=true}))
-                {AssistantAnswer.Text="已取消发送。";return;}
+                {ShowAnswer("已取消发送。");return;}
                 request.Token.ThrowIfCancellationRequested();
                 answer=await cloud.Complete(CloudModel.OperationsPrompt,payload,request.Token);
             }
@@ -76,13 +81,13 @@ public sealed partial class OperationsPage
                 answer=day+"　业务分布\n"+ledger;
             else if(question.Contains("简报")||question.Contains("今天")||question.Contains("客户"))answer=brief;
             else answer="内置查询支持今日简报、跟进优先级和业务分布。自由问答可在系统设置的 AI 模型中配置已安装的本机模型。";
-            if(!request.IsCancellationRequested && module=="GPT 助手"){AssistantAnswer.Text=answer;CopyAnswer.IsEnabled=answer.Length>0;
+            if(!request.IsCancellationRequested && module=="GPT 助手"){ShowAnswer(answer);CopyAnswer.IsEnabled=answer.Length>0;
                 AssistantRecent.ItemsSource=recentAnswers;AssistantRecent.SelectedIndex=-1;
                 recentAnswers.Insert(0,new(question,answer));if(recentAnswers.Count>20)recentAnswers.RemoveAt(recentAnswers.Count-1);
                 AssistantRecent.Visibility=Visibility.Visible;}
         }
-        catch(OperationCanceledException){if(ReferenceEquals(assistantRequest,request))AssistantAnswer.Text="请求已取消。";}
-        catch(Exception ex){if(!request.IsCancellationRequested)AssistantAnswer.Text=ex.GetBaseException().Message;}
+        catch(OperationCanceledException){if(ReferenceEquals(assistantRequest,request))ShowAnswer("请求已取消。");}
+        catch(Exception ex){if(!request.IsCancellationRequested)ShowAnswer(ex.GetBaseException().Message);}
         finally{if(ReferenceEquals(assistantRequest,request)){assistantRequest=null;AskAssistant.IsEnabled=true;}}
     }
     private async void SelectOperationsModel(object sender,RoutedEventArgs e){
