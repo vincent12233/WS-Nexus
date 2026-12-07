@@ -20,7 +20,7 @@ public sealed partial class PrivateDesk
             var dialog=new ContentDialog{XamlRoot=XamlRoot,Title=Assistant(owner)+" · 接收私聊附件",Content="接收此账号已启用会话的新图片、贴图、语音、视频和文件。已归档聊天会跳过。启用自动收录时包含新联系人。每个附件最多 8 MiB，保存在本机加密库。",PrimaryButtonText="启用接收",CloseButtonText="取消"};
             if(await dialog.ShowAsync()!=ContentDialogResult.Primary || owner!=Account){RenderControls();return;}
         }
-        try{await WsDeviceSession.ForPrivate(owner).SetMediaEnabled(enabled);}catch{Error("附件接收设置未生效，请检查连接。");}
+        try{await BridgeGateway.Private(owner).SetMediaEnabled(enabled);}catch{Error("附件接收设置未生效，请检查连接。");}
         RenderControls();
     }
     private static string MimeFor(string extension)=>extension.ToLowerInvariant() switch{
@@ -36,7 +36,7 @@ public sealed partial class PrivateDesk
     private async void StartDocument(object sender,RoutedEventArgs args)
     {
         var owner=Account;
-        if(WsDeviceSession.ForPrivate(owner).State!="online"){Error("请先连接发送文档的助理账号。");return;}
+        if(BridgeGateway.Private(owner).State!="online"){Error("请先连接发送文档的助理账号。");return;}
         var recipients=new ComboBox{Header="收件人",HorizontalAlignment=HorizontalAlignment.Stretch};
         foreach(var row in Threads.Items.OfType<CrmStore.DeskThread>().Where(x=>x.Account==owner))
             recipients.Items.Add(new ComboBoxItem{Content=row.Title==row.Phone?row.Phone:row.Title+" · "+row.Phone,Tag=row.Phone});
@@ -76,7 +76,7 @@ public sealed partial class PrivateDesk
         var key=(thread.Account,thread.Phone);if(!sending.Add(key))return;
         RenderControls();
         try{
-            await WsDeviceSession.ForPrivate(thread.Account).SendMedia(thread.Phone,kind,name,mime,bytes);
+            await BridgeGateway.Private(thread.Account).SendMedia(thread.Phone,kind,name,mime,bytes);
             ResolveSend(key);
         }catch(Exception ex){ReportSendFailure(key,thread.Title,name,ex,media:true);}
         finally{sending.Remove(key);RenderControls();}

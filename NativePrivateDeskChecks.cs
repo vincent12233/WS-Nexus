@@ -97,7 +97,12 @@ public sealed partial class AppShell
         var input=(TextBox)desk.FindName("Draft");
         var checks=new List<string>();
         void Check(bool ok,string name){if(!ok)throw new InvalidOperationException(name);checks.Add(name);}
-        await AwaitCenterState(()=>desk.Visibility==Microsoft.UI.Xaml.Visibility.Visible && threads.Items.Count==2,"统一私聊入口");
+        try{await AwaitCenterState(()=>desk.Visibility==Microsoft.UI.Xaml.Visibility.Visible && threads.Items.Count==2,"统一私聊入口");}
+        catch(InvalidOperationException){
+            string cache;try{cache=store.PrivateThreads(false).Length.ToString();}catch(Exception ex){cache=ex.GetType().Name;}
+            throw new InvalidOperationException("统一私聊入口：desk="+desk.Visibility+" threads="+threads.Items.Count+
+                " accounts="+accounts.Items.Count+" cache="+cache+" lane="+desk.InboxTitle);
+        }
         var rail=threads.Items.Cast<CrmStore.DeskThread>().ToList();
         Check(rail.Single(x=>x.Account==a) is {Outgoing:true,Summary:"A 的测试答复"} && rail.Single(x=>x.Account==b).NeedsReply,
             "列表最后一条区分本人发送与客户来信");

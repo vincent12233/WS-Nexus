@@ -123,13 +123,13 @@ public sealed partial class PrivateDesk : UserControl
                 PrimaryButtonText="开启自动同步",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
             if(await dialog.ShowAsync()!=ContentDialogResult.Primary || Account!=owner)return;
         }
-        try{await WsDeviceSession.ForPrivate(owner).SyncDirectory();if(active && Account==owner){AutoDiscover.IsChecked=true;RenderControls();}}
+        try{await BridgeGateway.Private(owner).SyncDirectory();if(active && Account==owner){AutoDiscover.IsChecked=true;RenderControls();}}
         catch(Exception ex){if(active && Account==owner)Error(ex.Message);}
     }
     private async void WelcomeClick(object sender,RoutedEventArgs e)
     {
         if(Account.Length==0){await EditAssistant(null);return;}
-        if(WsDeviceSession.ForPrivate(Account).State=="online")await SyncAccount();
+        if(BridgeGateway.Private(Account).State=="online")await SyncAccount();
         else StartLogin();
     }
     private CrmStore.DeskThread? current;
@@ -245,7 +245,7 @@ public sealed partial class PrivateDesk : UserControl
             CrmStore.Current.SetAccountEnabled(owner,false);
             foreach(var draft in pending)drafts.Remove(draft.Key);
             current=null;StopChatTranslation();
-            WsDeviceSession.ForPrivate(owner).Stop();
+            BridgeGateway.Private(owner).Stop();
             updating=true;
             try{LoadAssistants("");}finally{updating=false;}
             RememberAssistant();RefreshThreads(null);RenderControls();
@@ -281,7 +281,7 @@ public sealed partial class PrivateDesk : UserControl
         InitializeComponent();
         readViewport=new(Timeline,PrivateViewOwns,Error,
             (account,peer,through)=>CrmStore.Current.ReadPrivateThrough(account,peer,through),
-            (account,peer,keys)=>{ _ = WsDeviceSession.ForPrivate(account).MarkRead(peer,keys); });
+            (account,peer,keys)=>{ _ = BridgeGateway.Private(account).MarkRead(peer,keys); });
         foreach(var page in CenterPage.All.Where(p=>p.Route=="普通 WS")){
             var item=new MenuFlyoutItem{Text=page.Tab};
             item.Click+=(_,_)=>{if(active && !IsGroupLane && Account.Length>0)RecordsRequested?.Invoke(page,Account);};
@@ -567,7 +567,7 @@ public sealed partial class PrivateDesk : UserControl
         CustomerLabels.Text=item?.CategoryLabel??"";
         CustomerLabels.Visibility=CustomerLabels.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
         updating=false;AutoDiscover.IsChecked=Account.Length>0 && CrmStore.Current.AutoPrivate(Account);
-        if(item!=null)_ = WsDeviceSession.ForPrivate(item.Account).RetryReads(item.Phone);
+        if(item!=null)_ = BridgeGateway.Private(item.Account).RetryReads(item.Phone);
         if(!same || profileOwner!=item?.Account || profilePhone!=item?.Phone)RefreshProfile();
         if(!same)Timeline.ItemsSource=null;
         if(!same || refreshMessages)RenderTimeline();
@@ -656,7 +656,7 @@ public sealed partial class PrivateDesk : UserControl
     {
         if(!active)return;
         PrivateRecordsMenu.IsEnabled=!IsGroupLane && Account.Length>0;
-        var device=WsDeviceSession.ForPrivate(Account);
+        var device=BridgeGateway.Private(Account);
         var state=device.State switch{
             "online"=>"已连接","paired"=>"手机已确认，正在建立连接","qr"=>"等待扫码","starting" or "connecting"=>"正在连接","reconnecting"=>"正在重连",
             "identity-conflict"=>"登录号码与已有账号绑定冲突。请切回原账号，或为新号码添加独立账号。","identity-unknown"=>"无法核对登录账号，已暂停收录","revoked"=>"手机已解除关联","busy"=>"设备被其他窗口占用","restricted"=>"账号不可用","runtime-missing"=>"登录组件缺失",
@@ -721,9 +721,9 @@ public sealed partial class PrivateDesk : UserControl
             if(active && ReferenceEquals(currentQr,qr))Qr.Source=bitmap;
         }catch{if(active && ReferenceEquals(currentQr,qr))Error("二维码显示失败，请重新登录。");}
     }
-    internal void StartLogin(){if(Account.Length>0 && !CrmStore.DemoMode)WsDeviceSession.ForPrivate(Account).ConnectInbox();}
+    internal void StartLogin(){if(Account.Length>0 && !CrmStore.DemoMode)BridgeGateway.Private(Account).Start();}
     private void ConnectClick(object sender,RoutedEventArgs e)=>StartLogin();
-    private void DisconnectClick(object sender,RoutedEventArgs e)=>WsDeviceSession.ForPrivate(Account).PauseInbox();
+    private void DisconnectClick(object sender,RoutedEventArgs e)=>BridgeGateway.Private(Account).Pause();
     private async void DiscoveryClick(object sender,RoutedEventArgs e)
     {
         bool enabled=AutoDiscover.IsChecked==true;var owner=Account;
@@ -733,14 +733,14 @@ public sealed partial class PrivateDesk : UserControl
                 PrimaryButtonText="启用",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
             if(await dialog.ShowAsync()!=ContentDialogResult.Primary){AutoDiscover.IsChecked=false;RenderControls();return;}
         }
-        try{await WsDeviceSession.ForPrivate(owner).SetDiscovery(enabled);}catch(Exception ex){Error(ex.Message);}
+        try{await BridgeGateway.Private(owner).SetDiscovery(enabled);}catch(Exception ex){Error(ex.Message);}
         RenderControls();
     }
     private async void AddClick(object sender,RoutedEventArgs e)
     {
         try{
             var owner=Account;var phone=CrmStore.Normalize(Peer.Text);
-            await WsDeviceSession.ForPrivate(owner).AddPeer(phone);
+            await BridgeGateway.Private(owner).AddPeer(phone);
             if(active && Account==owner){Peer.Text="";CategoryFilter.SelectedIndex=0;InboxView.SelectedIndex=0;NewPanel.Visibility=Visibility.Collapsed;Search.Text="";Feedback.IsOpen=false;RefreshThreads((owner,phone));}
         }catch(Exception ex){Error(ex.Message);}
     }
@@ -818,7 +818,7 @@ public sealed partial class PrivateDesk : UserControl
                 LocalChatChannel.Accept(key.Account,key.Phone,textId);
                 ClearDelivered(key,body);ResolveSend(key);
             }else{
-                await (SendOverride?.Invoke(key.Account,key.Phone,body)??WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body,textId));
+                await (SendOverride?.Invoke(key.Account,key.Phone,body)??BridgeGateway.Private(key.Account).SendText(key.Phone,body,textId));
                 CrmStore.Current.AdvanceMessageStatus(key.Account,key.Phone,textId,ChatStatus.Sent);
                 ClearDelivered(key,body);ResolveSend(key);
             }
@@ -839,7 +839,7 @@ public sealed partial class PrivateDesk : UserControl
     }
     private async void HistoryClick(object sender,RoutedEventArgs e)
     {
-        try{if(current!=null)await WsDeviceSession.ForPrivate(Account).RequestHistory(current.Phone);}catch(Exception ex){Error(ex.Message);}
+        try{if(current!=null)await BridgeGateway.Private(Account).RequestHistory(current.Phone);}catch(Exception ex){Error(ex.Message);}
     }
     private void OlderClick(object sender,RoutedEventArgs e){limit+=80;RenderTimeline();}
     private void CopyContactNumber(object sender,RoutedEventArgs e)
@@ -860,7 +860,7 @@ public sealed partial class PrivateDesk : UserControl
             if(LocalChatChannel.Enabled){
                 LocalChatChannel.Accept(bubble.Account,bubble.Phone,key);
             }else{
-                await WsDeviceSession.ForPrivate(bubble.Account).SendText(bubble.Phone,bubble.Body,key);
+                await BridgeGateway.Private(bubble.Account).SendText(bubble.Phone,bubble.Body,key);
                 CrmStore.Current.AdvanceMessageStatus(bubble.Account,bubble.Phone,key,ChatStatus.Sent);
             }
             ResolveSend(owner);
@@ -1005,7 +1005,7 @@ public sealed partial class PrivateDesk : UserControl
     private async Task<bool> DeliverForward(CrmStore.DeskThread target,string body)
     {
         if(string.IsNullOrWhiteSpace(body))return false;
-        var device=WsDeviceSession.ForPrivate(target.Account);
+        var device=BridgeGateway.Private(target.Account);
         if(!LocalChatChannel.Enabled && device.State!="online"){
             Error(Assistant(target.Account)+" 未连接，无法转发到 "+target.Title+"。");return false;
         }
