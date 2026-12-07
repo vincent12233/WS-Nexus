@@ -266,11 +266,15 @@
         <Border HorizontalAlignment="Center" CornerRadius="10" Padding="10,2" Margin="0,6,0,7" Background="{ThemeResource NexusSurfaceBrush}" Visibility="{Binding ShowDay}"><TextBlock Text="{Binding Day}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}"/></Border>
         <!-- Pin and copy appear while the pointer or keyboard focus is on a message; translation stays in the bubble. -->
         <Grid HorizontalAlignment="{Binding Alignment}" MaxWidth="620" Margin="2,3" Background="Transparent"
-              PointerEntered="ShowBubbleActions" PointerExited="HideBubbleActions" GotFocus="ShowBubbleActions" LostFocus="HideBubbleActions">
+              PointerEntered="ShowBubbleActions" PointerExited="HideBubbleActions" GotFocus="ShowBubbleActions" LostFocus="HideBubbleActions"
+              ContextRequested="BubbleContextRequested">
          <StackPanel Spacing="3">
           <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="{Binding Alignment}">
            <FontIcon Glyph="&#xE840;" FontSize="11" Foreground="{ThemeResource NexusAccentBrush}" VerticalAlignment="Center" Visibility="{Binding Pinned,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="已置顶"/>
+           <FontIcon Glyph="&#xE735;" FontSize="11" Foreground="{ThemeResource SystemFillColorCautionBrush}" VerticalAlignment="Center" Visibility="{Binding ShowStarred}" AutomationProperties.Name="已星标"/>
+           <FontIcon Glyph="&#xE72A;" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center" Visibility="{Binding ShowForwarded}" AutomationProperties.Name="已转发"/>
            <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center"/>
+           <TextBlock Text="已编辑" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center" Visibility="{Binding ShowEdited}" AutomationProperties.Name="已编辑"/>
            <FontIcon Glyph="{Binding TickGlyph}" FontSize="12" VerticalAlignment="Center" Foreground="{Binding TickBrush}"
                      Visibility="{Binding ShowTick,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="送达状态"/>
            <FontIcon Glyph="&#xE73E;" FontSize="12" VerticalAlignment="Center" Margin="-5,0,0,0" Foreground="{Binding TickBrush}"
@@ -280,9 +284,25 @@
            <StackPanel x:Name="BubbleActions" Orientation="Horizontal" Opacity="0">
             <Button Style="{StaticResource RowCommand}" Click="PinBubble" ToolTipService.ToolTip="{Binding PinAction}" AutomationProperties.Name="{Binding PinAction}"><FontIcon Glyph="{Binding PinGlyph}" FontSize="12"/></Button>
             <Button Style="{StaticResource RowCommand}" Visibility="{Binding ShowCopy}" AutomationProperties.Name="复制整条消息" ToolTipService.ToolTip="复制整条消息" Click="CopyBubble"><FontIcon Glyph="&#xE8C8;" FontSize="12"/></Button>
+            <Button Style="{StaticResource RowCommand}" Click="MoreBubble" ToolTipService.ToolTip="回复、转发、表情回应等" AutomationProperties.Name="更多消息操作"><FontIcon Glyph="&#xE712;" FontSize="12"/></Button>
            </StackPanel>
           </StackPanel>
-          <Border Background="{Binding Background}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Padding="13,8" CornerRadius="10"><StackPanel Spacing="4"><TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsTextSelectionEnabled="True"/><local:InlineChatTranslation/><local:ChatAttachmentView Visibility="{Binding ShowAttachment}"/></StackPanel></Border>
+          <Border Background="{Binding Background}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" Padding="13,8" CornerRadius="10"><StackPanel Spacing="4">
+           <!-- A quote stays a compact preview; the original is re-read on every render. -->
+           <Border Visibility="{Binding ShowQuote}" Background="{ThemeResource SubtleFillColorSecondaryBrush}" BorderThickness="3,0,0,0" BorderBrush="{ThemeResource NexusAccentBrush}" CornerRadius="4" Padding="7,3" AutomationProperties.Name="引用消息">
+            <StackPanel Spacing="1">
+             <TextBlock Text="{Binding ReplyAuthor}" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource NexusAccentBrush}"/>
+             <TextBlock Text="{Binding ReplyText}" FontSize="12" MaxLines="2" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource NexusSecondaryContentBrush}"/>
+            </StackPanel>
+           </Border>
+           <TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="{Binding ShowBody}"/>
+           <TextBlock Text="{Binding DeletedLabel}" FontSize="12" FontStyle="Italic" Foreground="{ThemeResource NexusSecondaryContentBrush}" Visibility="{Binding ShowDeleted}" AutomationProperties.Name="已删除消息"/>
+           <local:InlineChatTranslation/><local:ChatAttachmentView Visibility="{Binding ShowAttachment}"/></StackPanel></Border>
+          <!-- One pill carries everyone's reactions; mine use the accent border when I am in the list. -->
+          <Border HorizontalAlignment="{Binding Alignment}" Visibility="{Binding ShowReactions}" CornerRadius="10" Padding="7,1"
+                  Background="{ThemeResource NexusSurfaceBrush}" BorderThickness="1" BorderBrush="{ThemeResource NexusDividerBrush}" AutomationProperties.Name="表情回应">
+           <TextBlock Text="{Binding Reactions}" FontSize="12" Foreground="{ThemeResource NexusSecondaryContentBrush}" AutomationProperties.Name="表情回应内容"/>
+          </Border>
          </StackPanel>
         </Grid>
        </StackPanel></DataTemplate></ListView.ItemTemplate>
@@ -294,6 +314,16 @@
      </Grid>
      <!-- Per-conversation send outcome. It stays until the user resolves it, unlike the transient feedback bar. -->
      <StackPanel Grid.Row="2" Padding="12,0,12,4" Spacing="4">
+      <Grid x:Name="MultiBar" Visibility="Collapsed" ColumnSpacing="8" Padding="10,4" CornerRadius="6" Background="{ThemeResource NexusSelectedSurfaceBrush}" AutomationProperties.Name="批量消息操作">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <TextBlock x:Name="MultiCount" VerticalAlignment="Center" FontSize="12" Text="选择要操作的消息"/>
+       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+        <Button Content="转发" Click="ForwardSelected" Padding="9,3" AutomationProperties.Name="转发所选消息"/>
+        <Button Content="复制" Click="CopySelected" Padding="9,3" AutomationProperties.Name="复制所选消息"/>
+        <Button Content="删除" Click="DeleteSelected" Padding="9,3" AutomationProperties.Name="删除所选消息"/>
+        <Button Content="取消" Click="CancelMultiSelect" Padding="9,3" AutomationProperties.Name="退出多选"/>
+       </StackPanel>
+      </Grid>
       <InfoBar x:Name="SendNotice" IsOpen="False" Closed="SendNoticeClosed" AutomationProperties.Name="发送结果">
        <InfoBar.ActionButton><Button x:Name="SendNoticeAction" Click="SendNoticeActionClick"/></InfoBar.ActionButton>
       </InfoBar>
@@ -307,21 +337,33 @@
       <Thumb.Template><ControlTemplate TargetType="Thumb"><Grid Background="Transparent"><Border Height="3" Width="36" CornerRadius="2" Background="{ThemeResource NexusDividerBrush}"/></Grid></ControlTemplate></Thumb.Template>
      </Thumb>
      <Grid Grid.Row="4" ColumnSpacing="8" RowSpacing="4" Padding="14,8,14,10" BorderThickness="0,1,0,0" BorderBrush="{ThemeResource NexusDividerBrush}" Background="{ThemeResource NexusSurfaceBrush}"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
-      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="2,0,0,0">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <!-- The reply banner stays above the tools so the quoted message is visible while typing. -->
+      <Grid x:Name="ReplyBanner" Grid.ColumnSpan="2" Visibility="Collapsed" ColumnSpacing="8" Padding="8,3" CornerRadius="6" Background="{ThemeResource NexusSelectedSurfaceBrush}" AutomationProperties.Name="正在回复">
+       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+       <StackPanel Orientation="Horizontal" Spacing="7">
+        <Rectangle Width="3" Height="28" Fill="{ThemeResource NexusAccentBrush}" RadiusX="1.5" RadiusY="1.5"/>
+        <StackPanel VerticalAlignment="Center" Spacing="1">
+         <TextBlock x:Name="ReplyBannerAuthor" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource NexusAccentBrush}"/>
+         <TextBlock x:Name="ReplyBannerText" FontSize="12" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource NexusSecondaryContentBrush}"/>
+        </StackPanel>
+       </StackPanel>
+       <Button Grid.Column="1" Style="{StaticResource RowCommand}" Click="CancelReply" ToolTipService.ToolTip="取消回复" AutomationProperties.Name="取消回复"><FontIcon Glyph="&#xE711;" FontSize="11"/></Button>
+      </Grid>
+      <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="2,0,0,0">
        <Ellipse x:Name="ComposerDot" Width="8" Height="8" VerticalAlignment="Center"/>
        <TextBlock x:Name="ComposerOwner" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12"/>
        <TextBlock x:Name="ComposerState" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{ThemeResource SystemFillColorCautionBrush}" AutomationProperties.LiveSetting="Polite"/>
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="4">
        <Button x:Name="Reconnect" Content="恢复连接" Visibility="Collapsed" Click="ConnectClick"/>
        <Button x:Name="Attach" ToolTipService.ToolTip="发送附件或录音" AutomationProperties.Name="发送附件或录音"><FontIcon Glyph="&#xE723;" FontSize="15"/>
         <Button.Flyout><MenuFlyout><MenuFlyoutItem Text="图片" Tag="image" Click="PickMediaClick"/><MenuFlyoutItem Text="文件" Tag="document" Click="PickMediaClick"/><MenuFlyoutItem Text="语音文件" Tag="audio" Click="PickMediaClick"/><MenuFlyoutSeparator/><MenuFlyoutItem Text="录制语音…" Click="RecordVoiceClick"/></MenuFlyout></Button.Flyout>
        </Button>
       <Button x:Name="TranslateDraft" Content="翻译草稿" Click="TranslateComposer" Padding="8,3" ToolTipService.ToolTip="将草稿翻译成发送语言，可编辑后发送；原文可还原"/>
       <Button x:Name="Phrases" Content="常用回复" Click="PhrasesClick" Padding="8,3" AutomationProperties.Name="当前账号常用回复"/></StackPanel>
-      <TextBox Grid.Row="1" x:Name="Draft" AcceptsReturn="True" MaxLength="16000" VerticalAlignment="Stretch" TextWrapping="Wrap" PlaceholderText="写消息…  Enter 发送，Shift+Enter 换行" TextChanged="DraftChanged"/>
-      <Button Grid.Column="1" VerticalAlignment="Bottom" x:Name="Send" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="发送" Click="SendClick" Grid.Row="1" ToolTipService.ToolTip="Enter 发送，Shift+Enter 换行"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock x:Name="SendLabel" Text="发送"/></StackPanel></Button>
+      <TextBox Grid.Row="2" x:Name="Draft" AcceptsReturn="True" MaxLength="16000" VerticalAlignment="Stretch" TextWrapping="Wrap" PlaceholderText="写消息…  Enter 发送，Shift+Enter 换行" TextChanged="DraftChanged"/>
+      <Button Grid.Column="1" VerticalAlignment="Bottom" x:Name="Send" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="发送" Click="SendClick" Grid.Row="2" ToolTipService.ToolTip="Enter 发送，Shift+Enter 换行"><StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Width="15" Height="15" local:ModuleIcon.Design="ChatSend"/><TextBlock x:Name="SendLabel" Text="发送"/></StackPanel></Button>
      </Grid>
     </Grid>
     <Grid x:Name="ClosedConversation" Visibility="Collapsed" Background="{ThemeResource NexusCanvasBrush}">

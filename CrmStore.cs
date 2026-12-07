@@ -77,6 +77,7 @@ internal sealed partial class CrmStore
             // The creation marker is appended after v28 so existing databases keep their data untouched.
             if(version<29)Write(target=>Run(target,CustomerBirthSchema));
             if(version<30)Write(target=>Run(target,MessageStatusSchema));
+            if(version<31)Write(target=>Run(target,MessageActionsSchema));
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
             resetGeneration=ReadResetGeneration(db);

@@ -21,15 +21,33 @@ public sealed partial class PrivateDesk : UserControl
         public string Translation {get;init;}="";
         // Delivery state for my own bubbles: clock, one tick, two ticks, blue ticks, or a red retry.
         public string Status {get;init;}="";
+        // Message-level state: a quoted reply, an edited or revoked body, a star, and reactions.
+        public string ReplyAuthor {get;init;}="";
+        public string ReplyText {get;init;}="";
+        public bool Deleted {get;init;}
+        public string DeletedScope {get;init;}="";
+        public bool Edited {get;init;}
+        public bool Starred {get;init;}
+        public bool Forwarded {get;init;}
+        public string Reactions {get;init;}="";
+        public string MyReactions {get;init;}="";
         public bool Outgoing => Alignment==HorizontalAlignment.Right;
         public bool ShowTick => Outgoing;
         public bool ShowDoubleTick => Outgoing && Status is ChatStatus.Delivered or ChatStatus.Read;
-        public bool CanRetry => Outgoing && Status==ChatStatus.Failed;
+        public bool CanRetry => Outgoing && Status==ChatStatus.Failed && !Deleted;
         public string TickGlyph => Status switch{ChatStatus.Sending=>"",ChatStatus.Failed=>"",_=>""};
         public Microsoft.UI.Xaml.Media.Brush TickBrush => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
             Status==ChatStatus.Read?"NexusAccentBrush":Status==ChatStatus.Failed?"SystemFillColorCriticalBrush":"NexusSecondaryContentBrush"];
-        public Visibility ShowCopy=>Body.Length>0?Visibility.Visible:Visibility.Collapsed;
-        public Visibility ShowAttachment=>Kind.Length==0?Visibility.Collapsed:Visibility.Visible;
+        public string DeletedLabel => DeletedScope=="所有设备"?"你已删除这条消息":"此消息已删除";
+        public Visibility ShowQuote => ReplyText.Length>0 && !Deleted?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowBody => !Deleted && Body.Length>0?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowDeleted => Deleted?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowEdited => Edited && !Deleted?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowStarred => Starred?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowForwarded => Forwarded?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowReactions => Reactions.Length>0?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowCopy => !Deleted && Body.Length>0?Visibility.Visible:Visibility.Collapsed;
+        public Visibility ShowAttachment => !Deleted && Kind.Length>0?Visibility.Visible:Visibility.Collapsed;
         public Visibility ShowDay=>Day.Length==0?Visibility.Collapsed:Visibility.Visible;
         public Microsoft.UI.Xaml.Media.Brush Background=>(Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
             Alignment==HorizontalAlignment.Right?"NexusSelectedSurfaceBrush":"NexusSurfaceBrush"];
@@ -381,6 +399,7 @@ public sealed partial class PrivateDesk : UserControl
     {
         if(!active)return;
         GroupDesk.ClosePane();
+        ClearReply();ExitMultiSelect();
         ChatAreaChanged?.Invoke(false);
         StopChatTranslation();
         profileGeneration++;profileOwner=profilePhone=null;contactOriginal=null;portraitViewer?.Close();
@@ -399,6 +418,8 @@ public sealed partial class PrivateDesk : UserControl
             .Any(p=>p.IsOpen && p.Child is not ToolTip))return;
         args.Handled=true;
         if(IsGroupLane){GroupDesk.Deselect();return;}
+        if(multiSelect){ExitMultiSelect();return;}
+        if(replyKey.Length>0){ClearReply();return;}
         if(current==null)return;
         conversationDismissed=true;
         updating=true;
@@ -533,6 +554,7 @@ public sealed partial class PrivateDesk : UserControl
         updating=true;current=item;
         if(!same){
             dialogueCancel?.Cancel();dialogueKey="";
+            ClearReply();ExitMultiSelect();
             StopChatTranslation();draftTranslation=null;PinsView.IsChecked=false;PinsView.Visibility=Visibility.Collapsed;
             limit=80;findQuery="";FindTerm.Text="";FindToggle.IsChecked=false;FindBar.Visibility=Visibility.Collapsed;
             Draft.Text=item==null?"":drafts.TryGetValue((item.Account,item.Phone),out var draft)?draft:
@@ -592,13 +614,22 @@ public sealed partial class PrivateDesk : UserControl
         EmptyTimelineLabel.Text=searching?"没有找到包含此关键词的消息":"此会话暂无本地文字";
         Older.IsEnabled=rows.Length>limit;Older.Visibility=Older.IsEnabled?Visibility.Visible:Visibility.Collapsed;
         DateTime? lastDate=null;
+        // Quotes are read once for the whole window so an edit or deletion of the original shows through.
+        var quotes=CrmStore.Current.ReplyPreviews(thread.Account,thread.Phone,
+            rows.Where(r=>r.ReplyTo.Length>0).Select(r=>r.ReplyTo).Distinct().ToArray());
         var bubbles=rows.TakeLast(limit).Select(row=>{
             var at=DateTimeOffset.Parse(row.At).LocalDateTime;
             var day=lastDate==at.Date?"":at.Date==DateTime.Today?"今天":at.ToString("yyyy-MM-dd");
             lastDate=at.Date;
             bool outgoing=row.Direction=="发件";
+            bool quoted=row.ReplyTo.Length>0;
+            quotes.TryGetValue(row.ReplyTo,out var quote);
             return new Bubble(row.Body,(outgoing?"我":"对方")+" · "+at.ToString("HH:mm"),
-                outgoing?HorizontalAlignment.Right:HorizontalAlignment.Left,day,thread.Account,thread.Phone,row.Key,row.Kind,row.Name,row.Mime){MessageId=row.Id,Pinned=row.Pinned,Translation=row.Translation,Status=row.Status};
+                outgoing?HorizontalAlignment.Right:HorizontalAlignment.Left,day,thread.Account,thread.Phone,row.Key,row.Kind,row.Name,row.Mime){
+                MessageId=row.Id,Pinned=row.Pinned,Translation=row.Translation,Status=row.Status,
+                ReplyAuthor=quoted?quote.Author:"",ReplyText=quoted?(quote.Text.Length>0?quote.Text:"原消息不可用"):"",
+                Deleted=row.Deleted,DeletedScope=row.DeletedScope,Edited=row.Edited,
+                Starred=row.Starred,Forwarded=row.Forwarded,Reactions=row.Reactions,MyReactions=row.MyReactions};
         }).ToArray();
         bool followLatest=Timeline.ItemsSource==null;
         if(Timeline.ItemsSource is System.Collections.ObjectModel.ObservableCollection<Bubble> previous){
@@ -778,6 +809,10 @@ public sealed partial class PrivateDesk : UserControl
         try{
             // The bubble appears at once, so a slow bridge or a refused send still shows what happened.
             CrmStore.Current.BeginOutgoingText(key.Account,key.Phone,textId,body);
+            if(replyKey.Length>0){
+                CrmStore.Current.SetMessageReply(key.Account,key.Phone,textId,replyKey);
+                ClearReply();
+            }
             RenderTimeline();
             if(LocalChatChannel.Enabled){
                 LocalChatChannel.Accept(key.Account,key.Phone,textId);
@@ -833,6 +868,215 @@ public sealed partial class PrivateDesk : UserControl
             CrmStore.Current.AdvanceMessageStatus(bubble.Account,bubble.Phone,key,ChatStatus.Failed);
             ReportSendFailure(owner,current?.Title??bubble.Phone,bubble.Body,ex,media:false);
         }finally{sending.Remove(owner);RenderControls();RenderTimeline();}
+    }
+    private static readonly string[] ReactionChoices={"👍","❤️","😂","😮","😢","🙏"};
+    private string replyKey="";
+    private bool multiSelect;
+    private void BubbleContextRequested(UIElement sender,Microsoft.UI.Xaml.Input.ContextRequestedEventArgs args)
+    {
+        if(sender is not FrameworkElement {DataContext:Bubble bubble})return;
+        var menu=new MenuFlyout();PopulateBubbleMenu(menu,bubble);
+        var options=new Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions();
+        if(args.TryGetPosition(sender,out var point))options.Position=point;
+        args.Handled=true;
+        menu.ShowAt(sender,options);
+    }
+    private void MoreBubble(object sender,RoutedEventArgs e)
+    {
+        if(sender is not Button {DataContext:Bubble bubble} anchor)return;
+        var menu=new MenuFlyout();PopulateBubbleMenu(menu,bubble);menu.ShowAt(anchor);
+    }
+    private void PopulateBubbleMenu(MenuFlyout menu,Bubble bubble)
+    {
+        menu.Items.Clear();
+        bool mine=bubble.Outgoing;
+        // Rewriting or revoking a message needs the phone to accept it; a real session cannot yet forward that.
+        bool rewrite=LocalChatChannel.Enabled && !bubble.Deleted;
+        void Add(string text,string glyph,Action? action=null,bool enabled=true,string? why=null)
+        {
+            var item=new MenuFlyoutItem{Text=text,IsEnabled=enabled};
+            if(glyph.Length>0)item.Icon=new FontIcon{Glyph=glyph};
+            if(!enabled && why!=null)ToolTipService.SetToolTip(item,why);
+            if(action!=null)item.Click+=(_,_)=>action();
+            menu.Items.Add(item);
+        }
+        if(!bubble.Deleted){
+            Add("回复","",()=>BeginReply(bubble));
+            Add("转发","",()=>_=ForwardTexts(new[]{bubble.Body}),bubble.Body.Length>0,"这条消息没有可转发的文字");
+            Add(bubble.Starred?"取消星标":"星标","",()=>ToggleStar(bubble));
+            Add("复制文字","",()=>CopyChatText(bubble.Body,"消息已复制"),bubble.Body.Length>0);
+            var reactions=new MenuFlyoutSubItem{Text="表情回应"};
+            foreach(var emoji in ReactionChoices){
+                string chosen=emoji;
+                var item=new MenuFlyoutItem{Text=chosen};
+                item.Click+=(_,_)=>React(bubble,chosen);
+                reactions.Items.Add(item);
+            }
+            menu.Items.Add(reactions);
+        }
+        if(mine && !bubble.Deleted){
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Add("编辑","",()=>_=EditBubble(bubble),rewrite,rewrite?null:"真实会话暂不支持编辑");
+        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        Add("仅在本机删除","",()=>DeleteBubble(bubble,false));
+        if(mine && !bubble.Deleted)
+            Add("对所有设备删除","",()=>DeleteBubble(bubble,true),rewrite,rewrite?null:"真实会话暂不支持撤回");
+        if(!multiSelect){
+            menu.Items.Add(new MenuFlyoutSeparator());
+            Add("选择消息","",EnterMultiSelect);
+        }
+    }
+    private void BeginReply(Bubble bubble)
+    {
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone || bubble.Deleted)return;
+        replyKey=bubble.Key;
+        ReplyBannerAuthor.Text="回复 "+(bubble.Outgoing?"我":"对方");
+        ReplyBannerText.Text=bubble.Body.Length>120?bubble.Body[..120]+"…":bubble.Body;
+        ReplyBanner.Visibility=Visibility.Visible;
+        Draft.Focus(FocusState.Programmatic);
+    }
+    private void CancelReply(object sender,RoutedEventArgs e)=>ClearReply();
+    private void ClearReply()
+    {
+        replyKey="";
+        ReplyBannerAuthor.Text=ReplyBannerText.Text="";
+        ReplyBanner.Visibility=Visibility.Collapsed;
+    }
+    private void ToggleStar(Bubble bubble)
+    {
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        try{
+            CrmStore.Current.SetMessageStar(bubble.Account,bubble.Phone,bubble.Key,!bubble.Starred);
+            RenderTimeline();
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=bubble.Starred?"已取消星标":"已加星标";Feedback.ShowBriefly();
+        }catch(Exception ex){Error(ex.Message);}
+    }
+    private void React(Bubble bubble,string emoji)
+    {
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        try{
+            bool added=CrmStore.Current.ToggleReaction(bubble.Account,bubble.Phone,bubble.Key,emoji);
+            RenderTimeline();
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=added?"已添加回应 "+emoji:"已移除回应 "+emoji;Feedback.ShowBriefly();
+        }catch(Exception ex){Error(ex.Message);}
+    }
+    private void DeleteBubble(Bubble bubble,bool everyone)
+    {
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        try{
+            CrmStore.Current.DeleteMessage(bubble.Account,bubble.Phone,bubble.Key,everyone);
+            if(replyKey==bubble.Key)ClearReply();
+            RenderTimeline();ReloadThreads(false);
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=everyone?"已对所有设备删除这条消息":"已在本机删除这条消息";Feedback.ShowBriefly();
+        }catch(Exception ex){Error(ex.Message);}
+    }
+    private async Task EditBubble(Bubble bubble)
+    {
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        var box=new TextBox{Text=bubble.Body,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MaxLength=16000,MinWidth=320,Height=140};
+        var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="编辑消息",Content=box,PrimaryButtonText="保存",CloseButtonText="取消",DefaultButton=ContentDialogButton.Primary};
+        if(await dialog.ShowAsync()!=ContentDialogResult.Primary)return;
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        try{
+            CrmStore.Current.EditMessage(bubble.Account,bubble.Phone,bubble.Key,box.Text);
+            if(replyKey==bubble.Key)ReplyBannerText.Text=box.Text.Length>120?box.Text[..120]+"…":box.Text;
+            RenderTimeline();ReloadThreads(false);
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message="消息已更新";Feedback.ShowBriefly();
+        }catch(Exception ex){Error(ex.Message);}
+    }
+    // Forwarding copies the text into another conversation as a new outgoing message, marked as forwarded.
+    private async Task ForwardTexts(string[] texts)
+    {
+        if(!active || current==null || texts.Length==0)return;
+        var targets=threadCache.Where(t=>assistantNames.ContainsKey(t.Account)).ToArray();
+        if(targets.Length==0){Error("暂无可转发的会话。");return;}
+        var picker=new ComboBox{MinWidth=320,ItemsSource=targets.Select(t=>t.Title+" · "+Assistant(t.Account)+" · "+t.Phone).ToArray(),SelectedIndex=0};
+        var dialog=new ContentDialog{XamlRoot=XamlRoot,Title=texts.Length==1?"转发消息":"转发 "+texts.Length+" 条消息",
+            Content=picker,PrimaryButtonText="发送",CloseButtonText="取消",DefaultButton=ContentDialogButton.Primary};
+        if(await dialog.ShowAsync()!=ContentDialogResult.Primary || !active || picker.SelectedIndex<0)return;
+        var target=targets[picker.SelectedIndex];
+        int done=0;
+        foreach(var text in texts)if(await DeliverForward(target,text))done++;
+        if(done>0){
+            Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已转发 {done} 条消息到 {target.Title}";Feedback.ShowBriefly();
+        }
+    }
+    private async Task<bool> DeliverForward(CrmStore.DeskThread target,string body)
+    {
+        if(string.IsNullOrWhiteSpace(body))return false;
+        var device=WsDeviceSession.ForPrivate(target.Account);
+        if(!LocalChatChannel.Enabled && device.State!="online"){
+            Error(Assistant(target.Account)+" 未连接，无法转发到 "+target.Title+"。");return false;
+        }
+        string id=WsDeviceSession.NewTextId();
+        try{
+            CrmStore.Current.BeginOutgoingText(target.Account,target.Phone,id,body);
+            CrmStore.Current.SetMessageForwarded(target.Account,target.Phone,id);
+            if(LocalChatChannel.Enabled)LocalChatChannel.Accept(target.Account,target.Phone,id);
+            else{
+                await device.SendText(target.Phone,body,id);
+                CrmStore.Current.AdvanceMessageStatus(target.Account,target.Phone,id,ChatStatus.Sent);
+            }
+            if(active && current!=null && current.Account==target.Account && current.Phone==target.Phone)RenderTimeline();
+            return true;
+        }catch(Exception ex){
+            CrmStore.Current.AdvanceMessageStatus(target.Account,target.Phone,id,ChatStatus.Failed);
+            Error("转发到 "+target.Title+" 失败："+ex.Message);return false;
+        }
+    }
+    private Bubble[] SelectedBubbles=>Timeline.SelectedItems.OfType<Bubble>().ToArray();
+    private void EnterMultiSelect()
+    {
+        if(!active || current==null)return;
+        multiSelect=true;
+        Timeline.SelectionMode=ListViewSelectionMode.Multiple;
+        Timeline.SelectionChanged-=MultiSelectionChanged;
+        Timeline.SelectionChanged+=MultiSelectionChanged;
+        MultiBar.Visibility=Visibility.Visible;
+        UpdateMultiCount();
+    }
+    private void UpdateMultiCount()=>MultiCount.Text=Timeline.SelectedItems.Count==0?"点选要操作的消息":$"已选择 {Timeline.SelectedItems.Count} 条";
+    private void MultiSelectionChanged(object sender,SelectionChangedEventArgs e){if(multiSelect)UpdateMultiCount();}
+    private void ExitMultiSelect()
+    {
+        if(!multiSelect)return;
+        multiSelect=false;
+        Timeline.SelectionChanged-=MultiSelectionChanged;
+        Timeline.SelectedItems.Clear();
+        Timeline.SelectionMode=ListViewSelectionMode.None;
+        MultiBar.Visibility=Visibility.Collapsed;
+    }
+    private void CancelMultiSelect(object sender,RoutedEventArgs e)=>ExitMultiSelect();
+    private void CopySelected(object sender,RoutedEventArgs e)
+    {
+        var texts=SelectedBubbles.Where(b=>!b.Deleted && b.Body.Length>0).Select(b=>b.Body).ToArray();
+        if(texts.Length==0){Error("所选消息没有可复制的文字。");return;}
+        CopyChatText(string.Join("\n\n",texts),texts.Length==1?"消息已复制":$"已复制 {texts.Length} 条消息");
+    }
+    private async void DeleteSelected(object sender,RoutedEventArgs e)
+    {
+        var chosen=SelectedBubbles;
+        if(chosen.Length==0){Error("请先选择消息。");return;}
+        var dialog=new ContentDialog{XamlRoot=XamlRoot,Title=$"在本机删除 {chosen.Length} 条消息？",
+            Content="这些消息只会从本机隐藏，对方的聊天记录不受影响。",
+            PrimaryButtonText="删除",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
+        if(await dialog.ShowAsync()!=ContentDialogResult.Primary || !active || current==null)return;
+        var thread=current;int done=0,failed=0;
+        foreach(var bubble in chosen){
+            try{CrmStore.Current.DeleteMessage(thread.Account,thread.Phone,bubble.Key,false);done++;}
+            catch(Exception){failed++;}
+        }
+        ExitMultiSelect();RenderTimeline();ReloadThreads(false);
+        if(failed>0)Error($"已在本机删除 {done} 条消息，{failed} 条未能删除。");
+        else{Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已在本机删除 {done} 条消息";Feedback.ShowBriefly();}
+    }
+    private async void ForwardSelected(object sender,RoutedEventArgs e)
+    {
+        var texts=SelectedBubbles.Where(b=>!b.Deleted && b.Body.Length>0).Select(b=>b.Body).ToArray();
+        if(texts.Length==0){Error("所选消息没有可转发的文字。");return;}
+        await ForwardTexts(texts);
+        if(active)ExitMultiSelect();
     }
     private void CopyBubble(object sender,RoutedEventArgs e)
     {

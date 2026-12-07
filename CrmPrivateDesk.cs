@@ -103,6 +103,16 @@ internal sealed partial class CrmStore
         internal bool Pinned {get;init;}
         internal string Translation {get;init;}="";
         internal string Status {get;init;}="";
+        internal string ReplyTo {get;init;}="";
+        internal string DeletedAt {get;init;}="";
+        internal string DeletedScope {get;init;}="";
+        internal string EditedAt {get;init;}="";
+        internal bool Starred {get;init;}
+        internal bool Forwarded {get;init;}
+        internal string Reactions {get;init;}="";
+        internal string MyReactions {get;init;}="";
+        internal bool Deleted=>DeletedAt.Length>0;
+        internal bool Edited=>EditedAt.Length>0;
     }
     private const string ThreadPinKey="'chat.pin.thread/'||quote(s.account)||'/'||quote(s.phone)";
     private const string MessagePinKey="'chat.pin.message/'||quote(m.account)||'/'||quote(m.phone)||'/'||quote(m.source_id)";
@@ -112,13 +122,19 @@ internal sealed partial class CrmStore
         """;
     private const string DeskRows=$"""
         SELECT m.source_id,m.body,m.direction,m.at,COALESCE(p.kind,''),COALESCE(p.name,''),COALESCE(p.mime,''),m.id,
-               pin.name IS NOT NULL,{SavedTranslationSql},m.status
+               pin.name IS NOT NULL,{SavedTranslationSql},m.status,m.reply_to,m.deleted_at,m.deleted_scope,m.edited_at,
+               m.starred,m.forwarded,
+               COALESCE((SELECT group_concat(emoji,' ') FROM reaction r WHERE r.message_id=m.id),''),
+               COALESCE((SELECT group_concat(emoji,' ') FROM reaction r WHERE r.message_id=m.id AND r.author='我'),'')
         FROM message m LEFT JOIN private_media p ON p.message_id=m.id
         LEFT JOIN preference pin ON pin.name={MessagePinKey}
-        WHERE m.account=$p0 AND m.phone=$p1
+        WHERE m.account=$p0 AND m.phone=$p1 AND m.deleted_scope<>'仅本机'
         """+" ";
     private static DeskMessage DeskRow(string[] x)=>new(x[0],x[1],x[2],x[3],x[4],x[5],x[6]){
-        Id=long.Parse(x[7]),Pinned=x[8]=="1",Translation=x[9],Status=x.Length>10?x[10]:""};
+        Id=long.Parse(x[7]),Pinned=x[8]=="1",Translation=x[9],Status=x.Length>10?x[10]:"",
+        ReplyTo=x.Length>11?x[11]:"",DeletedAt=x.Length>12?x[12]:"",DeletedScope=x.Length>13?x[13]:"",
+        EditedAt=x.Length>14?x[14]:"",Starred=x.Length>15 && x[15]=="1",Forwarded=x.Length>16 && x[16]=="1",
+        Reactions=x.Length>17?x[17]:"",MyReactions=x.Length>18?x[18]:""};
 
     internal void SetChatPin(string account,string phone,string? source,bool enabled)=>Write(db=>{
         CheckPrivatePeer(db,account,phone);
@@ -134,7 +150,7 @@ internal sealed partial class CrmStore
         using var db=Open(readOnly:true);
         CheckPrivatePeer(db,account,phone);
         return Scalar(db,"""
-            SELECT body FROM message WHERE id=$p0 AND account=$p1 AND phone=$p2 AND body<>''
+            SELECT body FROM message WHERE id=$p0 AND account=$p1 AND phone=$p2 AND body<>'' AND deleted_at=''
               AND NOT EXISTS(SELECT 1 FROM private_media WHERE message_id=$p0)
             """,id,account,phone) as string ?? throw new InvalidOperationException("这条文字消息已不可用。");
     }
@@ -146,7 +162,7 @@ internal sealed partial class CrmStore
             SELECT count(*) OVER(),substr(m.body,1,80) FROM preference p CROSS JOIN message m
             WHERE p.name>=('chat.pin.message/'||quote($p0)||'/'||quote($p1)||'/')
               AND p.name<('chat.pin.message/'||quote($p0)||'/'||quote($p1)||'0')
-              AND m.account=$p0 AND m.phone=$p1 AND m.source_id=p.value AND m.body<>''
+              AND m.account=$p0 AND m.phone=$p1 AND m.source_id=p.value AND m.body<>'' AND m.deleted_at=''
             ORDER BY p.rowid DESC LIMIT 1
             """,account,phone).FirstOrDefault();
         return row==null?(0,""):(int.Parse(row[0]),row[1]);
@@ -303,12 +319,12 @@ internal sealed partial class CrmStore
             SELECT phone,group_concat(DISTINCT CASE state WHEN 1 THEN '在群' WHEN 2 THEN '已退群' ELSE '已移除' END) AS states
             FROM unlinked_groups WHERE position=1 GROUP BY phone
         )
-        SELECT s.account,s.phone,COALESCE(NULLIF(c.name,''),d.name,''),COALESCE(substr(m.body,1,70),''),MAX(COALESCE(m.at,''),COALESCE(d.last_seen,'')),
+        SELECT s.account,s.phone,COALESCE(NULLIF(c.name,''),d.name,''),COALESCE(CASE WHEN m.deleted_at<>'' THEN '此消息已删除' ELSE substr(m.body,1,70) END,''),MAX(COALESCE(m.at,''),COALESCE(d.last_seen,'')),
                COALESCE(m.direction,''),COALESCE(substr(trim(dr.body),1,70),''),
                trim(COALESCE((SELECT group_concat(DISTINCT state) FROM customer_group_state WHERE customer_id=c.id),'')||','||COALESCE(u.states,''),','),
                COALESCE(c.active,0),COALESCE((SELECT group_concat(DISTINCT e.kind) FROM entry e WHERE e.customer_id=c.id AND NOT {RemovedLedgerPredicate}),''),
                COALESCE(c.id,0),COALESCE(photo.at,''),pin.name IS NOT NULL,
-               CASE WHEN m.body<>'' AND NOT EXISTS(SELECT 1 FROM private_media WHERE message_id=m.id) THEN m.id ELSE 0 END,
+               CASE WHEN m.body<>'' AND m.deleted_at='' AND NOT EXISTS(SELECT 1 FROM private_media WHERE message_id=m.id) THEN m.id ELSE 0 END,
                {SavedTranslationSql},
                (SELECT count(*) FROM inbox_unread u WHERE u.account=s.account AND u.peer=s.phone),
                COALESCE((SELECT max(seq) FROM inbox_unread u WHERE u.account=s.account AND u.peer=s.phone),0)
@@ -319,7 +335,7 @@ internal sealed partial class CrmStore
         LEFT JOIN unlinked_labels u ON u.phone=s.phone
         LEFT JOIN avatar photo ON photo.customer_id=c.id
         LEFT JOIN preference pin ON pin.name={ThreadPinKey}
-        LEFT JOIN message m ON m.id=(SELECT id FROM message WHERE account=s.account AND phone=s.phone ORDER BY at DESC,id DESC LIMIT 1)
+        LEFT JOIN message m ON m.id=(SELECT id FROM message WHERE account=s.account AND phone=s.phone AND deleted_scope<>'仅本机' ORDER BY at DESC,id DESC LIMIT 1)
         WHERE NOT EXISTS(SELECT 1 FROM disabled_account d WHERE d.name=s.account) AND NOT EXISTS(SELECT 1 FROM excluded e WHERE e.phone=s.phone)
         AND NOT EXISTS(SELECT 1 FROM customer p JOIN archived ar ON ar.customer_id=p.id WHERE p.phone=s.phone)
         ORDER BY (pin.name IS NOT NULL) DESC,5 DESC,m.id DESC,s.account,s.phone
@@ -381,7 +397,7 @@ internal sealed partial class CrmStore
         CheckPrivatePeer(account,phone);
         var query=term.Trim();
         if(query.Length==0)return [];
-        return Query(DeskRows+(pinnedOnly?"AND pin.name IS NOT NULL ":"")+"AND instr(lower(m.body),lower($p2))>0 ORDER BY m.at DESC,m.id DESC LIMIT $p3",account,phone,query,limit).Reverse().Select(DeskRow).ToArray();
+        return Query(DeskRows+(pinnedOnly?"AND pin.name IS NOT NULL ":"")+"AND m.deleted_at='' AND instr(lower(m.body),lower($p2))>0 ORDER BY m.at DESC,m.id DESC LIMIT $p3",account,phone,query,limit).Reverse().Select(DeskRow).ToArray();
     }
     internal DeskMessage[] PrivateTimeline(string account,string phone,int limit,bool pinnedOnly=false){
         CheckPrivatePeer(account,phone);
