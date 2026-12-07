@@ -346,6 +346,9 @@ public sealed partial class GroupWorkspace : UserControl
             SortRoster.IsChecked=view.Descending;
             offset=view.Offset;drill=view.Drill;
             AttentionOnly.IsChecked=Account.Length>0 && CrmStore.Current.Preference("ws.group.attention/"+Account,"")=="1";
+            VipFilter.SelectedIndex=Account.Length>0
+                && int.TryParse(CrmStore.Current.Preference("ws.group.vip/"+Account,""),NumberStyles.Integer,CultureInfo.InvariantCulture,out var vip)
+                && vip>=0 && vip<VipFilter.Items.Count?vip:0;
             GroupSort.SelectedIndex=Account.Length>0
                 && int.TryParse(CrmStore.Current.Preference("ws.group.sort/"+Account,""),NumberStyles.Integer,CultureInfo.InvariantCulture,out var sort)
                 && sort>=0 && sort<GroupSort.Items.Count?sort:0;
@@ -473,6 +476,7 @@ public sealed partial class GroupWorkspace : UserControl
         StatusPicker.Visibility=Profile.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
         ReadFilter.Visibility=Visibility.Collapsed;EventFilter.Visibility=tab==1?Visibility.Visible:Visibility.Collapsed;
         TimeFilter.Visibility=EventFilter.Visibility;
+        VipFilter.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
         ReadBack.Visibility=Visibility.Collapsed;EventFilter.SelectedIndex=0;TimeFilter.SelectedIndex=0;ReadFilter.SelectedIndex=0;
         Pager.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
         PageChanged?.Invoke();
@@ -503,11 +507,12 @@ public sealed partial class GroupWorkspace : UserControl
             var message=drill;string condition=Tab==1?EventFilter.SelectedItem as string??"":ReadFilter.SelectedItem as string??"";
             if(condition=="全部")condition="";var key=Search.Text.Trim();int status=StatusPicker.SelectedIndex,start=offset;bool descending=SortRoster.IsChecked==true;
             int timeFilter=Tab==1?TimeFilter.SelectedIndex:0;
+            int vip=Tab==0?VipFilter.SelectedIndex:0;
             var memberId=memberScope?.Id??0;
             var identity=memberScope?.Identity??"";
             bool targets=tab==2 && message.Length>0;
             var (data,summary)=await Task.Run(()=>{
-                var rows=ReadDetails(account,group,tab,query.Token,key,status,start,descending,message,condition,memberId,identity,timeFilter);
+                var rows=ReadDetails(account,group,tab,query.Token,key,status,start,descending,message,condition,memberId,identity,timeFilter,vip);
                 var tracking=targets?CrmStore.Current.TrackingSummary(account,group,query.Token,message).SingleOrDefault():null;
                 return (rows,tracking);
             },query.Token);
@@ -547,12 +552,12 @@ public sealed partial class GroupWorkspace : UserControl
         finally{if(ReferenceEquals(detailQuery,query))detailQuery=null;}
     }
     private static string MemberTitle(string name,string phone)=>string.IsNullOrWhiteSpace(name)?phone:name;
-    private static GroupDetail[] ReadDetails(string account,string group,int tab,CancellationToken token,string key,int status,int start,bool descending,string message,string condition,int memberId,string identity,int timeFilter)
+    private static GroupDetail[] ReadDetails(string account,string group,int tab,CancellationToken token,string key,int status,int start,bool descending,string message,string condition,int memberId,string identity,int timeFilter,int vip=0)
     {
         var store=CrmStore.Current;
         if(tab==3)return store.ReadGroupSpeech(account,group,key,start,PageSize+1,token).Select(r=>
             new GroupDetail(int.Parse(r[1]),MemberTitle(r[2],r[3])+" · "+Stamp(r[4]),r[5],"",Key:r[0],MemberName:MemberTitle(r[2],r[3]),EventId:r[0])).ToArray();
-        if(tab==0)return store.ReadRoster(account,group,key,status,start,PageSize+1,descending,token,memberId,identity)
+        if(tab==0)return store.ReadRoster(account,group,key,status,start,PageSize+1,descending,token,memberId,identity,vip)
             .Select(r=>{
                 bool live=r[3]!="已退群";
                 string disposition=r[6];
@@ -636,7 +641,10 @@ public sealed partial class GroupWorkspace : UserControl
         ReadBack.Content=T(readOrigin?.Tracking.Length>0?"BackToReceipts":"Back");
     }
     private void FilterRows(TextBox sender,TextBoxTextChangingEventArgs e){if(active && !restoring){if(Tab is 0 or 1 or 3 ||drill.Length>0){offset=0;ContentReady=detailLoading=LoadDetails();}else ApplyFilter();}}
-    private void FilterStatus(object sender,SelectionChangedEventArgs e){if(active && !restoring){if(Tab is 0 or 1 or 3 ||drill.Length>0){offset=0;ContentReady=detailLoading=LoadDetails();}else ApplyFilter();}}
+    private void FilterStatus(object sender,SelectionChangedEventArgs e){
+        if(!active || restoring)return;
+        if(ReferenceEquals(sender,VipFilter) && Account.Length>0)CrmStore.Current.SavePreference("ws.group.vip/"+Account,VipFilter.SelectedIndex.ToString(CultureInfo.InvariantCulture));
+        if(Tab is 0 or 1 or 3 ||drill.Length>0){offset=0;ContentReady=detailLoading=LoadDetails();}else ApplyFilter();}
     private void Previous(object sender,RoutedEventArgs e){offset=Math.Max(0,offset-PageSize);ContentReady=detailLoading=LoadDetails();}
     private void Next(object sender,RoutedEventArgs e){offset+=PageSize;ContentReady=detailLoading=LoadDetails();}
     private void ChangeSort(object sender,RoutedEventArgs e){offset=0;ContentReady=detailLoading=LoadDetails();}
@@ -748,8 +756,10 @@ public sealed partial class GroupWorkspace : UserControl
             RowsEmptyTitle.Text="选择一个群组";
             RowsEmptyHint.Text="从左侧列表选择群组后，这里显示成员名册和进退群事件。";
         }else switch(Tab){
-            case 0:RowsEmptyTitle.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"没有符合条件的成员":"此群暂无成员记录";
-                RowsEmptyHint.Text=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0?"调整搜索或筛选条件后再试。":"勾选群组监控后，同步到的成员会出现在这里。";break;
+            case 0:
+                bool filtered=Search.Text.Trim().Length>0||StatusPicker.SelectedIndex>0||VipFilter.SelectedIndex>0;
+                RowsEmptyTitle.Text=filtered?"没有符合条件的成员":"此群暂无成员记录";
+                RowsEmptyHint.Text=filtered?"调整搜索或筛选条件后再试。":"勾选群组监控后，同步到的成员会出现在这里。";break;
             case 1:RowsEmptyTitle.Text=TimeFilter.SelectedIndex>0?"该时间范围内暂无进退群事件":"暂无进退群事件";RowsEmptyHint.Text=TimeFilter.SelectedIndex>0?"切换到全部时间，或检查群监控是否在线。":"开启群监控后，成员进出会按时间记录在这里。";break;
             case 2:RowsEmptyTitle.Text="暂无追踪记录";RowsEmptyHint.Text="登记追踪消息后，这里显示逐人阅读回执。";break;
             default:RowsEmptyTitle.Text="暂无群发言";RowsEmptyHint.Text="选定群组并同步消息后，群发言会出现在这里。";break;

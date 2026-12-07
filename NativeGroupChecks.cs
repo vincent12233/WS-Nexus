@@ -380,6 +380,19 @@ public sealed partial class AppShell
         Check(confirmAll.Visibility==Microsoft.UI.Xaml.Visibility.Collapsed,"无待确认时隐藏批量确认");
         var retry=store.RetryGroupFailures(a,g);
         Check(retry.Recovered==0 && retry.Failed==1,"异常事件重试后仍计入异常");
+        GroupDesk.SelectTab(0);await GroupDesk.ContentReady;
+        int rosterAll=store.ReadRoster(a,g,"",0,0,201,false).Length;
+        int vipCount=store.ReadRoster(a,g,"",0,0,201,false,default,0,"",1).Length;
+        int otherCount=store.ReadRoster(a,g,"",0,0,201,false,default,0,"",2).Length;
+        var vipFilter=(ComboBox)GroupDesk.FindName("VipFilter");
+        Check(vipFilter.Visibility==Microsoft.UI.Xaml.Visibility.Visible && vipCount+otherCount==rosterAll,"名册显示 VIP 筛选且覆盖全部成员");
+        vipFilter.SelectedIndex=1;await GroupDesk.ContentReady;
+        Check(rows.Items.Count==Math.Min(vipCount,50),"仅 VIP 过滤合成名册");
+        vipFilter.SelectedIndex=2;await GroupDesk.ContentReady;
+        Check(rows.Items.Count==Math.Min(otherCount,50),"非 VIP 保留其余成员");
+        Check(store.Preference("ws.group.vip/"+a,"")=="2","VIP 筛选按账号保存");
+        vipFilter.SelectedIndex=0;await GroupDesk.ContentReady;
+        GroupDesk.SelectTab(1);await GroupDesk.ContentReady;
         bool rejected=false;
         try{new WsDeviceSession.GroupScope("single"," ","bad").Validate();}catch(InvalidDataException){rejected=true;}
         Check(rejected,"单群同步拒绝空群名与无效编号");

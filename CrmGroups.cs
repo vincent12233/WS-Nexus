@@ -155,7 +155,7 @@ internal sealed partial class CrmStore
     internal void ConfirmNotices(string[][] keys)=>Write(db=>{
         foreach(var key in keys)Run(db,"UPDATE member_notice SET handled=1 WHERE account=$p0 AND group_id=$p1 AND event_id=$p2",key[0],key[1],key[2]);
     });
-    internal string[][] ReadRoster(string account,string group,string search,int status,int offset,int limit,bool descending,System.Threading.CancellationToken token=default,int customerId=0,string identity="")
+    internal string[][] ReadRoster(string account,string group,string search,int status,int offset,int limit,bool descending,System.Threading.CancellationToken token=default,int customerId=0,string identity="",int vip=0)
     {
         string direction=descending?"DESC":"ASC";
         return Query(token,$"""
@@ -164,8 +164,9 @@ internal sealed partial class CrmStore
             LEFT JOIN current_customer c ON c.id=m.customer_id
             WHERE m.account=$p0 AND m.group_id=$p1 AND ($p2='' OR instr(m.name,$p2)>0 OR instr(m.label,$p2)>0)
               AND ($p7='' OR m.identity=$p7) AND ($p6=0 OR m.customer_id=$p6) AND ($p3<1 OR ($p3=1 AND m.present=1) OR ($p3=2 AND m.present=0))
+              AND ($p8=0 OR ($p8=1 AND COALESCE(c.vip,0)>0) OR ($p8=2 AND COALESCE(c.vip,0)=0))
             ORDER BY m.present DESC,m.name {direction},m.customer_id,m.label,m.identity LIMIT $p4 OFFSET $p5
-            """,account,group,search,status,Math.Clamp(limit,1,201),Math.Max(offset,0),customerId,identity);
+            """,account,group,search,status,Math.Clamp(limit,1,201),Math.Max(offset,0),customerId,identity,vip);
     }
     private const string GroupKeys="""
         SELECT account,group_id FROM group_title UNION SELECT account,group_id FROM member
