@@ -74,9 +74,9 @@
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Border x:Name="BizTodayCard" Background="{ThemeResource NexusHeroGradientBrush}" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
                     <StackPanel Spacing="1">
-                        <TextBlock Text="今日登记" Foreground="#EFEAFF" FontSize="12"/>
-                        <TextBlock x:Name="BizTodayValue" Text="—" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
-                        <TextBlock Text="四类业务 · 按登记日期" Foreground="#E2DDFF" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="今日登记" Foreground="{ThemeResource NexusHeroSecondaryTextBrush}" FontSize="12"/>
+                        <TextBlock x:Name="BizTodayValue" Text="—" Foreground="{ThemeResource NexusHeroTextBrush}" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="四类业务 · 按登记日期" Foreground="{ThemeResource NexusHeroSecondaryTextBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                 </Border>
                 <Border x:Name="BizWeekCard" Grid.Column="1" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">

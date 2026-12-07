@@ -98,7 +98,35 @@ public sealed partial class CustomerCenter : UserControl
         HorizontalTable.ChangeView(0, null, null, true);
         RenderTable();
     }
-    private (string Title,int Width)[] Columns => ExtendedMaster ? ExtendedProfileColumns : section==Section.Deposit ? DepositColumns : Ledger ? SpecificLedgerColumns[(int)section-3] : ProfileColumns;
+    // A fixed column sum leaves a dead band beside the pinned flags on wide windows. Text columns
+    // share the remaining width up to +60% each; a short window keeps the base widths and scrolls.
+    private double tableWidth;
+    private bool refitPending;
+    private (string Title,int Width)[] BaseColumns => ExtendedMaster ? ExtendedProfileColumns : section==Section.Deposit ? DepositColumns : Ledger ? SpecificLedgerColumns[(int)section-3] : ProfileColumns;
+    private (string Title,int Width)[] Columns => Fit(BaseColumns);
+    private (string Title,int Width)[] Fit((string Title,int Width)[] columns)
+    {
+        if(tableWidth<320)return columns;
+        double target=tableWidth-44-8*(columns.Length-1);
+        double extra=target-columns.Sum(c=>c.Width);
+        if(extra<12)return columns;
+        var flex=columns.Select((c,i)=>(c,i)).Where(x=>x.c.Width>=60).ToArray();
+        if(flex.Length==0)return columns;
+        double weight=flex.Sum(x=>x.c.Width);
+        var fitted=columns.ToArray();
+        double left=extra;
+        foreach(var (c,i) in flex){
+            int add=(int)Math.Min(left,Math.Min(c.Width*0.6,extra*c.Width/weight));
+            if(add<=0)continue;
+            fitted[i]=(c.Title,c.Width+add);
+            left-=add;
+        }
+        if(left>=12){
+            var widest=flex.OrderByDescending(x=>x.c.Width).First();
+            fitted[widest.i]=(fitted[widest.i].Title,fitted[widest.i].Width+(int)left);
+        }
+        return fitted;
+    }
 
     internal DirectoryScope? ReportScope {get;}
     public CustomerCenter():this(null,0){}
@@ -572,6 +600,27 @@ public sealed partial class CustomerCenter : UserControl
     private void ViewportSizeChanged(object sender,SizeChangedEventArgs e)
     {
         if(e.NewSize.Height>0 && RowList.Height!=e.NewSize.Height)RowList.Height=e.NewSize.Height;
+        double pinned=Ledger?0:118;
+        double width=Math.Max(0,e.NewSize.Width-pinned-16);
+        if(Math.Abs(width-tableWidth)<24 || width<320)return;
+        tableWidth=width;
+        if(currentPage==null || refitPending)return;
+        // Only rebuild when the cached page belongs to the pane the user is on; during a tab or
+        // section switch the cached page is the previous one and must not repaint the new table.
+        var key=(section,State.Query,State.Investor,State.Sort,State.Page,State.Attribution);
+        if(currentKey!=key)return;
+        // Refit after the layout pass so header and rows share one column set; one pending rebuild
+        // per resize burst keeps a window drag from rebuilding the list on every tick.
+        refitPending=true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,()=>{
+            refitPending=false;
+            if(currentPage==null)return;
+            if(currentKey!=key)return;
+            var keep=(HorizontalTable.HorizontalOffset,VerticalTable.VerticalOffset);
+            DisplayPage(currentPage);
+            HorizontalTable.ChangeView(keep.Item1,null,null,true);
+            VerticalTable.ChangeView(null,keep.Item2,null,true);
+        });
     }
     private ScrollViewer? rowScroller;
     private void DirectoryListLoaded(object sender,RoutedEventArgs args)

@@ -6,7 +6,7 @@
  <Grid x:Name="PulseBand" Grid.Row="1" ColumnSpacing="10" Margin="0,2,0,0">
  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
  <Border Background="{ThemeResource NexusHeroGradientBrush}" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
-  <StackPanel Spacing="1"><TextBlock Text="今日进群" Foreground="#EFEAFF" FontSize="12"/><TextBlock x:Name="PulseJoins" Text="—" Foreground="White" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="已记录的进群事件" Foreground="#E2DDFF" FontSize="10.5" TextTrimming="CharacterEllipsis"/></StackPanel>
+  <StackPanel Spacing="1"><TextBlock Text="今日进群" Foreground="{ThemeResource NexusHeroSecondaryTextBrush}" FontSize="12"/><TextBlock x:Name="PulseJoins" Text="—" Foreground="{ThemeResource NexusHeroTextBrush}" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="已记录的进群事件" Foreground="{ThemeResource NexusHeroSecondaryTextBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/></StackPanel>
  </Border>
  <Border Grid.Column="1" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
   <StackPanel Spacing="1"><TextBlock Text="今日退群" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/><TextBlock x:Name="PulseLeaves" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/><TextBlock Text="已记录的退群事件" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/></StackPanel>
