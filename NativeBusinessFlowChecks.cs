@@ -34,6 +34,20 @@ public sealed partial class AppShell
         string foreign=store.Register(other,Section.Stock,"另一客户跟票","跟进中",day,null,"");
         store.AddTask(owner,"普通客户待办",day);
         OpenCenterPage(CenterPage.Find("数据中心","业务流水"));
+        string weekKey=CrmStore.WeekStart(day).ToString("yyyy-MM-dd");
+        var pulseRow=store.Query("""
+            SELECT
+              (SELECT COUNT(*) FROM entry e JOIN reporting_customer c ON c.id=e.customer_id WHERE e.day=$p0),
+              (SELECT COUNT(*) FROM entry e JOIN reporting_customer c ON c.id=e.customer_id WHERE e.day>=$p1),
+              (SELECT COUNT(DISTINCT l.ref) FROM task_entry l JOIN task t ON t.id=l.task_id
+                 JOIN entry e ON e.ref=l.ref JOIN reporting_customer c ON c.id=e.customer_id WHERE t.done=0),
+              (SELECT COUNT(*) FROM entry e JOIN reporting_customer c ON c.id=e.customer_id WHERE e.kind=6 AND e.status='待核实')
+            """,day.ToString("yyyy-MM-dd"),weekKey)[0];
+        TextBlock BizValue(string name)=>(TextBlock)Operations.FindName(name);
+        Check(((Grid)Operations.FindName("BusinessPulse")).Visibility==Visibility.Visible
+            && BizValue("BizTodayValue").Text==pulseRow[0] && BizValue("BizWeekValue").Text==pulseRow[1]
+            && BizValue("BizPendingValue").Text==pulseRow[2] && BizValue("BizUnverifiedValue").Text==pulseRow[3],
+            "业务管理画像与当日流水、待跟进原单和待核实入金一致");
         var list=(ListView)Operations.FindName("Items");
         var scope=(ComboBox)Operations.FindName("JournalScope");
         AppBarButton Cmd(string label)=>((CommandBar)Operations.FindName("Commands")).PrimaryCommands.OfType<AppBarButton>().Single(x=>x.Label==label);

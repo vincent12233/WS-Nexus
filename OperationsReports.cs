@@ -134,6 +134,7 @@ public sealed partial class OperationsPage
         Summary.Text=(journalKind==0?"全部业务":LedgerCatalog.Name((Section)journalKind))+"  ·  "+
             (journalStart==null && journalEnd==null?"全部日期":(DayKey(journalStart)??"最早")+" 至 "+(DayKey(journalEnd)??"不限"));
         Summary.Text+=(journalSearch.Length>0?" · 搜索 "+journalSearch:"")+$" · 第 {journalPage+1} 页 · 共 {page.Total} 笔";
+        RefreshBusinessPulse();
         if(journalPage>0)ActionButton("上一页",Symbol.Back,()=>Done(()=>journalPage--));
         if((long)(journalPage+1)*CrmStore.JournalPageSize<page.Total)ActionButton("下一页",Symbol.Forward,()=>Done(()=>journalPage++));
         ActionButton("业务登记",Symbol.Add,()=>WorkspaceForms.NewEntry(this,journalKind==0?Section.Stock:(Section)journalKind));

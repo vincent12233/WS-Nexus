@@ -66,10 +66,43 @@
             <CommandBar x:Name="Commands" Grid.Column="1" VerticalAlignment="Bottom" DefaultLabelPosition="Right" HorizontalContentAlignment="Left" IsOpen="False"/>
         </Grid>
         </Grid>
-        <Grid Grid.Row="3" ColumnSpacing="7">
+        <Grid Grid.Row="3" ColumnSpacing="7" RowSpacing="8">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBlock x:Name="Summary" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
-            <StackPanel x:Name="TaskPaging" Grid.Column="1" Orientation="Horizontal" Spacing="5" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid x:Name="BusinessPulse" Grid.ColumnSpan="2" ColumnSpacing="10" RowSpacing="10" Visibility="Collapsed" SizeChanged="BusinessPulseSizeChanged">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Border x:Name="BizTodayCard" Background="{ThemeResource NexusHeroGradientBrush}" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
+                    <StackPanel Spacing="1">
+                        <TextBlock Text="今日登记" Foreground="#EFEAFF" FontSize="12"/>
+                        <TextBlock x:Name="BizTodayValue" Text="—" Foreground="White" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="四类业务 · 按登记日期" Foreground="#E2DDFF" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="BizWeekCard" Grid.Column="1" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
+                    <StackPanel Spacing="1">
+                        <TextBlock Text="本周登记" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
+                        <TextBlock x:Name="BizWeekValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="本周一起算" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="BizPendingCard" Grid.Column="2" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
+                    <StackPanel Spacing="1">
+                        <TextBlock Text="待跟进原单" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
+                        <TextBlock x:Name="BizPendingValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="仍有未完成待办" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="BizUnverifiedCard" Grid.Column="3" Background="{ThemeResource NexusSurfaceBrush}" BorderBrush="{ThemeResource NexusDividerBrush}" BorderThickness="1" CornerRadius="{ThemeResource NexusPanelRadius}" Padding="16,11">
+                    <StackPanel Spacing="1">
+                        <TextBlock Text="待核实入金" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="12"/>
+                        <TextBlock x:Name="BizUnverifiedValue" Text="—" Foreground="{ThemeResource NexusContentBrush}" FontSize="23" FontWeight="SemiBold"/>
+                        <TextBlock Text="入金申报未核实" Foreground="{ThemeResource NexusSecondaryContentBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <TextBlock x:Name="Summary" Grid.Row="1" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel x:Name="TaskPaging" Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="5" Visibility="Collapsed">
                 <Button x:Name="TaskFilters" Content="筛选待办" Click="FilterTaskList"/>
                 <Button x:Name="TaskClear" Content="清除筛选" Click="ClearTaskListFilter" Visibility="Collapsed"/>
                 <Button x:Name="TaskPrevious" AutomationProperties.Name="上一页待办" Click="MoveTaskPage"><PathIcon Width="14" Height="14" local:ModuleIcon.Design="ToolPrevious"/></Button>

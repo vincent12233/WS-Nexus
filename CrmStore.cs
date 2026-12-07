@@ -149,6 +149,7 @@ internal sealed partial class CrmStore
         CREATE TRIGGER IF NOT EXISTS mark_customer_created AFTER INSERT ON customer BEGIN
             INSERT OR IGNORE INTO customer_created(customer_id,at) VALUES(NEW.id,strftime('%Y-%m-%d %H:%M:%S','now','localtime'));
         END;
+        PRAGMA user_version=29;
         """;
     private const string Schema="""
         CREATE TABLE customer(id INTEGER PRIMARY KEY,name TEXT NOT NULL,raw TEXT NOT NULL,phone TEXT NOT NULL UNIQUE,

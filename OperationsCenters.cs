@@ -55,6 +55,7 @@ public sealed partial class OperationsPage
     private void RefreshCenter()
     {
         Brief.Visibility=Visibility.Collapsed;
+        BusinessPulse.Visibility=Visibility.Collapsed;
         ContextActions.Children.Clear();ContextHeading.Text=ContextMetric.Text=ContextFacts.Text="";
         void Link(string label,Action action)
         {
