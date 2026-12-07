@@ -326,12 +326,30 @@ public sealed partial class AppShell
         store.ApplySyntheticBatch([new CrmStore.GroupInput(a,g,"native-old","进群",start.AddDays(-40),"+12028888888","旧成员")]);
         GroupDesk.Refresh();await GroupDesk.ContentReady;
         GroupDesk.SelectTab(1);await GroupDesk.ContentReady;
-        Check(rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("新建主档")),"进群显示可验证的建档结果");
-        Check(rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("+12028888888")),"全部时间包含历史进群");
+        Check(rows.Items.Count==50 && rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("新建主档")),"进退群首屏 50 条并显示建档结果");
+        Invoke((Button)GroupDesk.FindName("NextPage"));await NextPaint();await GroupDesk.ContentReady;
+        Check(rows.Items.Cast<GroupDetail>().Any(x=>x.Detail.Contains("+12028888888")),"全部时间翻页后包含历史进群");
+        var search=(TextBox)GroupDesk.FindName("Search");
+        search.Text="+12028888888";await GroupDesk.ContentReady;
+        Check(rows.Items.Count==1 && ((GroupDetail)rows.Items[0]).Detail.Contains("+12028888888"),"搜索跨页命中历史事件并回到第一页");
+        search.Text="";await GroupDesk.ContentReady;
         var time=(ComboBox)GroupDesk.FindName("TimeFilter");
+        int allEvents=store.ReadGroupEvents(a,g,"","","",from:"",to:"",offset:0,limit:201).Length;
+        int recentEvents=store.ReadGroupEvents(a,g,"","","",start.AddDays(-30).ToUniversalTime().ToString("O"),"",0,201).Length;
         time.SelectedIndex=3;await GroupDesk.ContentReady;
-        Check(rows.Items.Count>0 && rows.Items.Cast<GroupDetail>().All(x=>!x.Detail.Contains("+12028888888")),"近 30 天排除历史进群");
+        Check(recentEvents<allEvents && rows.Items.Count==Math.Min(recentEvents,50) &&
+            rows.Items.Cast<GroupDetail>().All(x=>!x.Detail.Contains("+12028888888")),"近 30 天在库内排除历史进群并回到第一页");
+        Check(GroupWorkspace.ExportScope(a,g,"",0,"",0,"",3).Length==recentEvents,"导出遵循时间筛选");
         time.SelectedIndex=0;await GroupDesk.ContentReady;
+        var old=store.Query("SELECT e.event_id,e.customer_id FROM member_event e JOIN customer c ON c.id=e.customer_id WHERE c.phone=$p0 AND e.account=$p1 AND e.group_id=$p2","+12028888888",a,g).Single();
+        int jumpPage=store.GroupEventPage(a,g,old[0],int.Parse(old[1]),50);
+        Check(jumpPage>0,"提醒事件在后续页并算出所在页");
+        await GroupDesk.OpenNotice(new GroupNotice(a,g,old[0],int.Parse(old[1])));
+        Check(rows.Items.Cast<GroupDetail>().Any(x=>x.EventId==old[0]),"跳页后事件出现在当前页");
+        Check(rows.SelectedItem is GroupDetail jumped && jumped.EventId==old[0] && jumped.CustomerId==int.Parse(old[1]) &&
+            GroupDesk.FindName("BackToNotices") is Microsoft.UI.Xaml.FrameworkElement back && back.Visibility==Microsoft.UI.Xaml.Visibility.Visible,
+            "从提醒跳到事件所在页并定位");
+        Check(GroupWorkspace.ExportScope(a,g,"",0,"",0,"",0).Length==allEvents,"导出按筛选覆盖整份进退群记录，不只当前页");
         var exportRows=GroupDesk.VisibleRows;
         var csv=GroupWorkspace.Csv(exportRows);
         Check(csv.StartsWith("记录,详情,状态,事件编号,成员,身份,主档编号\r\n",StringComparison.Ordinal),"导出表头");

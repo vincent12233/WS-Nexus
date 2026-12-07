@@ -202,9 +202,24 @@ public sealed partial class GroupWorkspace : UserControl
         if(!active || Account!=notice.Account || Group!=notice.Group || Tab!=1)return;
         noticeOrigin=notice;
         BackToNotices.Visibility=Visibility.Visible;
-        var row=Rows.Items.Cast<GroupDetail>().FirstOrDefault(r=>r.EventId==notice.EventId && r.CustomerId==notice.CustomerId);
-        if(row==null){Rows.SelectedItem=null;Notice.Text="此通知对应的成员事件已不在当前名单中。";return;}
-        Rows.SelectedItem=row;Rows.ScrollIntoView(row);Rows.Focus(FocusState.Programmatic);
+        var target=new GroupDetail(notice.CustomerId,"","","",EventId:notice.EventId);
+        if(SelectEventRow(target))return;
+        // 事件可能在后面的页：清掉筛选后按同一排序算出它所在的页再定位。
+        restoring=true;
+        try{Search.Text="";EventFilter.SelectedIndex=0;TimeFilter.SelectedIndex=0;}
+        finally{restoring=false;}
+        var account=Account;var group=Group;
+        int page=await Task.Run(()=>CrmStore.Current.GroupEventPage(account,group,notice.EventId,notice.CustomerId,PageSize));
+        if(page<0||!active||Account!=account||Group!=group||Tab!=1){Rows.SelectedItem=null;Notice.Text="此通知对应的成员事件已不在当前名单中。";return;}
+        offset=page*PageSize;
+        ContentReady=LoadDetails(target,true);
+        await ContentReady;
+    }
+    private bool SelectEventRow(GroupDetail target)
+    {
+        var row=Rows.Items.Cast<GroupDetail>().FirstOrDefault(r=>r.EventId==target.EventId && r.CustomerId==target.CustomerId);
+        if(row==null)return false;
+        Rows.SelectedItem=row;Rows.ScrollIntoView(row);Rows.Focus(FocusState.Programmatic);return true;
     }
     internal Task OpenNotice(GroupNotice notice)=>ContentReady=OpenNoticeCore(notice);
     private void OpenNotices(object sender,RoutedEventArgs e)
@@ -518,7 +533,7 @@ public sealed partial class GroupWorkspace : UserControl
             },query.Token);
             if(BeforePublish!=null)await BeforePublish(query.Token);
             if(query.IsCancellationRequested||!active||Account!=account||Group!=group||Tab!=tab)return;
-            bool paged=tab is 0 or 3 ||tab==2&&message.Length>0;
+            bool paged=tab is 0 or 1 or 3 ||tab==2&&message.Length>0;
             Pager.Visibility=paged?Visibility.Visible:Visibility.Collapsed;SortRoster.Visibility=tab==0?Visibility.Visible:Visibility.Collapsed;
             ReadFilter.Visibility=targets?Visibility.Visible:Visibility.Collapsed;
             BackToNotices.Visibility=noticeOrigin!=null?Visibility.Visible:Visibility.Collapsed;
@@ -567,23 +582,10 @@ public sealed partial class GroupWorkspace : UserControl
                     Marker=live?"GroupJoin":"GroupLeave",MarkerLabel=live?"在群":"已退群",MarkerTone=live?"Green":"Red",
                     Badge=badge,BadgeTone=badgeTone};
             }).ToArray();
-        if(tab==1)return store.Query(token,"""
-            SELECT e.customer_id,c.name,c.phone,e.kind,e.at,e.event_id,coalesce(f.profile,'历史关联')||' · '||coalesce(f.relation,'历史关系')||COALESCE(' · 跨群重复进群 · 已在群：'||x.other_groups,'')||' · '||CASE n.handled WHEN 1 THEN '通知已确认' WHEN 0 THEN '通知待确认' ELSE '无通知' END,'' AS retry_id,CASE n.handled WHEN 1 THEN '已确认提醒' WHEN 0 THEN '待确认提醒' ELSE '' END AS queue,'' AS identity_key,CASE WHEN e.kind='进群' AND EXISTS(SELECT 1 FROM member_event p WHERE p.account=e.account AND p.group_id=e.group_id AND p.customer_id=e.customer_id AND p.kind='退群' AND (p.at<e.at OR (p.at=e.at AND p.event_id<e.event_id))) THEN 1 ELSE 0 END AS reentry FROM member_event e JOIN reporting_customer c ON c.id=e.customer_id LEFT JOIN member_effect f USING(account,group_id,event_id) LEFT JOIN member_notice n USING(account,group_id,event_id) LEFT JOIN cross_join_notice x USING(account,group_id,event_id)
-              WHERE e.account=$p0 AND e.group_id=$p1 AND ($p2=0 OR e.customer_id=$p2)
-            UNION ALL SELECT 0,'白名单',x.phone,x.kind,x.at,x.event_id,'已保留事件 · 跳过建档','','',COALESCE((SELECT i.identity FROM identity_event i WHERE i.account=x.account AND i.group_id=x.group_id AND i.source_id=x.event_id),''),0 FROM excluded_join_event x
-                WHERE x.account=$p0 AND x.group_id=$p1 AND $p2=0 AND NOT EXISTS(SELECT 1 FROM excluded z WHERE z.phone=x.phone)
-                AND NOT EXISTS(SELECT 1 FROM archived a JOIN customer c ON c.id=a.customer_id WHERE c.phone=x.phone)
-            UNION ALL SELECT 0,'待核对',p.phone,'退群',p.at,p.event_id,'待匹配进群记录','','待匹配退群','',0 FROM pending_departure p WHERE p.account=$p0 AND p.group_id=$p1 AND $p2=0
-            UNION ALL SELECT 0,i.identity,COALESCE(m.phone,''),i.kind,i.at,i.source_id,
-                CASE WHEN m.phone IS NULL THEN '尚无可靠号码' ELSE '当前绑定 '||m.phone||' · 来源报告 '||
-                    (SELECT group_concat(reported) FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity) END,
-                '','待核对身份',i.identity,0 FROM identity_event i LEFT JOIN identity_map m USING(account,identity)
-                WHERE i.account=$p0 AND i.group_id=$p1 AND $p2=0 AND (m.phone IS NULL OR EXISTS(
-                    SELECT 1 FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity))
-                AND NOT EXISTS(SELECT 1 FROM member_event e WHERE e.account=i.account AND e.group_id=i.group_id AND e.event_id=i.source_id)
-            UNION ALL SELECT 0,'待处理',member_key,type,occurred,source_id,result||' · 已尝试 '||attempts||'/3'||CASE WHEN attempts>=3 THEN ' · 已达重试上限' ELSE '' END,CASE WHEN attempts<3 THEN CAST(seq AS TEXT) ELSE '' END,'处理异常','',0 FROM group_inbox WHERE account=$p0 AND group_id=$p1 AND state='异常' AND $p2=0
-            ORDER BY 5 DESC,6
-            """,account,group,memberId).Where(r=>(identity.Length==0||r[9]==identity) && (condition.Length==0||r[3]==condition||r[8]==condition) && WithinTime(r[4],timeFilter)).Select(r=>{
+        if(tab==1)
+        {
+            var (from,to)=TimeBounds(timeFilter);
+            return store.ReadGroupEvents(account,group,key,condition,identity,from,to,start,PageSize+1,memberId,token).Select(r=>{
                 string kind=r[3],queue=r[8];bool reentry=r[10]=="1";bool white=r[1]=="白名单";
                 // The icon states what happened (进群/退群/重新进群); a pending notice or an unreadable
                 // identity is a separate badge, so a routine join never looks like a warning.
@@ -604,6 +606,7 @@ public sealed partial class GroupWorkspace : UserControl
                 return new GroupDetail(int.Parse(r[0]),title,Stamp(r[4])+"  ·  "+r[2]+"  ·  "+r[6]+"  ·  "+r[5],kind,r[7],MemberTitle(r[1],r[2]),r[5],Queue:r[8],Identity:r[9]){
                     Marker=marker,MarkerLabel=label,MarkerTone=tone,Badge=badge,BadgeTone=badgeTone};
             }).ToArray();
+        }
         if(message.Length>0)return store.TrackingMembers(account,group,message,key,condition,start,token)
             .Select(r=>new GroupDetail(int.Parse(r[0]),MemberTitle(r[1],r[2])+" · "+r[3],
                 r[2]+" · "+(r[4].Length==0?"无逐人回执":(r[5]=="已送达"?"仅已送达 · ":"")+Stamp(r[4])),r[3],MemberName:MemberTitle(r[1],r[2]))).ToArray();
@@ -672,15 +675,33 @@ public sealed partial class GroupWorkspace : UserControl
     private async void ExportRows(object sender,RoutedEventArgs e)
     {
         if(visibleRows.Length==0){Notice.Text="当前没有可导出的记录。";return;}
+        var account=Account;var group=Group;bool events=Tab==1 && group.Length>0;
+        string condition=EventFilter.SelectedItem as string??"";if(condition=="全部")condition="";
+        string key=Search.Text.Trim();var scope=memberScope;int time=TimeFilter.SelectedIndex;int status=StatusPicker.SelectedIndex;
         try{
+            var rows=events?await Task.Run(()=>ExportScope(account,group,key,status,condition,scope?.Id??0,scope?.Identity??"",time)):visibleRows;
+            if(!active || Account!=account || Group!=group)return;
             var picker=new FileSavePicker{SuggestedFileName=ExportName()};
             WinRT.Interop.InitializeWithWindow.Initialize(picker,App.WindowHandle);
             picker.FileTypeChoices.Add("CSV 表格",new[]{".csv"});
             var file=await picker.PickSaveFileAsync();
             if(file==null)return;
-            await FileIO.WriteBytesAsync(file,CsvBytes(Csv(visibleRows)));
-            Notice.Text="已导出 "+visibleRows.Length+" 条当前列表记录。";
+            await FileIO.WriteBytesAsync(file,CsvBytes(Csv(rows)));
+            Notice.Text="已导出 "+rows.Length+" 条当前列表记录。";
         }catch(Exception ex){Notice.Text="导出未完成 · "+ex.Message;}
+    }
+    // 分页只影响屏幕；导出仍按当前筛选取整份记录，避免只拿到一页。
+    internal static GroupDetail[] ExportScope(string account,string group,string key,int status,string condition,int memberId,string identity,int time)
+    {
+        var all=new System.Collections.Generic.List<GroupDetail>();
+        for(int start=0;;start+=PageSize)
+        {
+            // ReadDetails 多取一条用于判断是否还有下一页，导出只收当前页的 50 条。
+            var page=ReadDetails(account,group,1,CancellationToken.None,key,status,start,true,"",condition,memberId,identity,time);
+            all.AddRange(page.Take(PageSize));
+            if(page.Length<=PageSize)break;
+        }
+        return all.ToArray();
     }
     private async void ConfirmAllNotices_Click(object sender,RoutedEventArgs e)
     {
@@ -726,7 +747,7 @@ public sealed partial class GroupWorkspace : UserControl
     private void ApplyFilter()
     {
         var key=Search.Text.Trim();var status=StatusPicker.SelectedItem as string;
-        var shown=Tab==3?records.ToArray():records.Where(r=>(Tab!=0||StatusPicker.SelectedIndex<1||r.Status==status)&&
+        var shown=Tab is 1 or 3?records.ToArray():records.Where(r=>(Tab!=0||StatusPicker.SelectedIndex<1||r.Status==status)&&
             (r.Title.Contains(key,StringComparison.OrdinalIgnoreCase)||r.Detail.Contains(key,StringComparison.OrdinalIgnoreCase))).ToArray();
         string action=Tab==3?"":T(Tab==0?"MemberEvents":Tab==2 && drill.Length==0?"ViewReceipts":"FindMember");
         string previousStatus="";
@@ -956,17 +977,15 @@ public sealed partial class GroupWorkspace : UserControl
             width<780?new GridLength(180):new GridLength(2,GridUnitType.Star);
     }
     private static string Stamp(string value)=>DateTimeOffset.TryParse(value,out var time)?time.ToLocalTime().ToString("yyyy-MM-dd HH:mm"):value;
-    // Time ranges follow the local calendar day, matching the timestamps shown in the list.
-    private static bool WithinTime(string value,int filter)
+    // 存档时间是 UTC 的 ISO 文本，字符串边界直接比较即可；今天按本地日历日换成 UTC 边界。
+    private static (string From,string To) TimeBounds(int filter)
     {
-        if(filter<=0)return true;
-        if(!DateTimeOffset.TryParse(value,out var parsed))return false;
-        var local=parsed.ToLocalTime();var now=DateTimeOffset.Now;
+        var now=DateTimeOffset.Now;var midnight=new DateTimeOffset(now.Year,now.Month,now.Day,0,0,0,now.Offset);
         return filter switch{
-            1=>local.Date==now.LocalDateTime.Date,
-            2=>local>=now.AddDays(-7),
-            3=>local>=now.AddDays(-30),
-            _=>true};
+            1=>(midnight.ToUniversalTime().ToString("O"),midnight.AddDays(1).ToUniversalTime().ToString("O")),
+            2=>(now.AddDays(-7).ToUniversalTime().ToString("O"),""),
+            3=>(now.AddDays(-30).ToUniversalTime().ToString("O"),""),
+            _=>("","")};
     }
     private void AdjustLayout(object sender,SizeChangedEventArgs e)
     {

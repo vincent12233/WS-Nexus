@@ -168,6 +168,48 @@ internal sealed partial class CrmStore
             ORDER BY m.present DESC,m.name {direction},m.customer_id,m.label,m.identity LIMIT $p4 OFFSET $p5
             """,account,group,search,status,Math.Clamp(limit,1,201),Math.Max(offset,0),customerId,identity,vip);
     }
+    // 进退群事件流：成员事件、白名单跳过、待匹配退群、待核对身份、处理异常合成一份列表。
+    // 搜索、筛选和分页都在这一份 SQL 上完成，界面一次只取一页。
+    private const string GroupEventStream="""
+        SELECT e.customer_id AS customer_id,c.name AS name,c.phone AS phone,e.kind AS kind,e.at AS at,e.event_id AS event_id,coalesce(f.profile,'历史关联')||' · '||coalesce(f.relation,'历史关系')||COALESCE(' · 跨群重复进群 · 已在群：'||x.other_groups,'')||' · '||CASE n.handled WHEN 1 THEN '通知已确认' WHEN 0 THEN '通知待确认' ELSE '无通知' END AS detail,'' AS retry_id,CASE n.handled WHEN 1 THEN '已确认提醒' WHEN 0 THEN '待确认提醒' ELSE '' END AS queue,'' AS identity_key,CASE WHEN e.kind='进群' AND EXISTS(SELECT 1 FROM member_event p WHERE p.account=e.account AND p.group_id=e.group_id AND p.customer_id=e.customer_id AND p.kind='退群' AND (p.at<e.at OR (p.at=e.at AND p.event_id<e.event_id))) THEN 1 ELSE 0 END AS reentry FROM member_event e JOIN reporting_customer c ON c.id=e.customer_id LEFT JOIN member_effect f USING(account,group_id,event_id) LEFT JOIN member_notice n USING(account,group_id,event_id) LEFT JOIN cross_join_notice x USING(account,group_id,event_id)
+              WHERE e.account=$p0 AND e.group_id=$p1 AND ($p2=0 OR e.customer_id=$p2)
+            UNION ALL SELECT 0,'白名单',x.phone,x.kind,x.at,x.event_id,'已保留事件 · 跳过建档','','',COALESCE((SELECT i.identity FROM identity_event i WHERE i.account=x.account AND i.group_id=x.group_id AND i.source_id=x.event_id),''),0 FROM excluded_join_event x
+                WHERE x.account=$p0 AND x.group_id=$p1 AND $p2=0 AND NOT EXISTS(SELECT 1 FROM excluded z WHERE z.phone=x.phone)
+                AND NOT EXISTS(SELECT 1 FROM archived a JOIN customer c ON c.id=a.customer_id WHERE c.phone=x.phone)
+            UNION ALL SELECT 0,'待核对',p.phone,'退群',p.at,p.event_id,'待匹配进群记录','','待匹配退群','',0 FROM pending_departure p WHERE p.account=$p0 AND p.group_id=$p1 AND $p2=0
+            UNION ALL SELECT 0,i.identity,COALESCE(m.phone,''),i.kind,i.at,i.source_id,
+                CASE WHEN m.phone IS NULL THEN '尚无可靠号码' ELSE '当前绑定 '||m.phone||' · 来源报告 '||
+                    (SELECT group_concat(reported) FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity) END,
+                '','待核对身份',i.identity,0 FROM identity_event i LEFT JOIN identity_map m USING(account,identity)
+                WHERE i.account=$p0 AND i.group_id=$p1 AND $p2=0 AND (m.phone IS NULL OR EXISTS(
+                    SELECT 1 FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity))
+                AND NOT EXISTS(SELECT 1 FROM member_event e WHERE e.account=i.account AND e.group_id=i.group_id AND e.event_id=i.source_id)
+            UNION ALL SELECT 0,'待处理',member_key,type,occurred,source_id,result||' · 已尝试 '||attempts||'/3'||CASE WHEN attempts>=3 THEN ' · 已达重试上限' ELSE '' END,CASE WHEN attempts<3 THEN CAST(seq AS TEXT) ELSE '' END,'处理异常','',0 FROM group_inbox WHERE account=$p0 AND group_id=$p1 AND state='异常' AND $p2=0
+        """;
+    internal string[][] ReadGroupEvents(string account,string group,string search,string condition,string identity,string from,string to,int offset,int limit,int customerId=0,System.Threading.CancellationToken token=default)=>Query(token,$"""
+        SELECT customer_id,name,phone,kind,at,event_id,detail,retry_id,queue,identity_key,reentry
+        FROM ({GroupEventStream})
+        WHERE ($p2=0 OR customer_id=$p2)
+          AND ($p3='' OR instr(name,$p3)>0 OR instr(phone,$p3)>0 OR instr(detail,$p3)>0 OR instr(identity_key,$p3)>0
+               OR instr(event_id,$p3)>0 OR instr(at,$p3)>0 OR instr(CASE WHEN reentry=1 THEN '重新进群' ELSE kind END,$p3)>0)
+          AND ($p4='' OR identity_key=$p4) AND ($p5='' OR kind=$p5 OR queue=$p5)
+          AND ($p6='' OR at>=$p6) AND ($p7='' OR at<$p7)
+        ORDER BY at DESC,event_id LIMIT $p8 OFFSET $p9
+        """,account,group,customerId,search,identity,condition,from,to,Math.Clamp(limit,1,201),Math.Max(offset,0));
+    // 提醒可能指向任意一页：按默认视图（不限定客户、不筛筛选）算出该事件前面有多少条。
+    // $p2 已被事件流用作客户过滤，这里固定传 0；目标事件用 $p3（事件号）和 $p4（客户）定位。
+    internal int GroupEventPage(string account,string group,string eventId,int customerId,int pageSize)
+    {
+        if(pageSize<1)return -1;
+        var target=Query($"""
+            SELECT at,event_id FROM ({GroupEventStream}) WHERE event_id=$p3 AND customer_id=$p4 LIMIT 1
+            """,account,group,0,eventId,customerId);
+        if(target.Length==0)return -1;
+        var before=Query($"""
+            SELECT COUNT(*) FROM ({GroupEventStream}) WHERE at>$p3 OR (at=$p3 AND event_id<$p4)
+            """,account,group,0,target[0][0],target[0][1]);
+        return before.Length>0 && int.TryParse(before[0][0],System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var count)?count/pageSize:-1;
+    }
     private const string GroupKeys="""
         SELECT account,group_id FROM group_title UNION SELECT account,group_id FROM member
         UNION SELECT account,group_id FROM tracked UNION SELECT account,group_id FROM pending_departure
