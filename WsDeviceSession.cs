@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
@@ -119,14 +119,16 @@ internal sealed partial class WsDeviceSession
     internal Task RequestHistory(string phone){CrmStore.Current.CheckPrivatePeer(owner,phone);return Command(new{action="history",phone,anchor=CrmStore.Current.PrivateAnchor(owner,phone)});}
     // Throws SendNotDeliveredException when the text provably never reached WhatsApp, and SendUnconfirmedException
     // (carrying the stable message id) when it may have been delivered and must be checked against the local record.
-    internal Task SendText(string phone,string body)
+    internal Task SendText(string phone,string body,string? id=null)
     {
         if(!isPrivate || body.Length>16000 || string.IsNullOrWhiteSpace(body))throw new ArgumentException("请输入 1 至 16000 个字符。");
         CrmStore.Current.CheckPrivatePeer(owner,phone);
         CheckOutgoingText(body);
-        var id=Guid.NewGuid().ToString("N").ToUpperInvariant();
+        id??=NewTextId();
         return Deliver(id,TimeSpan.FromSeconds(55),connection=>[new{action="add",phone},new{action="send",connectionId=connection,phone,text=body,id}]);
     }
+    // The bubble is queued under this id before the call, so the device echo and the tick share one key.
+    internal static string NewTextId()=>Guid.NewGuid().ToString("N").ToUpperInvariant();
     // Receipts are queued locally before sending, so an offline open keeps them for the next open or reconnect.
     internal async Task MarkRead(string phone,string[] ids)
     {

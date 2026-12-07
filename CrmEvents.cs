@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using System;
 using System.Linq;
 using System.IO;
@@ -141,8 +141,29 @@ internal sealed partial class CrmStore
                 changed.Add((m.Account,phone,previous));changed.Add((m.Account,phone,at));
                 count++;continue;
             }
-            if(Run(db,"INSERT INTO message(account,source_id,phone,body,at,direction) VALUES($p0,$p1,$p2,$p3,$p4,$p5) ON CONFLICT(account,phone,source_id) DO NOTHING",
-                m.Account,m.Key,phone,m.Body,at,m.Direction)==0)continue;
+            // A device echo may carry a different id than the one this client queued (an older bridge, or a
+            // retry after an unconfirmed send). Adopt the echo into the pending bubble instead of stacking a copy.
+            if(m.Direction=="发件"){
+                var queued=Scalar(db,"""
+                    SELECT id FROM message WHERE account=$p0 AND phone=$p1 AND direction='发件'
+                    AND status=$p2 AND body=$p3 AND source_id<>$p4 ORDER BY id DESC LIMIT 1
+                    """,m.Account,phone,ChatStatus.Sending,m.Body,m.Key);
+                if(queued!=null){
+                    string provider=m.Key.StartsWith("WS-CHAT/",StringComparison.Ordinal)?m.Key[8..]:m.Key;
+                    Run(db,"UPDATE message SET source_id=$p0,status=$p1,provider_key=$p2,at=$p3 WHERE id=$p4",
+                        m.Key,ChatStatus.Sent,provider,at,queued);
+                    changed.Add((m.Account,phone,at));count++;
+                    continue;
+                }
+            }
+            if(Run(db,"INSERT INTO message(account,source_id,phone,body,at,direction,status) VALUES($p0,$p1,$p2,$p3,$p4,$p5,$p6) ON CONFLICT(account,phone,source_id) DO NOTHING",
+                m.Account,m.Key,phone,m.Body,at,m.Direction,m.Direction=="收件"?ChatStatus.Delivered:ChatStatus.Sent)==0){
+                // Our own queued bubble came back from the device: that echo is the proof WhatsApp accepted it.
+                if(m.Direction=="发件")
+                    Run(db,"UPDATE message SET status=CASE WHEN status IN('','sending','failed') THEN $p0 ELSE status END WHERE account=$p1 AND phone=$p2 AND source_id=$p3",
+                        ChatStatus.Sent,m.Account,phone,m.Key);
+                continue;
+            }
             changed.Add((m.Account,phone,at));count++;
             if(m.Direction=="收件") Propose(db,Convert.ToInt64(Scalar(db,"SELECT last_insert_rowid()")),m.Body);
         }

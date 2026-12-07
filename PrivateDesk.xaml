@@ -244,7 +244,9 @@
                ToolTipService.ToolTip="当前以此账号收发消息">
         <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse x:Name="OwnerDot" Width="8" Height="8" VerticalAlignment="Center"/><TextBlock x:Name="OwnerLabel" FontSize="12" VerticalAlignment="Center"/></StackPanel>
        </Border>
-      </Grid><TextBlock x:Name="HeaderPhone" Visibility="Collapsed" Style="{StaticResource WorkspaceCaption}" IsTextSelectionEnabled="True"/><TextBlock x:Name="CustomerLabels" Visibility="Collapsed" FontSize="12" Foreground="{ThemeResource NexusAccentBrush}" TextWrapping="Wrap"/><TextBlock x:Name="HistoryState" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/></StackPanel>
+      </Grid><TextBlock x:Name="HeaderPhone" Visibility="Collapsed" Style="{StaticResource WorkspaceCaption}" IsTextSelectionEnabled="True"/><TextBlock x:Name="CustomerLabels" Visibility="Collapsed" FontSize="12" Foreground="{ThemeResource NexusAccentBrush}" TextWrapping="Wrap"/><TextBlock x:Name="HistoryState" Style="{StaticResource WorkspaceCaption}" TextWrapping="Wrap"/>
+      <TextBlock x:Name="TypingState" Visibility="Collapsed" FontSize="12" Foreground="{ThemeResource NexusAccentBrush}"
+                 AutomationProperties.LiveSetting="Polite"/></StackPanel>
       <ToggleButton x:Name="FindToggle" Grid.Column="2" Checked="FindClick" Unchecked="FindClick" AutomationProperties.Name="查找聊天记录" ToolTipService.ToolTip="查找聊天记录"><FontIcon Glyph="&#xE721;" FontSize="16"/></ToggleButton>
       <Button Grid.Column="3" x:Name="History" Content="同步历史" Click="HistoryClick"/>
      </Grid>
@@ -269,6 +271,12 @@
           <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="{Binding Alignment}">
            <FontIcon Glyph="&#xE840;" FontSize="11" Foreground="{ThemeResource NexusAccentBrush}" VerticalAlignment="Center" Visibility="{Binding Pinned,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="已置顶"/>
            <TextBlock Text="{Binding Caption}" FontSize="11" Foreground="{ThemeResource NexusSecondaryContentBrush}" VerticalAlignment="Center"/>
+           <FontIcon Glyph="{Binding TickGlyph}" FontSize="12" VerticalAlignment="Center" Foreground="{Binding TickBrush}"
+                     Visibility="{Binding ShowTick,Converter={StaticResource FlagVisibility}}" AutomationProperties.Name="送达状态"/>
+           <FontIcon Glyph="&#xE73E;" FontSize="12" VerticalAlignment="Center" Margin="-5,0,0,0" Foreground="{Binding TickBrush}"
+                     Visibility="{Binding ShowDoubleTick,Converter={StaticResource FlagVisibility}}"/>
+           <Button Style="{StaticResource RowCommand}" Click="RetryBubble" Visibility="{Binding CanRetry,Converter={StaticResource FlagVisibility}}"
+                   ToolTipService.ToolTip="重新发送这条消息" AutomationProperties.Name="重新发送"><FontIcon Glyph="&#xE72C;" FontSize="12"/></Button>
            <StackPanel x:Name="BubbleActions" Orientation="Horizontal" Opacity="0">
             <Button Style="{StaticResource RowCommand}" Click="PinBubble" ToolTipService.ToolTip="{Binding PinAction}" AutomationProperties.Name="{Binding PinAction}"><FontIcon Glyph="{Binding PinGlyph}" FontSize="12"/></Button>
             <Button Style="{StaticResource RowCommand}" Visibility="{Binding ShowCopy}" AutomationProperties.Name="复制整条消息" ToolTipService.ToolTip="复制整条消息" Click="CopyBubble"><FontIcon Glyph="&#xE8C8;" FontSize="12"/></Button>

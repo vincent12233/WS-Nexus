@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -12,7 +12,7 @@ namespace WSNexus;
 
 internal sealed partial class CrmStore
 {
-    internal const int CurrentVersion=29;
+    internal const int CurrentVersion=30;
     private const string GovernanceSchema="""
         CREATE TABLE customer_ops(customer_id INTEGER PRIMARY KEY REFERENCES customer,origin TEXT NOT NULL DEFAULT '历史主档',
             owner TEXT NOT NULL DEFAULT '',stage TEXT NOT NULL DEFAULT '',qualification TEXT NOT NULL DEFAULT '');
@@ -129,6 +129,7 @@ internal sealed partial class CrmStore
         if(version>=27)UpgradeDeviceSeats(expected);
         if(version>=28)Run(expected,GroupOutputSchema);
         if(version>=29)Run(expected,CustomerBirthSchema);
+        if(version>=30)Run(expected,MessageStatusSchema);
         return expected;
     }
     private void SaveSnapshot(string path,string key,bool portable)
@@ -202,6 +203,7 @@ internal sealed partial class CrmStore
                 if(version<27)UpgradeDeviceSeats(staged);
                 if(version<28)Run(staged,GroupOutputSchema);
                 if(version<29)Run(staged,CustomerBirthSchema);
+                if(version<30)Run(staged,MessageStatusSchema);
             // A restore keeps the active workspace session boundary, even for an older backup.
             if(!string.IsNullOrEmpty(resetGeneration))Run(staged,"INSERT OR REPLACE INTO preference VALUES($p0,$p1)",ResetGenerationKey,resetGeneration);
             else Run(staged,"DELETE FROM preference WHERE name=$p0",ResetGenerationKey);

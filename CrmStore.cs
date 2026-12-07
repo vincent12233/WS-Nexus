@@ -1,4 +1,4 @@
-using Microsoft.Data.Sqlite;
+﻿using Microsoft.Data.Sqlite;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -26,7 +26,7 @@ internal sealed partial class CrmStore
             throw new InvalidOperationException("验收进程缺少隔离工作区。");
         var folder = PreviewDataFolder ?? (DemoMode ? Path.Combine(Path.GetDirectoryName(LocalFolder)!, "DemoWorkspace") : LocalFolder);
         var store = new CrmStore(folder, seedCustomers: DemoMode);
-        if (DemoMode) store.SeedDemo();
+        if (DemoMode) { store.SeedDemo(); if(!CrmQaWorkspace.Required) store.SeedDemoChat(); }
         return store;
     }
     public static CrmStore Current
@@ -76,6 +76,7 @@ internal sealed partial class CrmStore
             if(version<28)Write(target=>Run(target,GroupOutputSchema));
             // The creation marker is appended after v28 so existing databases keep their data untouched.
             if(version<29)Write(target=>Run(target,CustomerBirthSchema));
+            if(version<30)Write(target=>Run(target,MessageStatusSchema));
             if (!Equals(Scalar(db,"SELECT kind FROM workspace_origin WHERE id=$p0",WorkspaceId),WorkspaceKind))
                 throw new InvalidDataException("工作区身份或类型与密钥不一致。");
             resetGeneration=ReadResetGeneration(db);

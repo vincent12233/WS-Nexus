@@ -46,6 +46,32 @@ internal sealed partial class CrmStore
         RecordReceipt(db,"专用 A","SG-01","公告-01",1,"已读");
         Run(db,"INSERT INTO preference VALUES('demo-seeded','1')");
     });
+    // The demo workspace opens with a few ordinary conversations, so the message workbench has something
+    // to read and answer the first time it is opened instead of an empty rail.
+    private void SeedDemoChat()
+    {
+        if(Preference("demo-chat-seeded","")=="1")return;
+        long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var seeds=new (string Account,string Phone,(string Key,string Body,bool Out,int Ago)[] Lines)[]{
+            ("普通 A","+14155550101",[
+                ("c1","你好，上次说的方案我看过了。",false,5400),
+                ("c2","好的，我整理一份更详细的说明发你。",true,5340),
+                ("c3","主要想确认一下时间安排。",false,420)]),
+            ("普通 A","+14155550106",[
+                ("c4","资料我先看一下，晚点回复你。",false,7200)]),
+            ("普通 B","+12065550102",[
+                ("c5","周五的沟通还能按原时间吗？",false,1900),
+                ("c6","可以，周五下午三点。",true,1840)]),
+            ("普通 B","+12025550155",[
+                ("c7","清单已经发你了，请查收。",false,640)])
+        };
+        foreach(var seed in seeds){
+            AllowPrivatePeer(seed.Account,seed.Phone);
+            foreach(var line in seed.Lines)
+                AcceptPrivateText(seed.Account,seed.Phone,line.Key,line.Body,line.Out,now-line.Ago,notify:!line.Out && line.Ago<1000);
+        }
+        SavePreference("demo-chat-seeded","1");
+    }
     internal void LogService(string account,string key,string action,string result)=>Write(db=>Audit(db,action,account+" / "+key+" / "+result));
     internal void SaveDraft(string account,string phone,string draft)=>Write(db=>
         Run(db,"INSERT OR REPLACE INTO draft VALUES($p0,$p1,$p2)",account,phone,draft));

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Linq;
@@ -102,6 +102,7 @@ internal sealed partial class CrmStore
         internal long Id {get;init;}
         internal bool Pinned {get;init;}
         internal string Translation {get;init;}="";
+        internal string Status {get;init;}="";
     }
     private const string ThreadPinKey="'chat.pin.thread/'||quote(s.account)||'/'||quote(s.phone)";
     private const string MessagePinKey="'chat.pin.message/'||quote(m.account)||'/'||quote(m.phone)||'/'||quote(m.source_id)";
@@ -111,13 +112,13 @@ internal sealed partial class CrmStore
         """;
     private const string DeskRows=$"""
         SELECT m.source_id,m.body,m.direction,m.at,COALESCE(p.kind,''),COALESCE(p.name,''),COALESCE(p.mime,''),m.id,
-               pin.name IS NOT NULL,{SavedTranslationSql}
+               pin.name IS NOT NULL,{SavedTranslationSql},m.status
         FROM message m LEFT JOIN private_media p ON p.message_id=m.id
         LEFT JOIN preference pin ON pin.name={MessagePinKey}
         WHERE m.account=$p0 AND m.phone=$p1
         """+" ";
     private static DeskMessage DeskRow(string[] x)=>new(x[0],x[1],x[2],x[3],x[4],x[5],x[6]){
-        Id=long.Parse(x[7]),Pinned=x[8]=="1",Translation=x[9]};
+        Id=long.Parse(x[7]),Pinned=x[8]=="1",Translation=x[9],Status=x.Length>10?x[10]:""};
 
     internal void SetChatPin(string account,string phone,string? source,bool enabled)=>Write(db=>{
         CheckPrivatePeer(db,account,phone);
@@ -213,8 +214,10 @@ internal sealed partial class CrmStore
     internal void ClearSentDraft(string account,string phone,string body)=>Write(db=>
         Run(db,"DELETE FROM draft WHERE account=$p0 AND phone=$p1 AND body=$p2",account,phone,body));
     // The device echoes a delivered text under the id the client generated, so its presence proves delivery.
+    // A queued bubble alone no longer proves delivery; only a confirmed state does.
     internal bool HasSentPrivateMessage(string account,string phone,string messageKey)=>Query(
-        "SELECT 1 FROM message WHERE account=$p0 AND phone=$p1 AND source_id IN($p2,$p3) AND direction='发件'",account,phone,"WS-CHAT/"+messageKey,"WS-MEDIA/"+messageKey).Length>0;
+        "SELECT 1 FROM message WHERE account=$p0 AND phone=$p1 AND source_id IN($p2,$p3) AND direction='发件' AND status IN('','sent','delivered','read')",
+        account,phone,"WS-CHAT/"+messageKey,"WS-MEDIA/"+messageKey).Length>0;
     internal void AllowPrivatePeer(string account,string raw)=>Write(db=>{
         RequireRole(db,account,"普通 WS");
         var phone=Normalize(raw);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -19,6 +19,15 @@ public sealed partial class PrivateDesk : UserControl
         public string PinAction=>Pinned?"取消置顶":"置顶";
         public string PinGlyph=>Pinned?"\uE77A":"\uE718";
         public string Translation {get;init;}="";
+        // Delivery state for my own bubbles: clock, one tick, two ticks, blue ticks, or a red retry.
+        public string Status {get;init;}="";
+        public bool Outgoing => Alignment==HorizontalAlignment.Right;
+        public bool ShowTick => Outgoing;
+        public bool ShowDoubleTick => Outgoing && Status is ChatStatus.Delivered or ChatStatus.Read;
+        public bool CanRetry => Outgoing && Status==ChatStatus.Failed;
+        public string TickGlyph => Status switch{ChatStatus.Sending=>"",ChatStatus.Failed=>"",_=>""};
+        public Microsoft.UI.Xaml.Media.Brush TickBrush => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[
+            Status==ChatStatus.Read?"NexusAccentBrush":Status==ChatStatus.Failed?"SystemFillColorCriticalBrush":"NexusSecondaryContentBrush"];
         public Visibility ShowCopy=>Body.Length>0?Visibility.Visible:Visibility.Collapsed;
         public Visibility ShowAttachment=>Kind.Length==0?Visibility.Collapsed:Visibility.Visible;
         public Visibility ShowDay=>Day.Length==0?Visibility.Collapsed:Visibility.Visible;
@@ -285,6 +294,8 @@ public sealed partial class PrivateDesk : UserControl
             WsDeviceSession.PrivateStateChanged+=RenderControls;
             WsDeviceSession.PrivateStateChanged+=QueueRowPortraits;
             WsDeviceSession.PrivateDataChanged+=DataChanged;
+            LocalChatChannel.MessageChanged+=LocalMessageChanged;
+            LocalChatChannel.TypingChanged+=LocalTyping;
             InlineChatTranslation.Saved+=TranslationSaved;
             active=true;
             categoryChanges=new(CrmStore.Current);categoryTimer.Start();
@@ -374,7 +385,7 @@ public sealed partial class PrivateDesk : UserControl
         StopChatTranslation();
         profileGeneration++;profileOwner=profilePhone=null;contactOriginal=null;portraitViewer?.Close();
         categoryTimer.Stop();categoryChanges?.Dispose();categoryChanges=null;
-        RememberDraft();active=false;renderVersion++;threadLoad++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;
+        RememberDraft();active=false;renderVersion++;threadLoad++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;LocalChatChannel.MessageChanged-=LocalMessageChanged;LocalChatChannel.TypingChanged-=LocalTyping;
         WsDeviceSession.PrivateStateChanged-=QueueRowPortraits;
         InlineChatTranslation.Saved-=TranslationSaved;
         ResetRowPortraits();
@@ -399,6 +410,24 @@ public sealed partial class PrivateDesk : UserControl
     private void DataChanged(string account,string phone)
     {
         if(active && !IsGroupLane && (account.Length==0 || assistantNames.ContainsKey(account)) && !refreshTimer.IsEnabled)refreshTimer.Start();
+    }
+    private void LocalTyping(string account,string phone,bool typing)
+    {
+        if(!active || IsGroupLane)return;
+        UpdateTyping();
+    }
+    // A delivery tick changes no preview, so the open conversation redraws itself explicitly.
+    private void LocalMessageChanged(string account,string phone)
+    {
+        if(!active || IsGroupLane){return;}
+        if(current!=null && current.Account==account && current.Phone==phone)RenderTimeline();
+        DataChanged(account,phone);
+    }
+    private void UpdateTyping()
+    {
+        bool typing=current!=null && LocalChatChannel.IsTyping(current.Account,current.Phone);
+        TypingState.Text=typing?"对方正在输入…":"";
+        TypingState.Visibility=typing?Visibility.Visible:Visibility.Collapsed;
     }
     private CrmStore.DeskThread[] threadCache=[];
     private int threadLoad;
@@ -520,6 +549,7 @@ public sealed partial class PrivateDesk : UserControl
         if(!same || profileOwner!=item?.Account || profilePhone!=item?.Phone)RefreshProfile();
         if(!same)Timeline.ItemsSource=null;
         if(!same || refreshMessages)RenderTimeline();
+        UpdateTyping();
         ShowSendNotice();
         RenderControls();
     }
@@ -568,7 +598,7 @@ public sealed partial class PrivateDesk : UserControl
             lastDate=at.Date;
             bool outgoing=row.Direction=="发件";
             return new Bubble(row.Body,(outgoing?"我":"对方")+" · "+at.ToString("HH:mm"),
-                outgoing?HorizontalAlignment.Right:HorizontalAlignment.Left,day,thread.Account,thread.Phone,row.Key,row.Kind,row.Name,row.Mime){MessageId=row.Id,Pinned=row.Pinned,Translation=row.Translation};
+                outgoing?HorizontalAlignment.Right:HorizontalAlignment.Left,day,thread.Account,thread.Phone,row.Key,row.Kind,row.Name,row.Mime){MessageId=row.Id,Pinned=row.Pinned,Translation=row.Translation,Status=row.Status};
         }).ToArray();
         bool followLatest=Timeline.ItemsSource==null;
         if(Timeline.ItemsSource is System.Collections.ObjectModel.ObservableCollection<Bubble> previous){
@@ -607,20 +637,22 @@ public sealed partial class PrivateDesk : UserControl
         ReceiveAttachments.IsEnabled=AutoDiscover.IsEnabled;
         ReceiveAttachments.IsChecked=Account.Length>0 && CrmStore.Current.ReceiveMediaEnabled(Account);
         bool online=OnlineOverride?.Invoke(Account)??device.State=="online";
-        bool ready=current!=null && Account==current.Account && online;
-        Reconnect.Visibility=current!=null && !device.Busy && !CrmStore.DemoMode && !online?Visibility.Visible:Visibility.Collapsed;
+        // A synthetic workspace answers locally, so its composer stays usable without a paired phone.
+        bool local=LocalChatChannel.Enabled;
+        bool ready=current!=null && Account==current.Account && (online || local);
+        Reconnect.Visibility=current!=null && !device.Busy && !CrmStore.DemoMode && !online && !local?Visibility.Visible:Visibility.Collapsed;
         Reconnect.Content=device.HasSavedSession()?"恢复连接":"扫码登录";
         bool inFlight=current!=null && sending.Contains((current.Account,current.Phone));
-        Attach.IsEnabled=ready && !inFlight;
+        Attach.IsEnabled=ready && online && !inFlight;
         UpdateChatTools();
         Send.IsEnabled=ready && !draftBlocked && translationRequest==null && !string.IsNullOrWhiteSpace(Draft.Text) && !inFlight;
         SendLabel.Text=draftBlocked?"含中文":inFlight?"发送中…":"发送";
         // Say why sending is unavailable where the user is typing, not only in the header pill.
         ComposerState.Text=current==null?"":inFlight?"· 正在等待 WhatsApp 确认":
-            !online?(CrmStore.DemoMode?"· 演示数据，不会真实发送":"· "+state+"，草稿已自动保存"):
+            !online?(local?"· 本地演示会话":CrmStore.DemoMode?"· 演示数据，不会真实发送":"· "+state+"，草稿已自动保存"):
             draftBlocked?"· 含中文，此账号禁止发送中文，可先翻译":
             translationRequest!=null?"· 正在翻译草稿":"";
-        Draft.IsEnabled=current!=null;History.IsEnabled=ready;
+        Draft.IsEnabled=current!=null;History.IsEnabled=ready && online;
         var history=current==null?"":device.History(current.Phone);
         HistoryState.Text=current!=null && current.Preview.Length>0 && history=="等待设备提供此会话的消息"
             ?"一对一私聊 · 已有本地记录":history;
@@ -742,12 +774,33 @@ public sealed partial class PrivateDesk : UserControl
         var key=(current.Account,current.Phone);string body=Draft.Text;string contact=current.Title;
         if(!sending.Add(key))return;
         Feedback.IsOpen=false;RenderControls();
+        string textId=WsDeviceSession.NewTextId();
         try{
-            await (SendOverride?.Invoke(key.Account,key.Phone,body)??WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body));
-            ClearDelivered(key,body);
-            ResolveSend(key);
-        }catch(Exception ex){ReportSendFailure(key,contact,body,ex,media:false);}
-        finally{sending.Remove(key);RenderControls();}
+            // The bubble appears at once, so a slow bridge or a refused send still shows what happened.
+            CrmStore.Current.BeginOutgoingText(key.Account,key.Phone,textId,body);
+            RenderTimeline();
+            if(LocalChatChannel.Enabled){
+                LocalChatChannel.Accept(key.Account,key.Phone,textId);
+                ClearDelivered(key,body);ResolveSend(key);
+            }else{
+                await (SendOverride?.Invoke(key.Account,key.Phone,body)??WsDeviceSession.ForPrivate(key.Account).SendText(key.Phone,body,textId));
+                CrmStore.Current.AdvanceMessageStatus(key.Account,key.Phone,textId,ChatStatus.Sent);
+                ClearDelivered(key,body);ResolveSend(key);
+            }
+        }catch(SendNotDeliveredException ex){
+            CrmStore.Current.AdvanceMessageStatus(key.Account,key.Phone,textId,ChatStatus.Failed);
+            ReportSendFailure(key,contact,body,ex,media:false);
+        }catch(SendUnconfirmedException ex){
+            // It may have arrived; the clock stays until the device echo settles it.
+            ReportSendFailure(key,contact,body,ex,media:false);
+        }catch(ArgumentException ex){
+            CrmStore.Current.DiscardOutgoingText(key.Account,key.Phone,textId);
+            ReportSendFailure(key,contact,body,ex,media:false);
+        }catch(Exception ex){
+            CrmStore.Current.AdvanceMessageStatus(key.Account,key.Phone,textId,ChatStatus.Failed);
+            ReportSendFailure(key,contact,body,ex,media:false);
+        }
+        finally{sending.Remove(key);RenderControls();RenderTimeline();}
     }
     private async void HistoryClick(object sender,RoutedEventArgs e)
     {
@@ -757,6 +810,29 @@ public sealed partial class PrivateDesk : UserControl
     private void CopyContactNumber(object sender,RoutedEventArgs e)
     {
         if(current!=null && active)CopyChatText(current.Phone,"号码已复制");
+    }
+    private async void RetryBubble(object sender,RoutedEventArgs e)
+    {
+        if(sender is not Button {DataContext:Bubble bubble} || bubble.Status!=ChatStatus.Failed)return;
+        var owner=(bubble.Account,bubble.Phone);
+        if(!active || current==null || current.Account!=bubble.Account || current.Phone!=bubble.Phone)return;
+        if(!sending.Add(owner))return;
+        // The bubble carries the stored source id; the transport keys on the bare message id.
+        string key=bubble.Key.StartsWith("WS-CHAT/",StringComparison.Ordinal)?bubble.Key[8..]:bubble.Key;
+        try{
+            CrmStore.Current.AdvanceMessageStatus(bubble.Account,bubble.Phone,key,ChatStatus.Sending);
+            RenderTimeline();RenderControls();
+            if(LocalChatChannel.Enabled){
+                LocalChatChannel.Accept(bubble.Account,bubble.Phone,key);
+            }else{
+                await WsDeviceSession.ForPrivate(bubble.Account).SendText(bubble.Phone,bubble.Body,key);
+                CrmStore.Current.AdvanceMessageStatus(bubble.Account,bubble.Phone,key,ChatStatus.Sent);
+            }
+            ResolveSend(owner);
+        }catch(Exception ex){
+            CrmStore.Current.AdvanceMessageStatus(bubble.Account,bubble.Phone,key,ChatStatus.Failed);
+            ReportSendFailure(owner,current?.Title??bubble.Phone,bubble.Body,ex,media:false);
+        }finally{sending.Remove(owner);RenderControls();RenderTimeline();}
     }
     private void CopyBubble(object sender,RoutedEventArgs e)
     {
