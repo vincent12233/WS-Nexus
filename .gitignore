@@ -17,3 +17,8 @@ workspace.key*
 .env.local
 /tools/GroupBridge/*.pem
 /tools/GroupBridge/*.crx
+
+# 本机验收状态：临时工作区指针与调试日志，不入库
+qa-workspace.json
+preview-error.txt
+chat-live-dbg.txt
