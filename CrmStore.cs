@@ -227,6 +227,12 @@ internal sealed partial class CrmStore
     {
         internal int CustomerId { get; } = id;
     }
+    // Used by the intake form to warn before the user submits a number that already has a profile.
+    internal Customer? CustomerByPhone(string phone)
+    {
+        var rows=Query("SELECT id FROM current_customer WHERE phone=$p0",phone);
+        return rows.Length==0?null:FindCustomer(Convert.ToInt32(rows[0][0]));
+    }
 
     public int AddCustomer(string raw, string name)
     {

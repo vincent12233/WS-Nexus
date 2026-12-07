@@ -83,9 +83,40 @@ internal static partial class WorkspaceForms
     {
         var number=Text("原始号码（含国际区号）",phone??"");number.IsReadOnly=phone!=null;
         var name=Text("姓名或昵称（可选）");
-        var (dialog,error)=BuildForm(host,"新建客户主档","建档",[number,name]);
+        // A live hint keeps the operator from submitting a number only to be told it is already on file.
+        var hint=new TextBlock{TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed};
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetLiveSetting(hint,Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        var (dialog,error)=BuildForm(host,"新建客户主档","建档",[number,hint,name]);
         int? saved=null, existing=null;
-        number.TextChanging+=(_,_)=>{existing=null;dialog.SecondaryButtonText="";error.Text="";};
+        System.Threading.CancellationTokenSource? lookup=null;
+        void ClearDuplicate(){existing=null;dialog.SecondaryButtonText="";}
+        string? Standard(string text)
+        {
+            try{return CrmStore.Normalize(text);}catch(ArgumentException){return null;}
+        }
+        void ShowExisting(Customer match)
+        {
+            existing=match.Id;
+            dialog.SecondaryButtonText="打开已有档案";
+            hint.Text="已有档案："+(match.Name.Length>0?match.Name+" · ":"")+match.Number+"，建档将改为打开原档案。";
+        }
+        number.TextChanging+=(_,_)=>{lookup?.Cancel();ClearDuplicate();error.Text="";hint.Text="";hint.Visibility=Visibility.Collapsed;};
+        number.TextChanged+=async (_,_)=>{
+            lookup?.Cancel();using var request=new System.Threading.CancellationTokenSource();lookup=request;
+            try{
+                if(Standard(number.Text) is not string normalized)return;
+                hint.Text="标准号码 "+normalized;hint.Visibility=Visibility.Visible;
+                await Task.Delay(120,request.Token);
+                var match=await Task.Run(()=>CrmStore.Current.CustomerByPhone(normalized),request.Token);
+                if(request.IsCancellationRequested)return;
+                if(match!=null)ShowExisting(match);
+            }
+            catch(Exception) when(request.IsCancellationRequested){}
+            finally{if(ReferenceEquals(lookup,request))lookup=null;}
+        };
+        dialog.Unloaded+=(_,_)=>lookup?.Cancel();
+        if(phone!=null && Standard(phone) is string fixedNumber && CrmStore.Current.CustomerByPhone(fixedNumber) is {} onFile)
+            ShowExisting(onFile);
         dialog.PrimaryButtonClick+=(_,args)=>{
             try
             {

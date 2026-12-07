@@ -55,7 +55,10 @@ public sealed partial class AppShell
         Verify(store.FindCustomer(firstId)?.Number=="+12025550191","首次建档直接打开已保存的客户");
         NavigateModule("业务管理");
         form=await Start(QuickIntake);
-        Field(form,phoneField).Text="+12025550192";Field(form,nameField).Text="首次录入乙";
+        Field(form,phoneField).Text="+1 (202) 555-0192";
+        await AwaitCenterState(()=>Under<TextBlock>(form).Any(t=>t.Text.Contains("标准号码 +12025550192")),"标准号码预览");
+        Verify(form.SecondaryButtonText=="","新号码不提供已有档案入口");
+        Field(form,nameField).Text="首次录入乙";
         Press(form,"建档");await Closed();
         await AwaitCenterState(()=>Customers.Visibility==Visibility.Visible && Customers.DetailCustomerId!=firstId && Customers.DetailCustomerId.HasValue,"快速录入定位第二位客户");
         int secondId=Customers.DetailCustomerId!.Value;
@@ -70,7 +73,10 @@ public sealed partial class AppShell
         Verify(reset.Visibility==Visibility.Visible && first.Visibility==Visibility.Collapsed,"无搜索匹配时提供清除筛选");
         form=await Start(Node<Button>("NewCustomerButton"));
         Field(form,phoneField).Text="+1 (202) 555-0191";Field(form,nameField).Text="不应覆盖姓名";
+        await AwaitCenterState(()=>Under<TextBlock>(form).Any(t=>t.Text.StartsWith("已有档案：首次录入甲")),"输入号码即识别已有档案");
+        Verify(form.SecondaryButtonText=="打开已有档案","重复号码无需提交即可打开原档案");
         Press(form,"建档");await AwaitCenterState(()=>form.SecondaryButtonText=="打开已有档案","重复号码提示");
+        Verify(Under<TextBlock>(form).Any(t=>t.Text=="该标准号码已有主档。"),"提交重复号码仍给出原档案错误");
         Field(form,phoneField).Text="+12025550193";
         await AwaitCenterState(()=>form.SecondaryButtonText=="","更新重复号码操作");
         Verify(Dialog()==form && store.DirectoryCounts()[0]==2,"修改号码后撤销旧档案入口");
