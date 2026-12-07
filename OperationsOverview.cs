@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace WSNexus;
 
@@ -68,21 +69,32 @@ public sealed partial class OperationsPage
         QueueCards.Children.Clear();
         for(int i=0;i<OverviewPages.Length;i++){
             var key=(OverviewQueue)i;var queue=OverviewPages[i];var countText=counts[i];var scopeText=QueueScopeText(key);
-            var body=new Grid {RowSpacing=8};
+            // The first queue carries the Gradient hero surface so the page opens on its most urgent number.
+            bool hero=i==0;
+            var ink=hero?new SolidColorBrush(Microsoft.UI.Colors.White):(Brush)Application.Current.Resources["NexusContentBrush"];
+            var sub=hero?new SolidColorBrush(Microsoft.UI.Colors.White):(Brush)Application.Current.Resources["NexusSecondaryContentBrush"];
+            if(hero)sub.Opacity=.84;
+            var body=new Grid {RowSpacing=8,Margin=new Thickness(16,13,16,13)};
             body.ColumnDefinitions.Add(new ColumnDefinition());
             body.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            body.Children.Add(new TextBlock{Text=queue.Label,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
+            body.Children.Add(new TextBlock{Text=queue.Label,FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Foreground=ink});
             var icon=new ModuleMark{Design=queue.Icon,Width=21,Height=21}.InTile(32);
             Grid.SetColumn(icon,1);body.Children.Add(icon);
-            var count=new TextBlock{Text=countText,FontSize=30};
+            var count=new TextBlock{Text=countText,FontSize=30,Foreground=ink};
             Grid.SetRow(count,1);body.Children.Add(count);
             body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            var scope=new TextBlock{Text=scopeText,Style=(Style)Application.Current.Resources["WorkspaceCaption"],TextWrapping=TextWrapping.Wrap};
+            var scope=new TextBlock{Text=scopeText,Style=(Style)Application.Current.Resources["WorkspaceCaption"],TextWrapping=TextWrapping.Wrap,Foreground=sub};
             Grid.SetRow(scope,2);Grid.SetColumnSpan(scope,2);body.Children.Add(scope);
-            var tile=new Button{Content=body,HorizontalAlignment=HorizontalAlignment.Stretch,
-                HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(16,12,16,12)};
+            var frame=new Border{
+                Background=(Brush)Application.Current.Resources[hero?"NexusHeroGradientBrush":"NexusSurfaceBrush"],
+                BorderBrush=(Brush)Application.Current.Resources["NexusDividerBrush"],
+                BorderThickness=hero?new Thickness(0):new Thickness(1),
+                CornerRadius=(CornerRadius)Application.Current.Resources["NexusPanelRadius"],Child=body};
+            var tile=new Button{Content=frame,HorizontalAlignment=HorizontalAlignment.Stretch,
+                HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0),
+                Background=new SolidColorBrush(Microsoft.UI.Colors.Transparent),BorderThickness=new Thickness(0)};
             AutomationProperties.SetName(tile,queue.Label+"，"+countText+"，"+scopeText);
             tile.Click+=(_,_)=>OpenOverviewQueue(key);
             Grid.SetColumn(tile,i%2);Grid.SetRow(tile,i/2);QueueCards.Children.Add(tile);
