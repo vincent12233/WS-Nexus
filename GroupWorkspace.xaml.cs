@@ -28,7 +28,26 @@ public sealed class GroupChoice(string id,string title,string caption) : System.
     public bool Watching {get;private set;}
     public Visibility StatusVisibility=>Watching?Visibility.Visible:Visibility.Collapsed;
     public string WatchStatus {get;private set;}="";
+    public int Attention {get;private set;}
+    public int PendingNotices {get;private set;}
+    public int PendingIdentities {get;private set;}
+    public int Failures {get;private set;}
+    public string AttentionLabel=>Attention>0?Attention+" 待处理":"";
+    public string AttentionDetail=>Attention>0?$"待确认 {PendingNotices} · 待核对 {PendingIdentities} · 异常 {Failures}":"";
+    public Visibility AttentionVisibility=>Attention>0?Visibility.Visible:Visibility.Collapsed;
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    internal void UpdateAttention(int notices,int identities,int failures){
+        int total=notices+identities+failures;
+        if(Attention==total && PendingNotices==notices && PendingIdentities==identities && Failures==failures)return;
+        Attention=total;PendingNotices=notices;PendingIdentities=identities;Failures=failures;
+        PropertyChanged?.Invoke(this,new(nameof(Attention)));
+        PropertyChanged?.Invoke(this,new(nameof(PendingNotices)));
+        PropertyChanged?.Invoke(this,new(nameof(PendingIdentities)));
+        PropertyChanged?.Invoke(this,new(nameof(Failures)));
+        PropertyChanged?.Invoke(this,new(nameof(AttentionLabel)));
+        PropertyChanged?.Invoke(this,new(nameof(AttentionDetail)));
+        PropertyChanged?.Invoke(this,new(nameof(AttentionVisibility)));
+    }
     internal void UpdateWatch(bool selected,string status){
         if(Watching!=selected){Watching=selected;PropertyChanged?.Invoke(this,new(nameof(Watching)));PropertyChanged?.Invoke(this,new(nameof(StatusVisibility)));}
         if(WatchStatus!=status){WatchStatus=status;PropertyChanged?.Invoke(this,new(nameof(WatchStatus)));}
@@ -320,6 +339,7 @@ public sealed partial class GroupWorkspace : UserControl
             ReadFilter.SelectedIndex=Math.Max(0,Math.Min(view.ReadFilter,ReadFilter.Items.Count-1));
             SortRoster.IsChecked=view.Descending;
             offset=view.Offset;drill=view.Drill;
+            AttentionOnly.IsChecked=Account.Length>0 && CrmStore.Current.Preference("ws.group.attention/"+Account,"")=="1";
         }finally{restoring=false;}
     }
     private async Task LoadGroups(string previous,bool exact=false,GroupLocation? location=null,bool focus=false)
@@ -344,6 +364,7 @@ public sealed partial class GroupWorkspace : UserControl
             catalog=data.Select(r=>{
                 var row=new GroupChoice(r[0],r[3],r[2]=="0"?r[0]+"  ·  暂无本地成员记录":$"{r[0]}  ·  {r[1]} 人在群"){
                     CanWatch=scope!=null && device.AllowsWatch(scope,r[0]) && CrmStore.RealGroupId(r[0])};
+                row.UpdateAttention(int.Parse(r[5]),int.Parse(r[6]),int.Parse(r[7]));
                 if(channels.TryGetValue(row.Id,out var channel))row.SetChannel(channel);
                 bool watch=row.CanWatch && selected.Contains(row.Id);
                 row.UpdateWatch(watch,watch?device.GroupWatchStatus(row.Id):"");
@@ -394,11 +415,25 @@ public sealed partial class GroupWorkspace : UserControl
     private void ShowGroups(string previous,bool exact=false)
     {
         var value=lastGroupFilter=GroupSearch.Text.Trim();
-        var available=catalog.Where(g=>g.Title.Contains(value,StringComparison.OrdinalIgnoreCase)||g.Id.Contains(value,StringComparison.OrdinalIgnoreCase)).ToArray();
+        bool attention=AttentionOnly.IsChecked==true;
+        var available=catalog.Where(g=>(g.Title.Contains(value,StringComparison.OrdinalIgnoreCase)||g.Id.Contains(value,StringComparison.OrdinalIgnoreCase))
+            && (!attention || g.Attention>0)).ToArray();
         Groups.ItemsSource=available;
         Groups.SelectedItem=available.FirstOrDefault(g=>g.Id==previous)??(exact?null:available.FirstOrDefault());
     }
     private void FilterGroups(object sender,TextChangedEventArgs e){if(active && !restoring && GroupSearch.Text.Trim()!=lastGroupFilter)ShowGroups(Group);}
+    private void FilterAttention(object sender,RoutedEventArgs e)
+    {
+        if(restoring)return;
+        if(Account.Length>0)CrmStore.Current.SavePreference("ws.group.attention/"+Account,AttentionOnly.IsChecked==true?"1":"0");
+        if(active)ShowGroups(Group);
+    }
+    internal void SetAttentionOnly(bool value)
+    {
+        AttentionOnly.IsChecked=value;
+        if(Account.Length>0)CrmStore.Current.SavePreference("ws.group.attention/"+Account,value?"1":"0");
+        ShowGroups(Group);
+    }
     private string lastGroupFilter="";
     private Task detailLoading=Task.CompletedTask;
     private void ChangeGroup(object sender,SelectionChangedEventArgs e)
@@ -440,7 +475,7 @@ public sealed partial class GroupWorkspace : UserControl
         try
         {
             if(!active||account.Length==0||Groups.SelectedItem is not GroupChoice choice){UpdateEmptyState(0);return;}
-            Context.Text=account+"  /  "+group;GroupTitle.Text=choice.Title;Notice.Text="正在读取…";
+            Context.Text=account+"  /  "+group+(choice.Attention>0?"  ·  "+choice.Attention+" 项待处理":"");GroupTitle.Text=choice.Title;Notice.Text="正在读取…";
             var message=drill;string condition=Tab==1?EventFilter.SelectedItem as string??"":ReadFilter.SelectedItem as string??"";
             if(condition=="全部")condition="";var key=Search.Text.Trim();int status=StatusPicker.SelectedIndex,start=offset;bool descending=SortRoster.IsChecked==true;
             int timeFilter=Tab==1?TimeFilter.SelectedIndex:0;
@@ -471,6 +506,7 @@ public sealed partial class GroupWorkspace : UserControl
             PreviousPage.IsEnabled=paged && offset>0;NextPage.IsEnabled=paged && data.Length>PageSize;
             records=paged?data.Take(PageSize).ToArray():data;
             ApplyFilter();
+            UpdateRegistrationCommands();
             if(select!=null)
             {
                 var selected=Rows.Items.Cast<GroupDetail>().FirstOrDefault(r=>
@@ -613,6 +649,32 @@ public sealed partial class GroupWorkspace : UserControl
             await FileIO.WriteBytesAsync(file,CsvBytes(Csv(visibleRows)));
             Notice.Text="已导出 "+visibleRows.Length+" 条当前列表记录。";
         }catch(Exception ex){Notice.Text="导出未完成 · "+ex.Message;}
+    }
+    private async void ConfirmAllNotices_Click(object sender,RoutedEventArgs e)
+    {
+        if(!active || Groups.SelectedItem is not GroupChoice choice || choice.PendingNotices<=0)return;
+        var account=Account;var group=Group;int count=choice.PendingNotices;
+        var dialog=new ContentDialog{XamlRoot=XamlRoot,Title="确认全部提醒",
+            Content=new TextBlock{Text=$"确认 {count} 条未处理提醒？成员记录与群关系保持不变。",TextWrapping=TextWrapping.Wrap},
+            PrimaryButtonText="确认",CloseButtonText="取消",DefaultButton=ContentDialogButton.Close};
+        if(await dialog.ShowAsync()!=ContentDialogResult.Primary || !active || Account!=account || Group!=group)return;
+        try{
+            int changed=await Task.Run(()=>CrmStore.Current.ConfirmNotices(account,group));
+            if(!active || Account!=account || Group!=group)return;
+            Refresh();await ContentReady;
+            if(active && Account==account && Group==group)Notice.Text=$"已确认 {changed} 条提醒。";
+        }catch(Exception ex){if(active && Account==account && Group==group)Notice.Text="确认提醒未完成 · "+ex.Message;}
+    }
+    private async void RetryAllFailures_Click(object sender,RoutedEventArgs e)
+    {
+        if(!active || Groups.SelectedItem is not GroupChoice choice || choice.Failures<=0)return;
+        var account=Account;var group=Group;
+        try{
+            var result=await Task.Run(()=>CrmStore.Current.RetryGroupFailures(account,group));
+            if(!active || Account!=account || Group!=group)return;
+            Refresh();await ContentReady;
+            if(active && Account==account && Group==group)Notice.Text=$"已恢复 {result.Recovered} 条异常事件 · 仍异常 {result.Failed} 条。";
+        }catch(Exception ex){if(active && Account==account && Group==group)Notice.Text="重试异常事件未完成 · "+ex.Message;}
     }
     // A Geometry instance can be attached to one Path only; every row and the detail pane get their own copy.
     private static Microsoft.UI.Xaml.Media.Geometry? MarkerGeometry(string design)
@@ -782,6 +844,10 @@ public sealed partial class GroupWorkspace : UserControl
         TrackAction.Visibility=Tab==2 && drill.Length==0?Visibility.Visible:Visibility.Collapsed;
         ReceiptAction.Visibility=Tab==2?Visibility.Visible:Visibility.Collapsed;
         GroupSettingsAction.IsEnabled=MemberAction.IsEnabled=TrackAction.IsEnabled=selected;
+        var choice=Groups.SelectedItem as GroupChoice;
+        ConfirmAllNotices.Visibility=Tab==1 && choice?.PendingNotices>0?Visibility.Visible:Visibility.Collapsed;
+        RetryAllFailures.Visibility=Tab==1 && choice?.Failures>0?Visibility.Visible:Visibility.Collapsed;
+        ConfirmAllNotices.IsEnabled=RetryAllFailures.IsEnabled=selected;
         ReceiptAction.IsEnabled=selected && (drill.Length>0
             ? Rows.SelectedItem is GroupDetail {CustomerId:>0}
             : Rows.SelectedItem is GroupDetail {Status:"等待回执"});

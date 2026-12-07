@@ -181,7 +181,12 @@ internal sealed partial class CrmStore
     internal string[][] Groups(string account,System.Threading.CancellationToken token=default,bool currentMonitor=false)=>Query(token,$"""
         WITH keys AS (SELECT group_id FROM ({(currentMonitor?"SELECT account,group_id FROM monitor_joined":GroupKeys)}) WHERE account=$p0)
         SELECT k.group_id,COALESCE(SUM(m.present),0),COUNT(m.customer_id),COALESCE(t.title,k.group_id),
-          MAX(COALESCE(MAX(m.at),''),COALESCE(o.at,''),COALESCE((SELECT MAX(s.at) FROM snapshot_event s WHERE s.account=$p0 AND s.group_id=k.group_id),''))
+          MAX(COALESCE(MAX(m.at),''),COALESCE(o.at,''),COALESCE((SELECT MAX(s.at) FROM snapshot_event s WHERE s.account=$p0 AND s.group_id=k.group_id),'')),
+          (SELECT COUNT(*) FROM member_notice n WHERE n.account=$p0 AND n.group_id=k.group_id AND n.handled=0),
+          (SELECT COUNT(*) FROM identity_event i LEFT JOIN identity_map im ON im.account=i.account AND im.identity=i.identity
+             WHERE i.account=$p0 AND i.group_id=k.group_id AND (im.phone IS NULL OR EXISTS(SELECT 1 FROM identity_conflict x WHERE x.account=i.account AND x.identity=i.identity))
+             AND NOT EXISTS(SELECT 1 FROM member_event e WHERE e.account=i.account AND e.group_id=i.group_id AND e.event_id=i.source_id)),
+          (SELECT COUNT(*) FROM group_inbox g WHERE g.account=$p0 AND g.group_id=k.group_id AND g.state='异常')
         FROM keys k LEFT JOIN group_title t ON t.account=$p0 AND t.group_id=k.group_id
         LEFT JOIN group_observation o ON o.account=$p0 AND o.group_id=k.group_id
         LEFT JOIN group_roster m ON m.account=$p0 AND m.group_id=k.group_id
