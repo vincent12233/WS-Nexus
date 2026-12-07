@@ -326,6 +326,8 @@ public sealed partial class PrivateDesk : UserControl
 
         PresentInbox();RefreshThreads(selected);
         RenderControls();RefreshProfile();QueueRowPortraits();
+        // Collected history is enough: analyze the other conversations without opening each one.
+        StartDialogueSweep();
         // The device bridge resumes itself; a configured WAHA endpoint connects when its desk opens.
         var bridge=BridgeGateway.Private(Account);
         if(bridge.Kind==BridgeKind.Waha && !bridge.Busy && bridge.HasSavedSession() &&
@@ -409,7 +411,7 @@ public sealed partial class PrivateDesk : UserControl
         StopChatTranslation();
         profileGeneration++;profileOwner=profilePhone=null;contactOriginal=null;portraitViewer?.Close();
         categoryTimer.Stop();categoryChanges?.Dispose();categoryChanges=null;
-        RememberDraft();active=false;renderVersion++;threadLoad++;FlushDrafts();refreshTimer.Stop();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;LocalChatChannel.MessageChanged-=LocalMessageChanged;LocalChatChannel.TypingChanged-=LocalTyping;
+        RememberDraft();active=false;renderVersion++;threadLoad++;FlushDrafts();refreshTimer.Stop();sweepCancel?.Cancel();WsDeviceSession.PrivateStateChanged-=RenderControls;WsDeviceSession.PrivateDataChanged-=DataChanged;LocalChatChannel.MessageChanged-=LocalMessageChanged;LocalChatChannel.TypingChanged-=LocalTyping;
         WsDeviceSession.PrivateStateChanged-=QueueRowPortraits;
         InlineChatTranslation.Saved-=TranslationSaved;
         ResetRowPortraits();
@@ -479,6 +481,7 @@ public sealed partial class PrivateDesk : UserControl
         threadCache=rows;
         ApplyThreads(current==null?null:(current.Account,current.Phone),refreshMessages,onlyWhenChanged);
         VerifySendIssues();
+        StartDialogueSweep();
     }
     // Search, filters and account choice only re-filter the cached rail.
     private void ApplyThreads((string Account,string Phone)? select,bool refreshMessages=true,bool onlyWhenChanged=false)

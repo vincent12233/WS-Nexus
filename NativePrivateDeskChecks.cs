@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace WSNexus;
@@ -133,6 +135,25 @@ public sealed partial class AppShell
                 " view="+desk.ReadDebug);
         }
         Check(((Button)desk.FindName("DialogueProfile")).Visibility==Microsoft.UI.Xaml.Visibility.Visible,"客户资料提供 AI 分析对话补档入口");
+        // 已采集但从未打开的会话也自动补档：结果进入现有补档审核，且不改变当前打开的会话。
+        store.SavePreference("model","qa-sweep");
+        int analyses=0;
+        PrivateDesk.AnalysisOverride=(prompt,token)=>{
+            Interlocked.Increment(ref analyses);
+            var last=Regex.Matches(prompt,"#(\\d+) 客户 ").Cast<Match>().LastOrDefault();
+            return Task.FromResult(last==null? "{\"建议\":[]}":
+                "{\"建议\":[{\"id\":"+last.Groups[1].Value+",\"field\":\"城市\",\"value\":\"合成市\"}]}");
+        };
+        try{
+            desk.StartDialogueSweep();
+            await AwaitCenterState(()=>store.Query("""
+                SELECT count(*) FROM suggestion s JOIN message m ON m.id=s.message_id
+                WHERE m.account=$p0 AND m.phone=$p1 AND s.field='城市'
+                """,a,phone)[0][0]!="0","已采集但未打开的会话自动生成补档建议");
+        }
+        finally{PrivateDesk.AnalysisOverride=null;}
+        Check(((CrmStore.DeskThread)threads.SelectedItem).Account==b,"后台补档不改变当前打开的会话");
+        Check(analyses==1,"后台补档对每个会话只分析一次");
         accounts.SelectedItem=accounts.Items.Cast<CrmStore.AssistantAccount>().Single(x=>x.Key==a);
         await AwaitCenterState(()=>input.Text=="A 的草稿" && timeline.Items.Count==2,"返回 A 恢复 A 的记录和草稿");checks.Add("返回 A 恢复 A 的记录和草稿");
         Check(!((Button)desk.FindName("Send")).IsEnabled,"未连接的账号不能发送");

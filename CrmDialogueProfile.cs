@@ -32,6 +32,22 @@ internal sealed partial class CrmStore
             account,phone)[0][0],CultureInfo.InvariantCulture,out var id)?id:0;
     internal long DialogueAnalyzedThrough(string account,string phone)=>
         long.TryParse(Preference(DialogueMark(account,phone),""),CultureInfo.InvariantCulture,out var id)?id:0;
+    internal sealed record DialogueTask(string Account,string Phone,long Through);
+    // Every collected one-to-one conversation whose latest incoming text has not been analyzed yet.
+    // The workbench sweeps this list in the background, so collecting history is enough to get suggestions.
+    internal DialogueTask[] DialogueQueue(int limit=8)=>Query("""
+        SELECT s.account,s.phone,MAX(m.id)
+        FROM private_chat_scope s
+        JOIN account a ON a.name=s.account AND a.kind='普通 WS'
+        JOIN message m ON m.account=s.account AND m.phone=s.phone AND m.direction='收件' AND m.body<>''
+        WHERE NOT EXISTS(SELECT 1 FROM disabled_account d WHERE d.name=s.account)
+          AND NOT EXISTS(SELECT 1 FROM customer p JOIN archived ar ON ar.customer_id=p.id WHERE p.phone=s.phone)
+        GROUP BY s.account,s.phone
+        HAVING MAX(m.id) > COALESCE((SELECT CAST(value AS INTEGER) FROM preference p
+            WHERE p.name='chat.ai/'||s.account||'/'||s.phone),0)
+        ORDER BY MAX(m.id) DESC LIMIT $p0
+        """,limit)
+        .Select(r=>new DialogueTask(r[0],r[1],long.Parse(r[2],CultureInfo.InvariantCulture))).ToArray();
     internal void MarkDialogueAnalyzed(string account,string phone,long through)
     {
         if(through<=0)return;

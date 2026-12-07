@@ -22,6 +22,25 @@ public sealed partial class PrivateDesk
 
     private System.Threading.CancellationTokenSource? dialogueCancel;
     private string dialogueKey="";
+    // Checks replace the local model so the sweep can be verified without Ollama.
+    internal static Func<string,System.Threading.CancellationToken,Task<string>>? AnalysisOverride;
+
+    private static Task<string> AssistDialogue(string model,string prompt,System.Threading.CancellationToken token)=>
+        AnalysisOverride is {} analyse?analyse(prompt,token):new WorkspaceLanguageService(model).Assist("对话补档",prompt,token);
+
+    // One conversation, one tail: the prompt, the model answer and the analyzed mark stay together.
+    private static async Task<int> AnalyzeDialogueTail(string account,string phone,long through,string model,
+        System.Threading.CancellationToken token)
+    {
+        var store=CrmStore.Current;
+        string prompt=await Task.Run(()=>store.DialoguePrompt(account,phone),token);
+        if(prompt.Length==0)return 0;
+        string result=await AssistDialogue(model,prompt,token);
+        int n=await Task.Run(()=>store.AddDialogueSuggestions(account,phone,result),token);
+        // Only the tail that entered the prompt is marked; a reply arriving meanwhile triggers its own pass.
+        await Task.Run(()=>store.MarkDialogueAnalyzed(account,phone,through),token);
+        return n;
+    }
 
     // Opening a conversation or receiving a new reply schedules one analysis of the new tail; no click required.
     private void QueueDialogueAnalysis(CrmStore.DeskThread thread)
@@ -43,17 +62,10 @@ public sealed partial class PrivateDesk
     {
         try{
             await Task.Delay(1500,cancel.Token);
-            var store=CrmStore.Current;
-            string model=store.Preference("model","");
+            string model=CrmStore.Current.Preference("model","");
             if(model.Length==0 || cancel.IsCancellationRequested || !Showing(thread))return;
             DialogueState.Text="正在自动分析此会话…";
-            string prompt=await Task.Run(()=>store.DialoguePrompt(thread.Account,thread.Phone),cancel.Token);
-            if(cancel.IsCancellationRequested || !Showing(thread))return;
-            string result=await new WorkspaceLanguageService(model).Assist("对话补档",prompt,cancel.Token);
-            if(cancel.IsCancellationRequested || !Showing(thread))return;
-            int n=await Task.Run(()=>store.AddDialogueSuggestions(thread.Account,thread.Phone,result),cancel.Token);
-            // Only the tail that entered the prompt is marked; a reply arriving meanwhile triggers its own pass.
-            await Task.Run(()=>store.MarkDialogueAnalyzed(thread.Account,thread.Phone,through),cancel.Token);
+            int n=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
             if(!Showing(thread))return;
             DialogueState.Text=n>0?$"已自动生成 {n} 条待审核补档建议。":"";
         }
@@ -85,10 +97,8 @@ public sealed partial class PrivateDesk
             if(prompt.Length==0)throw new InvalidOperationException("此会话还没有可分析的本地文字。");
             Feedback.Severity=InfoBarSeverity.Informational;Feedback.Message="正在分析此会话的对话…";Feedback.ShowBriefly();
             using var cancel=new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(2));
-            string result=await ((IAssistantService)new WorkspaceLanguageService(model)).Assist("对话补档",prompt,cancel.Token);
+            int n=await AnalyzeDialogueTail(thread.Account,thread.Phone,through,model,cancel.Token);
             if(!Reviewing(thread))return;
-            int n=await Task.Run(()=>store.AddDialogueSuggestions(thread.Account,thread.Phone,result));
-            await Task.Run(()=>store.MarkDialogueAnalyzed(thread.Account,thread.Phone,through));
             if(n>0){
                 Feedback.Severity=InfoBarSeverity.Success;Feedback.Message=$"已生成 {n} 条待审核补档建议。";Feedback.ShowBriefly();
                 await ShowProfileSuggestions(thread);
@@ -98,6 +108,64 @@ public sealed partial class PrivateDesk
         }
         catch(Exception ex){if(Reviewing(thread))Error(ex.GetBaseException().Message);}
         finally{button.IsEnabled=true;}
+    }
+
+    private System.Threading.CancellationTokenSource? sweepCancel;
+    private int sweeping;
+    private DateTime sweepHold=DateTime.MinValue;
+
+    // Collected conversations do not have to be opened one by one: while the workbench is open the
+    // newest incoming tail of every enabled ordinary account is analyzed once, and the suggestions
+    // join the existing review queue. Only the local model is used; nothing leaves this machine.
+    internal void StartDialogueSweep()=>SweepCollectedDialogues();
+    private async void SweepCollectedDialogues()
+    {
+        if(!active || IsGroupLane || sweeping>0 || DateTime.UtcNow<sweepHold)return;
+        var store=CrmStore.Current;
+        string model;
+        try{model=store.Preference("model","");}
+        catch(Microsoft.Data.Sqlite.SqliteException){return;}
+        if(model.Length==0)return;
+        var cancel=new System.Threading.CancellationTokenSource();
+        sweepCancel=cancel;sweeping=1;
+        int done=0,added=0;
+        try{
+            while(active && !IsGroupLane && !cancel.IsCancellationRequested){
+                CrmStore.DialogueTask[] queue;
+                try{queue=await Task.Run(()=>store.DialogueQueue(),cancel.Token);}
+                catch(Microsoft.Data.Sqlite.SqliteException){break;}
+                // The open conversation has its own pass; leaving the sweep to the rest keeps one model call per tail.
+                var next=queue.FirstOrDefault(t=>current is not {} open || t.Account!=open.Account || t.Phone!=open.Phone);
+                if(next==null)break;
+                if(current is {} shown && next.Account==shown.Account && next.Phone==shown.Phone)continue;
+                try{
+                    int n=await AnalyzeDialogueTail(next.Account,next.Phone,next.Through,model,cancel.Token);
+                    done++;added+=n;
+                }
+                catch(OperationCanceledException){break;}
+                catch(Exception){
+                    // A missing or unreachable local model would fail on every reload; stand down for a while.
+                    sweepHold=DateTime.UtcNow.AddMinutes(2);
+                    if(active && !IsGroupLane){
+                        Feedback.Severity=InfoBarSeverity.Warning;
+                        Feedback.Message="自动补档暂不可用，已采集的会话会在稍后重试。";Feedback.ShowBriefly();
+                    }
+                    break;
+                }
+                await Task.Delay(150,cancel.Token);
+            }
+        }
+        catch(OperationCanceledException){}
+        finally{
+            sweeping=0;
+            if(ReferenceEquals(sweepCancel,cancel))sweepCancel=null;
+            cancel.Dispose();
+        }
+        if(done>0 && active && !IsGroupLane){
+            Feedback.Severity=added>0?InfoBarSeverity.Success:InfoBarSeverity.Informational;
+            Feedback.Message=added>0?$"已自动分析 {done} 个会话，新增 {added} 条待审核补档建议。":$"已自动分析 {done} 个会话，没有新的可补档资料。";
+            Feedback.ShowBriefly();
+        }
     }
 
     private async Task ShowProfileSuggestions(CrmStore.DeskThread thread){

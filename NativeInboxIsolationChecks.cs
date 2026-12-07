@@ -41,6 +41,7 @@ public sealed partial class AppShell
             Check(denied,"拒绝跨账号"+(accept?"采纳":"驳回")+"同号码客户建议");
         }
         var seats=new[]{CrmStore.SupportInbox,CrmStore.VipInbox};
+        int profilesBefore=int.Parse(store.Query("SELECT count(*) FROM customer")[0][0]);
         var tokens=new Dictionary<string,string>();
         foreach(string a in seats){
             store.EnsureGroupInbox(a);store.ReceiveGroupDirectory(a,DateTimeOffset.UtcNow,[new(group,"合成群")]);
@@ -48,6 +49,7 @@ public sealed partial class AppShell
             Check(store.StoreGroupText(a,group,tokens[a],"same",member,"群消息 "+a,now,false,true),"群消息按专席入库 "+a);
             store.SaveGroupDraft(a,group,"草稿 "+a);
         }
+        Check(int.Parse(store.Query("SELECT count(*) FROM customer")[0][0])==profilesBefore,"客服与 VIP 专席读群消息不新建客户档案");
         Check(store.ClaimInboxIdentity(seats[0],stamp) && !store.ClaimInboxIdentity(seats[1],stamp),"同一群聊登录身份不能重复绑定客服与 VIP");
         store.ReleaseInboxIdentity(seats[0]);
         Check(store.ClaimInboxIdentity(seats[1],stamp),"解除原关联后群聊身份可以重新绑定");
@@ -104,6 +106,10 @@ public sealed partial class AppShell
         var monitor=store.NewDeviceSeat("群组监控");
         store.SavePreference("ws.groups.scope/"+monitor,JsonSerializer.Serialize(new WsDeviceSession.GroupScope("all")));
         store.ReceiveMonitorDirectory(monitor,DateTimeOffset.UtcNow,[new(group,"新监控号的群")]);
+        store.SetGroupWatch(monitor,group,true);
+        store.ReceiveDeviceMember(new(monitor,group,"新监控号的群",store.GroupWatches(monitor).Single()[1]),group,
+            new("1002@lid","+12025550193"),DateTimeOffset.UtcNow,"isolation","进群");
+        Check(store.Query("SELECT 1 FROM customer WHERE phone=$p0","+12025550193").Length==1,"只有群组监控的成员事件新建客户档案");
         NavigateModule("群组监控");
         GroupDesk.SelectAccount(monitor);await GroupDesk.ContentReady;
         var monitorGroups=(ListView)GroupDesk.FindName("Groups");
